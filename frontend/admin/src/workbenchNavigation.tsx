@@ -54,11 +54,28 @@ export const adminPages = {
 
 export type AdminSection = keyof typeof adminPages;
 
-export const adminNavGroups: { label: string; sections: readonly AdminSection[] }[] = [
-  { label: "Operations", sections: ["dashboard", "orders", "deliveries", "payments"] },
-  { label: "Products & stock", sections: ["catalog", "branch-prices", "inventory", "goods-receipts", "spoilage", "transfers"] },
-  { label: "Management", sections: ["branches", "staff", "reports", "audit-logs", "settings"] },
+/**
+ * The workbench is a numbered route that follows a day's work, instead of one long list of tabs (TASK-028):
+ * look at the day, set up, prepare products and prices, handle stock, serve orders, then review.
+ * Only the current step shows its pages; the others collapse to one line each.
+ */
+export const adminSteps: { label: string; sections: readonly AdminSection[] }[] = [
+  { label: "Overview", sections: ["dashboard"] },
+  { label: "Set up", sections: ["branches", "staff", "settings"] },
+  { label: "Products & prices", sections: ["catalog", "branch-prices"] },
+  { label: "Stock", sections: ["goods-receipts", "inventory", "spoilage", "transfers"] },
+  { label: "Orders & delivery", sections: ["orders", "deliveries", "payments"] },
+  { label: "Reports & control", sections: ["reports", "audit-logs"] },
 ];
+
+export type VisibleStep = { label: string; sections: AdminSection[] };
+
+/** The steps this user can see, each with only the pages their role allows; empty steps are dropped. */
+export function visibleSteps(visibleSections: readonly AdminSection[]): VisibleStep[] {
+  return adminSteps
+    .map(({ label, sections }) => ({ label, sections: sections.filter((page) => visibleSections.includes(page)) }))
+    .filter(({ sections }) => sections.length > 0);
+}
 
 export const staffRoleLabels: Record<StaffRole, string> = {
   SYSTEM_OWNER: "System owner",
@@ -78,9 +95,9 @@ export function isInventoryWorkspace(staff: StaffUserResponse) {
 }
 
 export function availableSections(staff: StaffUserResponse): AdminSection[] {
-  if (staff.globalAccess) return adminNavGroups.flatMap(({ sections }) => sections);
+  if (staff.globalAccess) return adminSteps.flatMap(({ sections }) => sections);
   if (staff.roles.includes("BRANCH_MANAGER")) {
-    return adminNavGroups.flatMap(({ sections }) => sections).filter((section) => section !== "staff" && section !== "settings");
+    return adminSteps.flatMap(({ sections }) => sections).filter((section) => section !== "staff" && section !== "settings");
   }
   if (isInventoryWorkspace(staff)) {
     return ["dashboard", "catalog", "inventory", "goods-receipts", "spoilage", "transfers", "branches"];

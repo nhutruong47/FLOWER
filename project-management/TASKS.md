@@ -60,6 +60,7 @@ Every new task must specify:
 | TASK-025 | Local sample data: branches, catalog, branch prices, stock and demo accounts (dev databases only) | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-023 |
 | TASK-026 | Storefront landing page: add the delivery steps and the live shop directory to the homepage (UI spec §2.1, screens 3 and 4) | Post-demo delivery | frontend-developer | IMPLEMENTED | TASK-015, TASK-019 |
 | TASK-027 | `run-local.bat` runs from one window with step-by-step progress, and opens one guide tab instead of 4 windows and 2 tabs | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-023, TASK-025 |
+| TASK-028 | Admin sidebar as a numbered step-by-step route (6 steps) instead of 15 separate tabs, with previous/next buttons | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-027 |
 
 ## Details
 
@@ -375,3 +376,32 @@ Every new task must specify:
   - [x] Works in shells that set `NoDefaultCurrentDirectoryInExePath` or put GNU tools first on PATH: Windows `curl.exe` and `timeout.exe` are called by their `System32` path.
   - [ ] The owner confirms that the key-press stop and the guide page work for them. The key press could not be automated here (`pause` reads the console, not a pipe), but it calls the same routine as `run-local.bat stop`.
 - **Test cases:** manual runs above (development tooling task).
+
+### TASK-028: Admin sidebar as a step-by-step route
+- **Objective:** replace the long admin sidebar (15 pages in 3 groups) with a short, numbered route, as the owner asked ("làm thanh menu quản trị thành dạng từng bước").
+- **Scope:**
+  - Included: 6 numbered steps in the order of a day's work, each grouping its pages:
+    1. Overview;
+    2. Set up: branches, staff, settings;
+    3. Products & prices;
+    4. Stock: receipts, movements, adjustments, transfers;
+    5. Orders & delivery: orders, fulfilment, payments;
+    6. Reports & control.
+
+    Only the current step shows its pages; collapsed steps show a one-line summary. Each page ends with "Step n of N" and previous/next buttons that walk the whole route. Role filtering is unchanged: steps with no allowed page are dropped and the rest are renumbered.
+  - Not included: page content; the Live delivery entry (kept as its own button); the storefront.
+- **Dependencies:** none. The owner's request followed TASK-027.
+- **Files affected:**
+  - `frontend/admin/src/workbenchNavigation.tsx`: `adminSteps` and `visibleSteps` replace `adminNavGroups`;
+  - `frontend/admin/src/AdminApp.tsx`;
+  - `frontend/admin/src/admin.css`;
+  - `frontend/tests/unit/admin-step-navigation.test.tsx` (new).
+- **Acceptance criteria**
+  - [x] The sidebar shows 6 numbered steps, and only the current step's pages are visible. Evidence: `admin-step-navigation.test.tsx`, 3 tests passed.
+  - [x] Previous/next buttons walk the route across steps; there is no previous button on the first page and no next button on the last. Evidence: same test file.
+  - [x] Role limits still hold: inventory staff see 4 steps, and payments and staff stay hidden. Evidence: `visibleSteps` test, plus the existing UI-AC-07/08 and persona-switch tests in `ui-acceptance.test.tsx`, which still pass.
+  - [x] Existing `data-testid="admin-nav-…"` hooks and the "Live delivery" button are unchanged, so the e2e `live-cod.spec.ts` selectors still resolve.
+  - [x] `npm run typecheck` passes with 0 errors. `npm run build --workspace=@flowerchain/admin` builds.
+  - [x] Visual check: screenshots of the admin app taken with Playwright through installed Microsoft Edge, on the Overview and Stock steps.
+- **Test cases:** `frontend/tests/unit/admin-step-navigation.test.tsx` (UI only, no REQ). Command: `npx vitest run tests/unit/admin-step-navigation.test.tsx tests/unit/ui-acceptance.test.tsx` → 8 passed.
+- **Notes:** the full `npx vitest run` still shows the 4 unrelated failures recorded in TASK-023: `google-ads` ×3 and `live-delivery-order` ×1, on Node 26.

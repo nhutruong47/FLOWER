@@ -33,12 +33,12 @@ import { AdminOverview } from "./AdminOverview";
 import { InventoryProductCell } from "./InventoryProductCell";
 import { LiveDeliveryDesk } from "./LiveDeliveryDesk";
 import {
-  adminNavGroups,
   adminPages,
   availableSections,
   isInventoryWorkspace,
   staffName,
   staffRoleLabels,
+  visibleSteps,
   WorkbenchIcon,
   type AdminSection,
 } from "./workbenchNavigation";
@@ -283,6 +283,12 @@ export function AdminApp() {
   }
 
   const visibleSections = availableSections(currentStaff);
+  const steps = visibleSteps(visibleSections);
+  const currentStepIndex = Math.max(0, steps.findIndex((step) => step.sections.includes(section)));
+  const route = steps.flatMap((step) => step.sections);
+  const routeIndex = route.indexOf(section);
+  const previousPage = routeIndex > 0 ? route[routeIndex - 1] : undefined;
+  const nextPage = routeIndex >= 0 && routeIndex < route.length - 1 ? route[routeIndex + 1] : undefined;
   const inventoryWorkspace = isInventoryWorkspace(currentStaff);
   const overviewHeading = inventoryWorkspace ? "Inventory overview" : "Branch operations";
   const overviewDescription = inventoryWorkspace
@@ -528,26 +534,50 @@ export function AdminApp() {
           <span><strong>FlowerChain</strong><small>Operations workbench</small></span>
         </button>
         <nav aria-label="Admin workbench navigation" className="admin-navigation">
-          {adminNavGroups.map(({ label, sections }) => {
-            const links = sections.filter((page) => visibleSections.includes(page));
-            return links.length > 0 && (
-              <div className="admin-nav-group" key={label}>
-                <div className="admin-nav-label">{label}</div>
-                {links.map((page) => (
+          <ol className="admin-step-list">
+            {steps.map((step, index) => {
+              const current = index === currentStepIndex;
+              const single = step.sections.length === 1;
+              const pagesId = `admin-step-pages-${index + 1}`;
+              return (
+                <li className="admin-step" key={step.label} data-state={current ? "current" : undefined}>
                   <button
-                    key={page}
                     type="button"
-                    data-testid={`admin-nav-${page}`}
-                    aria-current={section === page ? "page" : undefined}
-                    onClick={() => handleNavigate(page)}
+                    className="admin-step-head"
+                    data-testid={single ? `admin-nav-${step.sections[0]}` : `admin-step-${index + 1}`}
+                    aria-current={single && current ? "page" : undefined}
+                    aria-expanded={single ? undefined : current}
+                    aria-controls={single ? undefined : pagesId}
+                    onClick={() => handleNavigate(step.sections[0])}
                   >
-                    <WorkbenchIcon name={adminPages[page].icon} />
-                    <span>{adminPages[page].label}</span>
+                    <span className="admin-step-number" aria-hidden="true">{index + 1}</span>
+                    <span className="admin-step-text">
+                      <strong>{step.label}</strong>
+                      {!single && !current && (
+                        <small>{step.sections.map((page) => adminPages[page].label).join(" · ")}</small>
+                      )}
+                    </span>
                   </button>
-                ))}
-              </div>
-            );
-          })}
+                  {!single && (
+                    <div className="admin-step-pages" id={pagesId} hidden={!current}>
+                      {step.sections.map((page) => (
+                        <button
+                          key={page}
+                          type="button"
+                          data-testid={`admin-nav-${page}`}
+                          aria-current={section === page ? "page" : undefined}
+                          onClick={() => handleNavigate(page)}
+                        >
+                          <WorkbenchIcon name={adminPages[page].icon} />
+                          <span>{adminPages[page].label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
           <div className="admin-nav-group admin-live-link">
             <button type="button" onClick={() => switchDeliveryWorkspace(true)}>
               <WorkbenchIcon name="truck" />
@@ -1290,6 +1320,26 @@ export function AdminApp() {
 
         {/* 15. SETTINGS */}
         {section === "settings" && <AdminSettings />}
+
+        {route.length > 1 && (
+          <nav className="admin-step-pager" aria-label="Step by step">
+            <span className="admin-step-pager-position">
+              Step {currentStepIndex + 1} of {steps.length}: {steps[currentStepIndex]?.label}
+            </span>
+            <div className="admin-step-pager-actions">
+              {previousPage && (
+                <Button variant="secondary" onClick={() => handleNavigate(previousPage)} data-testid="admin-step-previous">
+                  ← {adminPages[previousPage].label}
+                </Button>
+              )}
+              {nextPage && (
+                <Button variant="primary" onClick={() => handleNavigate(nextPage)} data-testid="admin-step-next">
+                  Next: {adminPages[nextPage].label} →
+                </Button>
+              )}
+            </div>
+          </nav>
+        )}
       </main>
     </div>
   );

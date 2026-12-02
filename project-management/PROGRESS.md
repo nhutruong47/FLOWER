@@ -2,6 +2,19 @@
 
 Newest entries first. Each entry gives the date, what was done (with task IDs), the evidence, and what's next.
 
+## 2026-12-02: Admin sidebar as a step-by-step route (TASK-028)
+
+- At the owner's request, the admin sidebar is now a numbered route of 6 steps instead of 15 separate tabs:
+  1. Overview;
+  2. Set up;
+  3. Products & prices;
+  4. Stock;
+  5. Orders & delivery;
+  6. Reports & control.
+- Only the current step shows its pages. Every page ends with "Step n of N" and previous/next buttons. Role limits are unchanged.
+- Evidence: 8 admin UI tests passed (3 new, 5 existing); typecheck passed; admin build passed; screenshots checked.
+- Next: the owner reviews the new sidebar (run `run-local.bat`, open the admin app).
+
 ## 2026-12-02: Local run from one window with a guide tab (TASK-027)
 
 - The owner found the local run cluttered: each app had its own taskbar entry (4 windows and 2 browser tabs).

@@ -240,6 +240,113 @@
   color: inherit;
 }
 
+/* Step-by-step route (TASK-028): numbered steps joined by a line; only the current step shows its pages. */
+.admin-step-list {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-step {
+  position: relative;
+  display: grid;
+  gap: 0.14rem;
+}
+
+.admin-step:not(:last-child)::before {
+  position: absolute;
+  top: 2.35rem;
+  bottom: -0.3rem;
+  left: calc(0.65rem + 0.8rem);
+  width: 1px;
+  background: var(--admin-nav-rule);
+  content: "";
+}
+
+.admin-navigation .admin-step-head {
+  align-items: flex-start;
+  min-height: 2.75rem;
+  padding-block: 0.45rem;
+}
+
+.admin-step-number {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border: 1px solid var(--admin-nav-rule);
+  border-radius: 50%;
+  background: var(--admin-nav-bg);
+  color: var(--admin-nav-muted);
+  font-size: 0.78rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-step-text strong,
+.admin-step-text small {
+  display: block;
+}
+
+.admin-step-text strong {
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.admin-step-text small {
+  margin-top: 0.12rem;
+  color: var(--admin-nav-muted);
+  font-size: 0.72rem;
+  line-height: 1.3;
+}
+
+.admin-step[data-state="current"] .admin-step-number {
+  border-color: var(--admin-leaf);
+  background: var(--admin-leaf);
+  color: var(--admin-nav-bg);
+}
+
+.admin-step[data-state="current"] > .admin-step-head strong {
+  color: var(--admin-leaf);
+}
+
+.admin-step-pages {
+  display: grid;
+  gap: 0.1rem;
+  padding-inline-start: 2.2rem;
+}
+
+.admin-step-pages[hidden] {
+  display: none;
+}
+
+.admin-step-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+  margin-top: 2.5rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--color-rule);
+}
+
+.admin-step-pager-position {
+  color: var(--color-muted);
+  font-size: 0.85rem;
+}
+
+.admin-step-pager-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
 .admin-profile {
   display: flex;
   align-items: center;
