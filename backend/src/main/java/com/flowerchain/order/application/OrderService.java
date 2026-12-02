@@ -719,7 +719,7 @@ public class OrderService implements OrderApi {
     public List<OrderDetailDto> findOrdersForRevenueReport(Set<UUID> branchIds, Instant from, Instant to) {
         return orderRepository.findAllByOrderByCreatedAtDesc().stream()
                 .filter(o -> branchIds.contains(o.getProcessingBranchId()))
-                .filter(o -> !o.getCreatedAt().isBefore(from) && !o.getCreatedAt().isAfter(to))
+                .filter(o -> !o.getCreatedAt().isBefore(from) && o.getCreatedAt().isBefore(to))
                 .map(o -> toDetailDto(o, orderLineRepository.findByOrderId(o.getId())))
                 .toList();
     }

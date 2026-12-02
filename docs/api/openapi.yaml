@@ -987,12 +987,14 @@ paths:
         - name: from
           in: query
           required: true
+          description: Start of the period, included (UTC instant). BUG-021.
           schema:
             type: string
             format: date-time
         - name: to
           in: query
           required: true
+          description: End of the period, excluded, so adjacent periods add up and an order on the boundary is counted once. BUG-021.
           schema:
             type: string
             format: date-time
