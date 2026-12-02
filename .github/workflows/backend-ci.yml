@@ -28,13 +28,25 @@ jobs:
 
       # On failure, the last 40 lines of the Maven output are also published as an error annotation, so the
       # cause can be read from the run summary and the public checks API without opening the full log (BUG-004).
+      # The test totals are published as a notice. A skipped test is not a pass (docs/testing/test-strategy.md,
+      # P1): FlowerChainPostgreSqlIT skips itself when it finds no Docker, so the job fails if any
+      # integration test was skipped or none ran.
       - name: Run Unit, Service, Security, Modulith & Testcontainers Integration Tests
         env:
           MVNW_VERBOSE: "true"
         run: |
           set -o pipefail
+          annotate() { sed -e 's/%/%25/g' -e 's/\r/%0D/g' | awk 'BEGIN { ORS = "%0A" } { print }'; }
           if ! sh ./mvnw verify -B 2>&1 | tee maven-verify.log; then
-            summary="$(tail -n 40 maven-verify.log | sed -e 's/%/%25/g' -e 's/\r/%0D/g' | awk 'BEGIN { ORS = "%0A" } { print }')"
-            echo "::error title=Backend verify failed::${summary}"
+            echo "::error title=Backend verify failed::$(tail -n 40 maven-verify.log | annotate)"
+            exit 1
+          fi
+          echo "::notice title=Backend test totals (unit, then integration)::$(grep -E 'Tests run: [0-9]+, Failures: [0-9]+, Errors: [0-9]+, Skipped: [0-9]+ *$' maven-verify.log | annotate)"
+          if ! ls target/failsafe-reports/TEST-*.xml > /dev/null 2>&1; then
+            echo "::error title=No integration tests ran::Maven Failsafe wrote no test reports."
+            exit 1
+          fi
+          if grep -lE 'skipped="[1-9]' target/failsafe-reports/TEST-*.xml > skipped-its.txt; then
+            echo "::error title=Integration tests were skipped::$(cat skipped-its.txt | annotate)$(grep -hiE 'docker|testcontainers' maven-verify.log | tail -n 15 | annotate)"
             exit 1
           fi
