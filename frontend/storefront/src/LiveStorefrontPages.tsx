@@ -675,9 +675,13 @@ export function LiveCustomerAuthForm({
   return (
     <form className="live-panel-card" onSubmit={handleSubmit} data-testid="live-customer-auth-form">
       <h2>{isRegister ? "Đăng ký tài khoản khách hàng" : "Đăng nhập khách hàng"}</h2>
-      <p style={{ fontSize: "0.9rem", color: "var(--color-ink-muted)", margin: 0 }}>
-        Tài khoản mẫu trên máy local: <code>khach@flowerchain.local</code> / <code>FlowerDemo#2026</code>
-      </p>
+      {/* The local demo account (backend/dev-data/sample-data.sql) is shown only in dev builds, never in production
+          (TASK-032 review finding). */}
+      {import.meta.env.DEV && (
+        <p style={{ fontSize: "0.9rem", color: "var(--color-ink-muted)", margin: 0 }}>
+          Tài khoản mẫu trên máy local: <code>khach@flowerchain.local</code> / <code>FlowerDemo#2026</code>
+        </p>
+      )}
       {error && (
         <div role="alert" style={{ color: "var(--color-danger, #b42318)" }}>
           <p style={{ margin: 0 }}>{error.message}</p>
@@ -685,7 +689,7 @@ export function LiveCustomerAuthForm({
         </div>
       )}
       <FormField id="auth-email" label="Email">
-        <input id="auth-email" name="email" type="email" required className="fc-input" placeholder="khach@flowerchain.local" />
+        <input id="auth-email" name="email" type="email" required className="fc-input" placeholder="ban@vidu.vn" />
       </FormField>
       <FormField id="auth-password" label="Mật khẩu">
         <input id="auth-password" name="password" type="password" required minLength={8} className="fc-input" />

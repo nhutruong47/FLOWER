@@ -64,6 +64,7 @@ Every new task must specify:
 | TASK-029 | 3D transitions in the admin app: pages swing in by direction, steps fold open, step numbers flip | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-028 |
 | TASK-030 | 3D motion in the storefront: pages swing in by direction, product cards flip up, cards tilt on hover | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-029 |
 | TASK-031 | Admin menu, page titles and role names in Vietnamese | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-028, B7 (partly answered) |
+| TASK-032 | Whole user interface in Vietnamese: glossary, shared formats and labels, admin app, storefront (incl. SEO) | Post-demo hardening | Orchestrator + 3 frontend-developer agents | CODE_REVIEW | TASK-031, B7a |
 
 ## Details
 
@@ -496,3 +497,47 @@ Every new task must specify:
   - [x] Tests follow the new texts: 12 unit tests passed (admin steps, UI acceptance, storefront 3D). The e2e `live-cod.spec.ts` now clicks "Giao hàng trực tiếp"; e2e was not run locally (no Playwright browser bundle installed).
   - [x] `npm run typecheck` passes with 0 errors. The admin build passes.
 - **Test cases:** `admin-step-navigation.test.tsx`, `ui-acceptance.test.tsx` (unit); `live-cod.spec.ts` (e2e, CI).
+
+### TASK-032: Whole user interface in Vietnamese
+- **Objective:** translate the entire admin app and customer storefront to Vietnamese, as the owner asked ("DỊCH TOÀN BỘ"; answers B7a).
+- **Scope:** no i18n library; strings are translated in place.
+  - **Shared** (`19a2611`, `d853634`):
+    - glossary `docs/ui-ux/vietnamese-glossary.md`;
+    - `formatVnd` → `450.000 ₫` (no-break space);
+    - Vietnamese date helpers (Asia/Ho_Chi_Minh);
+    - `orderStatusLabel`, `paymentStatusLabel`, `fulfilmentLabel`, `paymentMethodLabel`;
+    - `problemText` (Vietnamese text by error code; the server's English `detail` is never shown; the code stays visible);
+    - Vietnamese demo data and shared components.
+  - **Admin** (`ea4d60c`): every page, the Live delivery desk, `adminLabels.ts`, and `lang="vi"`.
+  - **Storefront** (`7f08443`, `9fcb602`):
+    - every page, the live cart/account/orders pages and COD ordering;
+    - SEO titles, descriptions, Open Graph (`og:locale vi_VN`) and structured data; `lang="vi"` on all 18 prerendered pages;
+    - headings in DM Sans; Instrument Serif kept only for the wordmark.
+  - **Review fix:** the demo customer password is no longer shown in production builds (`import.meta.env.DEV` only).
+  - **Not included:**
+    - backend error texts (the API stays English; the UI maps error codes);
+    - URL paths (B7e);
+    - a font file that covers Vietnamese (B7d).
+- **Dependencies:** TASK-031; B7a answered.
+- **Files affected:**
+  - `frontend/packages/shared/src/**`;
+  - `frontend/admin/**`;
+  - `frontend/storefront/**`;
+  - `frontend/tests/unit/**`, `frontend/tests/e2e/**`;
+  - `docs/ui-ux/vietnamese-glossary.md`, `docs/ui-ux/README.md`;
+  - `docs/requirements/open-questions.md`.
+- **Acceptance criteria**
+  - [x] Typecheck: `npm run typecheck` reports 0 errors.
+  - [x] Unit tests, Node 22 behaviour: `NODE_OPTIONS=--no-experimental-webstorage npx vitest run` → 46 passed (46). Without the flag, Node 26 fails the 5 known tests: its global `localStorage` replaces jsdom's.
+  - [x] Build: `npm run build` succeeds, prerendering 8 public pages + 404. Both `dist/index.html` files have `lang="vi"`.
+  - [x] e2e: all 3 specs pass in installed Chrome, through a temporary config that is not committed. The specs are the storefront demo journey, the admin branch-scope demo, and TEST-026 live COD storefront → admin.
+  - [x] Visual check: screenshots at 1280 and 390 px. Vietnamese headings render, there is no horizontal scroll, and the longer labels fit.
+  - [x] The production build contains no demo credentials (0 files match `FlowerDemo#2026` in `storefront/dist`).
+  - [ ] B7d font approved and added, so no letters fall back to a system font.
+- **Test cases:**
+  - new: `shared-vietnamese.test.tsx`, `admin-vietnamese.test.tsx`;
+  - updated: storefront, admin and UI-acceptance unit tests, and both e2e specs.
+- **Notes:**
+  - Follow-up: the admin app's `adminLabels.ts` keeps its own status maps next to the shared helpers. The terms are identical (same glossary), but they should be merged into the shared helpers.
+  - The live order-detail receipt shows the branch ID instead of its name.
+  - `--color-ink-muted` is used but not defined in the storefront CSS.
