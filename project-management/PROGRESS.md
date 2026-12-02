@@ -2,6 +2,13 @@
 
 Newest entries first. Each entry gives the date, what was done (with task IDs), the evidence, and what's next.
 
+## 2026-12-02: Be Vietnam Pro on the storefront; English URLs kept (TASK-033, DEC-030)
+
+- The owner chose B7d a (Be Vietnam Pro) and B7e a (keep the English URL paths).
+- The font is self-hosted: 12 WOFF2 subsets with the OFL licence, loaded by unicode-range, with the 400 latin and vietnamese subsets preloaded. It replaces DM Sans for body text and headings. Instrument Serif stays only for the wordmark.
+- Evidence: Edge shows "Be Vietnam Pro" on headings at weight 500, and every Vietnamese letter uses the same font. Typecheck reports 0 errors, the 46 unit tests pass, and the build and prerender pass.
+- DEC-030 records the UI language (Vietnamese only), the storefront font and the English URL paths.
+
 ## 2026-12-02: Project run from scratch; unconfirmed city removed from SEO text (TASK-032 follow-up)
 
 - The owner asked to run the project from the beginning, so it was started from a clean state:

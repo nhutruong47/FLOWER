@@ -65,6 +65,7 @@ Every new task must specify:
 | TASK-030 | 3D motion in the storefront: pages swing in by direction, product cards flip up, cards tilt on hover | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-029 |
 | TASK-031 | Admin menu, page titles and role names in Vietnamese | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-028, B7 (partly answered) |
 | TASK-032 | Whole user interface in Vietnamese: glossary, shared formats and labels, admin app, storefront (incl. SEO) | Post-demo hardening | Orchestrator + 3 frontend-developer agents | CODE_REVIEW | TASK-031, B7a |
+| TASK-033 | Storefront font that covers Vietnamese: self-hosted Be Vietnam Pro | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-032, B7d |
 
 ## Details
 
@@ -541,3 +542,18 @@ Every new task must specify:
   - Follow-up: the admin app's `adminLabels.ts` keeps its own status maps next to the shared helpers. The terms are identical (same glossary), but they should be merged into the shared helpers.
   - The live order-detail receipt shows the branch ID instead of its name.
   - `--color-ink-muted` is used but not defined in the storefront CSS.
+
+### TASK-033: Storefront font that covers Vietnamese (Be Vietnam Pro)
+- **Objective:** draw every Vietnamese letter and "₫" in one font on the storefront. The owner chose option a of B7d: Be Vietnam Pro.
+- **Scope:**
+  - **Font files:** 12 WOFF2 files (weights 400, 500, 600 and 700 × latin, latin-ext and vietnamese subsets, about 190 KB in total). They were taken from the Google Fonts CSS API and are now self-hosted in `frontend/storefront/public/fonts/be-vietnam-pro/` with the font's `OFL.txt`. Pages do not call Google Fonts at runtime.
+  - **CSS:** `@font-face` rules with `unicode-range` and `font-display: swap`. `--font-body` and `--font-display` now point to Be Vietnam Pro, and the heading weight goes back to 500.
+  - **Preload:** the 400 latin and 400 vietnamese subsets.
+  - **Not included:** the admin app (it uses the system UI font, which already covers Vietnamese), URL paths (B7e: keep English), and deleting the now-unused `public/fonts/dm-sans.woff2` (left in place pending the owner's approval to delete it).
+- **Dependencies:** TASK-032; B7d.
+- **Files affected:** `frontend/storefront/public/fonts/be-vietnam-pro/*` (new), `frontend/storefront/src/storefront.css`, `frontend/storefront/src/storefront-landing.css` (comment), `frontend/storefront/index.html`.
+- **Acceptance criteria**
+  - [x] The vietnamese subset covers U+20AB (₫), checked in the downloaded `unicode-range`. Every file starts with the `wOF2` signature.
+  - [x] Headings render in Be Vietnam Pro at weight 500 in a real browser. Evidence: Edge, computed `font-family` "Be Vietnam Pro", loaded faces 400/500/600/700, screenshots of the home page and catalog with uniform diacritics.
+  - [x] `npm run typecheck` reports 0 errors. `NODE_OPTIONS=--no-experimental-webstorage npx vitest run` → 46 passed. The storefront build and prerender pass, and `dist/index.html` preloads the two subsets.
+- **Test cases:** build and visual check (font asset change).

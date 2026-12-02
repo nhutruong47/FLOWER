@@ -96,8 +96,8 @@
   border-bottom: 1px solid var(--color-rule);
 }
 
-/* Shop names are Vietnamese data, set in the body face at list size (the display face is DM Sans as well
-   since TASK-032). */
+/* Shop names are Vietnamese data, set in the body face at list size (the display face is Be Vietnam Pro as
+   well since TASK-033). */
 .shop-locations-name {
   margin: 0;
   color: var(--color-ink);
