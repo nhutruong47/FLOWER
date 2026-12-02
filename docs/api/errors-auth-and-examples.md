@@ -42,6 +42,7 @@ Every error response uses `Content-Type: application/problem+json` and never exp
 | HTTP Status | `errorCode` | `type` URI Suffix | When Returned | Linked `REQ` / `FR` |
 |---|---|---|---|---|
 | `400` | `VALIDATION_FAILED` | `/problems/validation-failed` | Bean Validation failure on request fields (includes `errors` map of field names to messages) or invalid query parameter (`size > 100`). | `NFR-001`, `NFR-008` |
+| `400` | `COD_DELIVERY_REQUIRED` | `/problems/cod-delivery-required` | A storefront order that is not a home delivery paid by cash on delivery. While the live checkout is COD only, `POST /storefront/orders` and `POST /storefront/orders/cod` both refuse online payment and pickup (`REQ-018`, `DEC-026`, `BUG-011`). | `REQ-018` |
 | `400` | `IDEMPOTENCY_KEY_REQUIRED` | `/problems/idempotency-key-required` | Missing `Idempotency-Key` header on order placement or refund creation. | `NFR-004` |
 | `401` | `AUTH_UNAUTHORIZED` | `/problems/unauthorized` | Missing, expired, or invalid authentication token/session, or invalid login credentials. | `FR-001`, `FR-002` |
 | `401` | `WEBHOOK_SIGNATURE_INVALID` | `/problems/webhook-signature-invalid` | Missing or invalid cryptographic signature on `/api/v1/webhooks/payments/{provider}`. Performs zero state changes. | `REQ-009`, `FR-025` |

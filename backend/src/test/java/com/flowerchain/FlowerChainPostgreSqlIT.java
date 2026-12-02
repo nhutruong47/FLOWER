@@ -1012,6 +1012,46 @@ class FlowerChainPostgreSqlIT {
                 .andExpect(jsonPath("$.errorCode").value("AUTH_FORBIDDEN_ROLE"));
     }
 
+    @Test
+    void test040_bug011_storefrontOrderEndpointRefusesOnlinePaymentAndPickup() throws Exception {
+        receive(branchA.id(), 2);
+        String token = "Bearer " + customerAAuth.accessToken();
+        UUID customerId = customerAAuth.customer().id();
+        Long ordersBefore = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM orders WHERE customer_id = ?", Long.class, customerId);
+        int stockBefore = inventoryService.getAvailableStock(branchA.id(), product.id());
+        String pickupBody = """
+                {
+                  "fulfilmentType": "PICKUP",
+                  "pickupBranchId": "%s",
+                  "paymentMethod": "%s",
+                  "recipientName": "Fixture Recipient",
+                  "recipientPhone": "0900000000",
+                  "confirmedTotalAmount": "1000000.00",
+                  "items": [{"productId": "%s", "quantity": 2}]
+                }
+                """;
+        List<String> bodies = List.of(
+                pickupBody.formatted(branchA.id(), "ONLINE_GATEWAY", product.id()),
+                pickupBody.formatted(branchA.id(), "PAY_AT_PICKUP", product.id()),
+                pickupBody.formatted(branchA.id(), "COD", product.id()),
+                codCheckoutBody(branchA.id()).replace("\"COD\"", "\"ONLINE_GATEWAY\""));
+        for (String body : bodies) {
+            mockMvc.perform(post("/api/v1/storefront/orders")
+                            .header("Authorization", token)
+                            .header("Idempotency-Key", "test-040-" + UUID.randomUUID())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errorCode").value("COD_DELIVERY_REQUIRED"));
+        }
+
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM orders WHERE customer_id = ?", Long.class, customerId))
+                .isEqualTo(ordersBefore);
+        assertThat(inventoryService.getAvailableStock(branchA.id(), product.id())).isEqualTo(stockBefore);
+    }
+
     private void assertCodDeliveryQuote(String token, UUID branchId) throws Exception {
         mockMvc.perform(post("/api/v1/storefront/orders/quote")
                         .header("Authorization", token)
