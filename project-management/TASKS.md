@@ -77,7 +77,7 @@ Every new task must specify:
   - [x] Outside demo mode, `/branches` shows the live list without internal IDs or demo branches. Evidence: `TEST-030`.
   - [x] Each prerendered page renders its own route (`BUG-009`). Evidence: `TEST-031` fails without the fix and passes with it.
   - [x] Build and tests (2026-12-02, `frontend/`): `npm run typecheck` exit 0; `npm run build` exit 0, 8 public pages prerendered; `npx vitest run` 16 run, 12 passed, 4 failed. The 4 failures (google-ads ×3, live-delivery-order ×1) also fail on `main` on this machine (Node 26), before this change.
-  - [ ] Frontend CI passes on the branch.
+  - [x] Frontend CI passes on the branch. Evidence: Frontend CI run `46809629414` and Backend CI run `46809629527` (2026-12-02, `46031e0`): both succeeded.
   - [ ] Owner reviews the copy and the look; merged through a pull request.
 - **Test cases:** `TEST-030`, `TEST-031`.
 - **Notes:**
