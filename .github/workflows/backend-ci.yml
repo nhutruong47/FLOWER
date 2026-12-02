@@ -38,7 +38,9 @@ jobs:
           set -o pipefail
           annotate() { sed -e 's/%/%25/g' -e 's/\r/%0D/g' | awk 'BEGIN { ORS = "%0A" } { print }'; }
           if ! sh ./mvnw verify -B 2>&1 | tee maven-verify.log; then
-            echo "::error title=Backend verify failed::$(tail -n 40 maven-verify.log | annotate)"
+            # GitHub truncates a long annotation, so the totals and one line per failing test come first.
+            echo "::error title=Backend verify failed::$( { grep -E 'Tests run: [0-9]+, Failures: [0-9]+, Errors: [0-9]+, Skipped: [0-9]+ *$' maven-verify.log; grep -E '^\[ERROR\]   [A-Za-z]' maven-verify.log; } | cut -c 1-200 | annotate)"
+            echo "::error title=Maven output tail::$(tail -n 40 maven-verify.log | cut -c 1-200 | annotate)"
             exit 1
           fi
           echo "::notice title=Backend test totals - unit then integration::$(grep -E 'Tests run: [0-9]+, Failures: [0-9]+, Errors: [0-9]+, Skipped: [0-9]+ *$' maven-verify.log | annotate)"
