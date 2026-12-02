@@ -23,5 +23,6 @@
 ## Next step
 
 1. Open and merge pull requests in this order: `fix/BUG-004-backend-ci`, `chore/TASK-022-boundary-tests`, `fix/BUG-005-stock-overflow` (security review APPROVE), `fix/TASK-023-postgresql-scenarios` (TASK-024 and `BUG-006`, security review APPROVE WITH NOTES). The four touch different files. After the last merge, `main`'s Backend CI should show 22 integration tests run, 0 skipped.
+   Separately: `feat/TASK-026-storefront-landing` (landing page, `BUG-009`), after the owner has looked at the page.
 2. Then finish `TASK-018` and `TASK-019`: their PostgreSQL tests (`TEST-022`, `TEST-023`, `TEST-025`) passed on the fix branch. Do not run the new sequence migration while older application instances are still writing documents.
 3. Test strategy A12 (how audit rows are kept immutable, needs a DEC) and A13 (tests for `BUG-007`, `BUG-008`); A11 rollback test after `BUG-005` is merged; review TASK-020, TASK-022 and TASK-024.

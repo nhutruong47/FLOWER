@@ -2,6 +2,17 @@
 
 Newest entries first. Each entry gives the date, what was done (with task IDs), the evidence, and what's next.
 
+## 2026-12-02: Storefront landing page completed (TASK-026, BUG-009)
+
+- Owner: "there is no landing page yet". The homepage had only the hero and the example collection; the UI spec lists five screens.
+- Added the two missing screens on branch `feat/TASK-026-storefront-landing` (`46031e0`):
+  - "How delivery works": four steps the live COD checkout already does, with no delivery time or fee promised;
+  - "Our flower shops": the live branch list from the public API, also used on `/branches` (which had shown demo branches under a heading with "REQ-001").
+- Found and fixed `BUG-009`: every prerendered page contained the homepage.
+- Evidence: `TEST-030` (4) and `TEST-031` (3) pass; typecheck and build pass; 4 older frontend tests still fail on this machine (Node 26), as on `main`. Screenshots at 1440 px and 390 px: no overflow, no console errors.
+- Found: the display font has no Vietnamese glyphs; branch names use the body font. Matters for `B7`.
+- Next: owner reviews the page, then merges the pull request.
+
 ## 2026-12-02: Project clean-up (owner choices 1A, 2A, 3C, 4A)
 
 - Removed `.agents/` and `skills-lock.json` from the repository: 1,819 files, about 46 MB.

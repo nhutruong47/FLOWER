@@ -15,6 +15,7 @@
 | BUG-006 | Concurrent duplicate payment webhooks get HTTP 500 | CRITICAL | Claude (QA), TASK-024 (2026-12-02) | `REQ-010`, `FR-026`, TASK-024 | VERIFYING |
 | BUG-007 | Two different captured payments for one order can both be recorded (suspected) | CRITICAL | security-reviewer, BUG-006 review (2026-12-02) | `REQ-010`, `FR-025`, `FR-026` | OPEN |
 | BUG-008 | A later webhook for an already recorded transaction is acknowledged and dropped | CRITICAL | security-reviewer, BUG-006 review (2026-12-02) | `REQ-010`, `FR-026` | OPEN |
+| BUG-009 | Every prerendered storefront page contained the homepage | MEDIUM | Claude, TASK-026 (2026-12-02) | `FR-009`, `NFR-002`, TASK-026 | VERIFYING |
 
 Entries BUG-001 to BUG-003 were logged on 2026-12-02 (TASK-020) from the TASK-018 records in TASKS.md and PROGRESS.md. Their steps are reconstructed from those records, and their severities were assigned by QA and have not been reviewed yet.
 
@@ -106,6 +107,16 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
 - Expected: E2 is recorded; the payment becomes captured and the order paid, or E2 is flagged if that transition is not allowed.
 - Actual: E2 matches the existing payment by transaction ID, gets `200 ALREADY_PROCESSED_IDEMPOTENT` and is not recorded. The order stays unpaid although the money was captured, and no webhook event row exists for E2.
 - Fix: not started. Needs the allowed payment status transitions, which depend on the payment provider (not decided yet).
+
+### BUG-009: Every prerendered storefront page contained the homepage
+- Severity: MEDIUM. Search engines and first page loads got the homepage body under the metadata of another page, and the browser then hit a hydration mismatch and re-rendered.
+- Found: 2026-12-02, Claude, TASK-026, while checking `npm run build` output (code from `31daf77`)
+- Related: `FR-009`, `NFR-002`, TASK-026
+- Steps to reproduce: 1. `npm run build` in `frontend/`. 2. Open `storefront/dist/branches/index.html` or `dist/bouquets/index.html`.
+- Expected: each file contains its own page.
+- Actual: both contained the homepage hero ("Flowers for the occasion."). `StorefrontApp` set its path to `/` whenever `window` was undefined and ignored `initialPath`, which the prerender passes.
+- Fix (branch `feat/TASK-026-storefront-landing`, `46031e0`): on the server the path comes from `initialPath`.
+- Fix verified by: `TEST-031`: 2 of 3 cases fail with the old line and all 3 pass with the fix; after `npm run build`, `/branches` holds the shop list and no hero. Moves to CLOSED when merged.
 
 ## Template
 

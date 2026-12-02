@@ -1,7 +1,7 @@
 # Customer E-Commerce Storefront — Page Specifications & Wireframes (`frontend/storefront`)
 
 - **Status:** PROPOSED (awaiting owner approval at Phase 6 gate before P08)
-- **Last updated:** 2026-11-24
+- **Last updated:** 2026-12-02
 - **Owner:** frontend-developer (`hallmark` & `design-taste-frontend` skills) · **Task:** TASK-013 (Phase 6 — P07 UI/UX Design)
 - **Sources:** P04 `functional-requirements.md` (`FR-002`, `FR-009`, `FR-010`, `FR-013`, `FR-014`, `FR-021`, `FR-024`, `FR-025`, `FR-030`..`033`), P06 `docs/api/openapi.yaml`, `design-system-and-components.md`.
 
@@ -32,6 +32,7 @@
   3. **Screen 3 — How Fulfilment Works (`--tint-moss` band):** Two-column editorial split comparing **Home Delivery** (system automatically routes your order to the nearest branch with full stock, `REQ-014`) vs. **In-Store Pickup** (collect directly at your chosen branch within 2 hours, `REQ-013`).
   4. **Screen 4 — Our Flower Shops (`/storefront/branches`):** Ruled index list of active branches (`5–30`) with street & district, operating hours (`07:00–21:00`), and `Shop this branch's prices` action.
   5. **Screen 5 — Closing Mast Footer:** Wordmark, branch directory links, care guide, order lookup link, and the single expandable Wikimedia Commons photograph credit line.
+- **As built (2026-12-02, TASK-026):** Screen 3 shows home delivery only, as four steps of the live cash-on-delivery checkout, because pickup checkout is not live and no delivery or pickup time has been decided. Screen 4 lists the live branches from `GET /api/v1/storefront/branches` with address, the opening hours stored for each branch and a phone link. Branch names use the body font, because the display font has no Vietnamese glyphs.
 
 #### Wireframe — Storefront Homepage (`/`)
 ```text

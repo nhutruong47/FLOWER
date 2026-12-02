@@ -58,9 +58,31 @@ Every new task must specify:
 | TASK-023 | One-double-click local run (`run-local.bat`) and README run/test guide, taken from the reference project before deleting it | Post-demo hardening | Orchestrator | CODE_REVIEW | DEC-027 |
 | TASK-024 | PostgreSQL test per baseline case, asserting the whole scenario (test strategy A3, A4, A11) | Post-demo hardening | qa-engineer | CODE_REVIEW | TASK-020, BUG-004 fix |
 | TASK-025 | Local sample data: branches, catalog, branch prices, stock and demo accounts (dev databases only) | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-023 |
-| TASK-026 | Storefront landing page: add the delivery steps and the live shop directory to the homepage (UI spec §2.1, screens 3 and 4) | Post-demo delivery | frontend-developer | IN_PROGRESS | TASK-015, TASK-019 |
+| TASK-026 | Storefront landing page: add the delivery steps and the live shop directory to the homepage (UI spec §2.1, screens 3 and 4) | Post-demo delivery | frontend-developer | IMPLEMENTED | TASK-015, TASK-019 |
 
 ## Details
+
+### TASK-026: Storefront landing page
+- **Objective:** Complete the storefront homepage as a landing page. On 2026-12-02 the owner found it had only a hero and an example collection; UI spec §2.1 lists five screens, and screens 3 (how fulfilment works) and 4 (our flower shops) were missing.
+- **Scope:**
+  - Included: screen 3 as "How delivery works"; screen 4 as a live shop list from `GET /api/v1/storefront/branches`; the same live list on `/branches` outside demo mode; `BUG-009` (prerender), found while checking the build.
+  - Not included: pickup (not live; `REQ-013` is DRAFT); any delivery time, fee or opening-hours promise that is not in the data; switching the example collection (screen 2) and the catalog to live products; Vietnamese copy (`B7`).
+- **Dependencies:** TASK-015 (storefront), TASK-019 (the live COD checkout the steps describe). `REQ-018` is APPROVED; `REQ-014` is DRAFT and is described only as the live checkout already applies it.
+- **Branch:** `feat/TASK-026-storefront-landing` (`46031e0`), worktree `.claude/worktrees/task-026`.
+- **Files affected:** `frontend/storefront/src/HomeLandingSections.tsx` (new), `frontend/storefront/src/storefront-landing.css` (new), `frontend/storefront/src/StorefrontApp.tsx`, `frontend/tests/unit/storefront-landing.test.tsx` (new), `frontend/tests/unit/storefront-prerender.test.tsx` (new); `docs/testing/TEST_CASES.md`, `project-management/BUGS.md`, `docs/ui-ux/storefront-screens-and-wireframes.md`.
+- **Acceptance criteria:**
+  - [x] The homepage shows the delivery steps and the shop list after the collection. Evidence: `TEST-030`; screenshots at 1440 px and 390 px with no horizontal overflow and no console errors (2026-12-02).
+  - [x] The copy states only what the live checkout does, with no delivery time, fee or guarantee. Evidence: `TEST-030` checks each step and rejects such phrases.
+  - [x] The shop list comes from the public API without a customer token, with loading, empty and error states and a retry. Evidence: `TEST-030`.
+  - [x] Outside demo mode, `/branches` shows the live list without internal IDs or demo branches. Evidence: `TEST-030`.
+  - [x] Each prerendered page renders its own route (`BUG-009`). Evidence: `TEST-031` fails without the fix and passes with it.
+  - [x] Build and tests (2026-12-02, `frontend/`): `npm run typecheck` exit 0; `npm run build` exit 0, 8 public pages prerendered; `npx vitest run` 16 run, 12 passed, 4 failed. The 4 failures (google-ads ×3, live-delivery-order ×1) also fail on `main` on this machine (Node 26), before this change.
+  - [ ] Frontend CI passes on the branch.
+  - [ ] Owner reviews the copy and the look; merged through a pull request.
+- **Test cases:** `TEST-030`, `TEST-031`.
+- **Notes:**
+  - The display font, Instrument Serif, has no Vietnamese glyphs: "Đ", "ư" and "ơ" fall back to another font. Shop names therefore use DM Sans. If `B7` makes Vietnamese a storefront language, the display font has to change.
+  - The local backend stopped during the visual check, so the screenshots used a Playwright stub with the 4 branches the dev backend had returned earlier.
 
 ### TASK-024: One PostgreSQL test per baseline case
 - **Objective:** Make each `TEST-xxx` case that lists the `INTEGRATION` level pass only when its whole scenario is asserted against PostgreSQL, not when a shared method happens to pass (test strategy P1, actions A3, A4, A11).
