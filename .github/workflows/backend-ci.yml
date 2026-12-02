@@ -26,5 +26,15 @@ jobs:
       - name: Verify Docker is available for PostgreSQL tests
         run: docker info
 
+      # On failure, the last 40 lines of the Maven output are also published as an error annotation, so the
+      # cause can be read from the run summary and the public checks API without opening the full log (BUG-004).
       - name: Run Unit, Service, Security, Modulith & Testcontainers Integration Tests
-        run: sh ./mvnw verify -B
+        env:
+          MVNW_VERBOSE: "true"
+        run: |
+          set -o pipefail
+          if ! sh ./mvnw verify -B 2>&1 | tee maven-verify.log; then
+            summary="$(tail -n 40 maven-verify.log | sed -e 's/%/%25/g' -e 's/\r/%0D/g' | awk 'BEGIN { ORS = "%0A" } { print }')"
+            echo "::error title=Backend verify failed::${summary}"
+            exit 1
+          fi
