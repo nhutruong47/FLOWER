@@ -1,7 +1,7 @@
 # Traceability and Verification Matrices
 
 - **Status:** DRAFT (awaiting owner approval at Phase 3 gate before P05)
-- **Last updated:** 2026-11-24
+- **Last updated:** 2026-12-02
 - **Owner:** business-analyst & qa-engineer (`requirements-engineering` & `testing` skills) · **Task:** TASK-010 (Phase 3 — P04 Requirements Engineering)
 - **Sources:** `REQUIREMENTS.md` (`REQ-001`..`017`), `functional-requirements.md` (`FR-001`..`038`), `non-functional-requirements.md` (`NFR-001`..`015`), `roles-and-permissions.md`, P03 `use-case-catalog.md`, P03 `business-rules-catalog.md`, `docs/testing/TEST_CASES.md`.
 
@@ -100,7 +100,7 @@ These initial test cases expand `docs/testing/TEST_CASES.md` and cover all manda
 | **TEST-011** *(Baseline)* | `REQ-009`, `FR-025`, `NFR-007` | **Forged webhook rejection & redirect non-trust:** Send a payment webhook with an invalid/missing signature and call the browser redirect URL; verify the webhook is rejected (`400`/`401`) and the order is never marked paid. | `UNIT` + `INTEGRATION` | `PLANNED` |
 | **TEST-012** *(Baseline)* | `REQ-010`, `FR-026`, `NFR-004`, `NFR-009` | **Idempotent duplicate webhook handling:** Deliver the exact same verified payment webhook event twice (sequentially and concurrently); verify payment is recorded once, order transitions once, and duplicate SQL insert is blocked by `UNIQUE` constraint. | `INTEGRATION` (Testcontainers) | `PLANNED` |
 | **TEST-013** *(Baseline)* | `REQ-011`, `FR-005`, `FR-006`, `NFR-006` | **Cross-branch read/write denial:** Authenticate as a user assigned only to Branch A; verify list endpoints return only Branch A records and direct access to Branch B orders, stock, prices, or transfers is denied (`403`/`404`). | `INTEGRATION` | `PLANNED` |
-| **TEST-014** *(Baseline)* | `REQ-012`, `FR-006`, `FR-021`, `NFR-006` | **Untrusted client `branchId` tampering:** Authenticate as Branch A staff and send a payload/query with `"branchId": "<BranchB>"`; verify backend rejects it (`403`). On delivery checkout, send `"branchId": "<BranchC>"` and verify backend overrides it with the auto-selected branch. | `INTEGRATION` | `PLANNED` |
+| **TEST-014** *(Baseline)* | `REQ-012`, `FR-006`, `FR-021`, `NFR-006` | **Untrusted client `branchId` tampering:** Authenticate as Branch A staff and send a payload/query with `"branchId": "<BranchB>"`; verify backend rejects it (`403`). On delivery checkout, confirm `<BranchC>` as the processing branch while the server selects another branch; verify the backend rejects it with `409 ORDER_BRANCH_MISMATCH` and creates no order (wording aligned with the API contract on 2026-12-02, TASK-024). | `INTEGRATION` | `PLANNED` |
 | **TEST-015** | `REQ-013`, `FR-021`, `FR-028`, `FR-029` | Place one `DELIVERY` order (with delivery address) and one `PICKUP` order; verify fulfilment methods are stored and each follows its respective hand-over flow. | `INTEGRATION` + `E2E` (Playwright) | `PLANNED` |
 | **TEST-016** | `REQ-014`, `FR-008`, `FR-021` | **Nearest branch with stock selection:** Branches A (2 km away, sufficient stock) and B (5 km away, sufficient stock) → verify A is selected. When A has insufficient stock for 1 item and B has full stock → verify B is selected. | `UNIT` + `INTEGRATION` | `PLANNED` |
 | **TEST-017** | `REQ-014`, `FR-021` | **No branch has sufficient stock:** Place a delivery order where no active branch holds sufficient stock; verify order is rejected cleanly with Problem Details and zero stock is deducted. | `UNIT` + `INTEGRATION` | `PLANNED` |

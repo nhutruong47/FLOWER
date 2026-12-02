@@ -2,6 +2,15 @@
 
 Newest entries first. Each entry gives the date, what was done (with task IDs), the evidence, and what's next.
 
+## 2026-12-02: One PostgreSQL test per baseline case; concurrent webhook bug fixed (TASK-024, BUG-006)
+
+- Corrected the test register first: 9 cases had been marked `PASSING` because a shared test method passed, although the method asserted only part of each scenario. They went back to `AUTOMATED`, and the register rule now says a pass proves only what it asserts.
+- Rewrote `FlowerChainPostgreSqlIT` with one method per case (test strategy A3, A4, A11): 22 integration tests, on branch `fix/TASK-023-postgresql-scenarios`. The branch name says TASK-023 because that ID was taken at the same time by the local-run task; this work is TASK-024.
+- The new concurrent duplicate-webhook test found `BUG-006`: of 6 simultaneous deliveries of one event, 5 got `500` (CI run `46804098700`). No payment was recorded twice. Fixed in `PaymentService` (separate transaction, acknowledge after rollback). Security review: APPROVE WITH NOTES. Two older payment defects from the review are logged as `BUG-007` (suspected) and `BUG-008`; they block enabling online payment, not COD.
+- Backend CI now lists every failing test first in its failure annotation (`52f1590`, branch `fix/BUG-004-backend-ci`), because GitHub cut the first one off after one long message.
+- Evidence: CI run `46805725384` (`0ee0899`): 13 unit and 22 integration tests run, 0 failures, 0 skipped. Register: 25 cases `PASSING`, 3 `AUTOMATED` (`TEST-005`, `TEST-010`: audit immutability is not enforced anywhere, new action A12; `TEST-011`: no payment redirect exists yet), 1 `PLANNED`. `TEST-014` wording aligned with the API contract (a forged delivery branch is rejected, not overridden).
+- Next: merge the four branches in order (see CURRENT_STATE.md); decide A12; tests and fixes for `BUG-007`, `BUG-008` before online payment.
+
 ## 2026-12-02: Local sample data (TASK-025)
 
 - Added `backend/dev-data/sample-data.sql`:

@@ -12,6 +12,9 @@
 | BUG-003 | Simultaneous dispatch or receipt of one transfer could change stock twice | HIGH | Engineering, TASK-018 (2026-12-01) | `REQ-008`, `REQ-011`, `REQ-015`, `FR-018`, TASK-018 | CLOSED |
 | BUG-004 | Backend CI never ran the PostgreSQL integration tests | HIGH | Claude (QA), TASK-020 (2026-12-02) | `DEC-015`, TASK-018 | VERIFYING |
 | BUG-005 | A very large received quantity overflows the stock counter and returns 500 | LOW | Claude (QA), TASK-022 (2026-12-02) | `REQ-007`, `FR-015`, `FR-018`, `B23`, TASK-022 | VERIFYING |
+| BUG-006 | Concurrent duplicate payment webhooks get HTTP 500 | CRITICAL | Claude (QA), TASK-024 (2026-12-02) | `REQ-010`, `FR-026`, TASK-024 | VERIFYING |
+| BUG-007 | Two different captured payments for one order can both be recorded (suspected) | CRITICAL | security-reviewer, BUG-006 review (2026-12-02) | `REQ-010`, `FR-025`, `FR-026` | OPEN |
+| BUG-008 | A later webhook for an already recorded transaction is acknowledged and dropped | CRITICAL | security-reviewer, BUG-006 review (2026-12-02) | `REQ-010`, `FR-026` | OPEN |
 
 Entries BUG-001 to BUG-003 were logged on 2026-12-02 (TASK-020) from the TASK-018 records in TASKS.md and PROGRESS.md. Their steps are reconstructed from those records, and their severities were assigned by QA and have not been reviewed yet.
 
@@ -72,6 +75,37 @@ Entries BUG-001 to BUG-003 were logged on 2026-12-02 (TASK-020) from the TASK-01
 - Security review (security-reviewer, 2026-12-02): first pass APPROVE WITH NOTES; its notes 3 and 4 are fixed in `ff0a79f`; second pass APPROVE. Rows that already exceed the limit cannot exist yet, because nothing is in production.
 - Fix verified by: `TEST-028` (overflow case enabled, plus 4 on-hand-stock cases) and `TEST-029`. `sh ./mvnw -o -B test` (2026-12-02): 46 run, 0 failures, 0 skipped. Moves to CLOSED when merged.
 - Follow-ups (not blocking): a PostgreSQL test that a rejected multi-line receipt rolls back its header, lines and movements; a rejected receipt still uses up a receipt number from the sequence; the 400 has no per-field `errors` map.
+
+BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale above. Online payment is not live yet (`BLK-003`: the live slice is cash on delivery), so they block enabling online payment, not the COD slice.
+
+### BUG-006: Concurrent duplicate payment webhooks get HTTP 500
+- Severity: CRITICAL (payments). `REQ-010` still held: the event and the payment were recorded once. The losing deliveries got `500`, so a provider would keep retrying and monitoring would report false errors.
+- Found: 2026-12-02, Claude (QA), TASK-024 (test strategy A4), CI run `46804098700`, commit `a2cdaee`
+- Related: `REQ-010`, `FR-026`, `NFR-004`, TASK-024
+- Steps to reproduce: 1. Place an `ONLINE_GATEWAY` order. 2. Send the same signed webhook event 6 times at the same moment.
+- Expected: all 6 get `200`: one `PROCESSED`, five `ALREADY_PROCESSED_IDEMPOTENT`; one payment row and one event row.
+- Actual: one `200 PROCESSED` and five `500 INTERNAL_ERROR`. `processWebhook` was `@Transactional` and caught the unique-constraint `DataIntegrityViolationException` from `saveAndFlush` inside the transaction. The transaction was already marked rollback-only, so the commit threw `UnexpectedRollbackException`.
+- Fix (branch `fix/TASK-023-postgresql-scenarios`, `fb915ad`, `0ee0899`): the signature and payload checks run outside any transaction, and the database work runs through `TransactionOperations`. On a unique-constraint failure that transaction rolls back; the delivery is acknowledged if the event or the transaction is then found committed, and any other integrity error is rethrown. The payment insert is flushed, so a duplicate transaction ID also fails inside the transaction.
+- Security review (security-reviewer, 2026-12-02): APPROVE WITH NOTES. The signature is still checked before any database access, and a rolled-back duplicate publishes nothing. Note 1 and note 2 are older defects, logged as `BUG-007` and `BUG-008`. Note 3 (flush the payment insert) and note 4 (assert one PAID transition and one audit entry) are done in `0ee0899`. Note 5 (the unsupported-provider error repeats the path value) is unchanged.
+- Fix verified by: `TEST-012`. The concurrent case failed in CI run `46804098700` (before the fix) and passed in run `46805025297` (`fb915ad`: 13 unit, 22 integration, 0 skipped). The unit test `test012_duplicateRejectedByTheUniqueConstraintIsAcknowledgedButOtherIntegrityErrorsAreNot` covers the acknowledge-or-rethrow decision; it uses mocks, so it cannot reproduce the rollback itself. Moves to CLOSED when merged.
+
+### BUG-007: Two different captured payments for one order can both be recorded (suspected)
+- Severity: CRITICAL (payments). **SUSPECTED**: found by reading the code, not reproduced yet.
+- Found: 2026-12-02, security-reviewer, review of the BUG-006 fix (note 1); the code dates from `31daf77`.
+- Related: `REQ-010`, `FR-025`, `FR-026`
+- Steps to reproduce: 1. Place an unpaid `ONLINE_GATEWAY` order. 2. At the same moment, send two verified `CAPTURED` webhooks for its full amount, with different event IDs and different transaction IDs.
+- Expected: one payment is recorded and the order becomes paid once; the second capture is flagged.
+- Actual (inferred from the code): the "already paid" check reads the order without a lock (`PaymentService`, `OrderService.markOrderPaidByVerifiedWebhook`; `OrderEntity` has no `@Version`). Both deliveries can record a payment, move the order to PAID and publish `PaymentVerifiedEvent`.
+- Fix: not started. Lock the order row (or use a conditional update) before the check, and add a PostgreSQL concurrency test. What happens to the second capture (refund or manual review) is a business decision.
+
+### BUG-008: A later webhook for an already recorded transaction is acknowledged and dropped
+- Severity: CRITICAL (payments). CONFIRMED by reading the code (`PaymentService`, lookup by transaction ID before the event is recorded); no test yet.
+- Found: 2026-12-02, security-reviewer, review of the BUG-006 fix (note 2); the code dates from `31daf77`.
+- Related: `REQ-010`, `FR-026`; CLAUDE.md §8 requires handling retries and out-of-order delivery.
+- Steps to reproduce: 1. Send a verified webhook, event E1, for transaction T with status `FAILED`. 2. Send event E2 for the same T with status `CAPTURED`.
+- Expected: E2 is recorded; the payment becomes captured and the order paid, or E2 is flagged if that transition is not allowed.
+- Actual: E2 matches the existing payment by transaction ID, gets `200 ALREADY_PROCESSED_IDEMPOTENT` and is not recorded. The order stays unpaid although the money was captured, and no webhook event row exists for E2.
+- Fix: not started. Needs the allowed payment status transitions, which depend on the payment provider (not decided yet).
 
 ## Template
 

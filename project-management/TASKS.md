@@ -56,9 +56,26 @@ Every new task must specify:
 | TASK-020 | Test strategy draft: apply the seven ISTQB principles and record test-suite gaps | Post-demo hardening | qa-engineer | CODE_REVIEW | – |
 | TASK-022 | Quantity and stock boundary unit tests (`TEST-027`, `TEST-028`) | Post-demo hardening | qa-engineer | CODE_REVIEW | TASK-020 |
 | TASK-023 | One-double-click local run (`run-local.bat`) and README run/test guide, taken from the reference project before deleting it | Post-demo hardening | Orchestrator | CODE_REVIEW | DEC-027 |
+| TASK-024 | PostgreSQL test per baseline case, asserting the whole scenario (test strategy A3, A4, A11) | Post-demo hardening | qa-engineer | CODE_REVIEW | TASK-020, BUG-004 fix |
 | TASK-025 | Local sample data: branches, catalog, branch prices, stock and demo accounts (dev databases only) | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-023 |
 
 ## Details
+
+### TASK-024: One PostgreSQL test per baseline case
+- **Objective:** Make each `TEST-xxx` case that lists the `INTEGRATION` level pass only when its whole scenario is asserted against PostgreSQL, not when a shared method happens to pass (test strategy P1, actions A3, A4, A11).
+- **Scope:**
+  - Included: rewrite `FlowerChainPostgreSqlIT` with one method per case for `TEST-001`, `-002`, `-003`, `-004`, `-005`, `-006`, `-007`, `-008`, `-009`, `-010`, `-011`, `-012`, `-013`, `-014`, `-016`, `-017`, `-018`, `-020`, keeping `TEST-022`, `-023`, `-025`; a concurrent duplicate-webhook test (A4); a fix for any defect the new tests find, with its own BUG entry.
+  - Not included: the BUG-005 rollback test (A11 follow-up; that code is on `fix/BUG-005-stock-overflow`); frontend and E2E levels.
+- **Branch:** `fix/TASK-023-postgresql-scenarios` (worktree `.claude/worktrees/task-023`), based on `fix/BUG-004-backend-ci`. The branch and its commits `a2cdaee`, `8e1152b` and `fb915ad` say `TASK-023` by mistake: that ID was taken at the same time by the local-run task (`abb6be0`). They are kept as pushed rather than rewriting published history; this task is `TASK-024`.
+- **Dependencies:** TASK-020 (strategy), BUG-004 fix (PostgreSQL tests run in CI).
+- **Files affected:** `backend/src/test/java/com/flowerchain/FlowerChainPostgreSqlIT.java`, `backend/src/test/java/com/flowerchain/FlowerChainBaselineRulesUnitTest.java`, `backend/src/main/java/com/flowerchain/payment/application/PaymentService.java` (`BUG-006`), `.github/workflows/backend-ci.yml` (merged from `fix/BUG-004-backend-ci`); `docs/testing/TEST_CASES.md`, `docs/testing/test-strategy.md`, `project-management/BUGS.md`.
+- **Acceptance criteria:**
+  - [x] Each listed case has its own PostgreSQL method that asserts every part of its scenario the code makes testable. Evidence: `a2cdaee` and `0ee0899`. Parts that cannot be tested yet are named in TEST_CASES.md: immutability of audit rows (`TEST-005`, `TEST-010`, test strategy A12) and the payment redirect (`TEST-011`, `BLK-003`).
+  - [x] Every defect found is logged with a reproducing test. Evidence: `BUG-006` (CI run `46804098700`), fixed in `fb915ad` and `0ee0899`. `BUG-007` and `BUG-008` came from the security review and have no test yet (test strategy A13).
+  - [x] All PostgreSQL tests pass in CI with 0 skipped. Evidence: CI run `46805725384` (2026-12-02, `0ee0899`): 13 unit and 22 integration tests run, 0 failures, 0 skipped. Local `sh ./mvnw -o -B test`: 13 run, 0 failures.
+  - [x] Security review of the `BUG-006` payment change. Evidence: security-reviewer, 2026-12-02, APPROVE WITH NOTES; notes 3 and 4 done in `0ee0899`, notes 1 and 2 logged as `BUG-007` and `BUG-008`.
+  - [ ] Reviewed, then merged through a pull request.
+- **Test cases:** `TEST-001`..`014`, `TEST-016`..`018`, `TEST-020`, `TEST-022`, `TEST-023`, `TEST-025` (PostgreSQL parts).
 
 ### TASK-022: Quantity and stock boundary unit tests
 - **Objective:** Test every quantity limit in order and inventory requests, and every stock limit in the branch inventory row, just below, on and just above the limit (test strategy P2, action A5).
