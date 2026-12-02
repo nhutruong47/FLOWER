@@ -16,6 +16,7 @@
 | BUG-007 | Two different captured payments for one order can both be recorded (suspected) | CRITICAL | security-reviewer, BUG-006 review (2026-12-02) | `REQ-010`, `FR-025`, `FR-026` | VERIFYING |
 | BUG-008 | A later webhook for an already recorded transaction is acknowledged and dropped | CRITICAL | security-reviewer, BUG-006 review (2026-12-02) | `REQ-010`, `FR-026` | VERIFYING |
 | BUG-009 | Every prerendered storefront page contained the homepage | MEDIUM | Claude, TASK-026 (2026-12-02) | `FR-009`, `NFR-002`, TASK-026 | CLOSED |
+| BUG-010 | Coming back to the homepage resets the chosen shop and reloads the bouquets | LOW | Claude, monitoring TASK-030 on main (2026-12-02) | TASK-026, TASK-030, `NFR-013` | VERIFYING |
 
 Entries BUG-001 to BUG-003 were logged on 2026-12-02 (TASK-020) from the TASK-018 records in TASKS.md and PROGRESS.md. Their steps are reconstructed from those records, and their severities were assigned by QA and have not been reviewed yet.
 
@@ -121,6 +122,22 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
 - Fix (branch `feat/TASK-026-storefront-landing`, `46031e0`): on the server the path comes from `initialPath`.
 - Fix verified by: `TEST-031`: 2 of 3 cases fail with the old line and all 3 pass with the fix; after `npm run build`, `/branches` holds the shop list and no hero. Moves to CLOSED when merged.
 - Closed: Merged to `main` in `4635fb0` (2026-12-02, merged locally by another session without a pull request, then pushed). `main` Frontend CI run `46830178322` passed.
+
+### BUG-010: Coming back to the homepage resets the chosen shop and reloads the bouquets
+- Severity: LOW. A visitor who chose a shop on the homepage, went to another page and came back saw the first shop again and a loading grid. The loading placeholders also tilted on hover and flipped in like real cards.
+- Found: 2026-12-02, Claude, while checking `main` after TASK-030 (3D page transitions) and TASK-026 (live homepage bouquets) were both merged.
+- Related: TASK-026, TASK-030, `NFR-013`
+- Steps to reproduce: 1. Open `/` and choose another shop under "Browsing shop". 2. Open the catalog. 3. Return to the homepage.
+- Expected: the same shop, with its bouquets shown at once.
+- Actual: the first shop and a loading grid. TASK-030 remounts the page area on every page change, so the bouquet section's own state (the chosen shop and the last answer) was lost.
+- Fix (branch `fix/BUG-010-home-shop-reset`, `f7f906c`):
+  - The chosen shop and the product answers live at app level (`useHomeCollection`). Coming back shows the last answer for that shop at once and refreshes it.
+  - Placeholders keep still: no hover tilt and no flip-in.
+  - Real cards keep TASK-030's 3D motion; the owner chose this on 2026-12-02.
+- Fix verified by:
+  - `TEST-032` (new case): it fails on `main` without the fix and passes with it.
+  - Chrome 158 against the local backend: the shop is kept and 4 cards show at once; the placeholders have `transform: none` and no animation; real cards still tilt.
+- Moves to CLOSED when merged.
 
 ## Template
 
