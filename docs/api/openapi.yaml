@@ -1257,16 +1257,16 @@ components:
       type: object
       required: [email, password]
       properties:
-        email: { type: string, format: email }
+        email: { type: string, format: email, maxLength: 255 }
         password: { type: string, minLength: 8, maxLength: 128 }
 
     CustomerRegisterRequest:
       type: object
       required: [email, password, fullName, phone]
       properties:
-        email: { type: string, format: email }
-        password: { type: string, minLength: 8, maxLength: 128 }
-        fullName: { type: string, minLength: 2, maxLength: 150 }
+        email: { type: string, format: email, maxLength: 255 }
+        password: { type: string, minLength: 8, maxLength: 128, description: "At most 72 bytes in UTF-8, because bcrypt reads only the first 72 (about 24 Vietnamese letters with tone marks). BUG-020." }
+        fullName: { type: string, minLength: 2, maxLength: 150, description: "At least 2 visible characters; spaces and invisible characters do not count. BUG-018." }
         phone: { type: string, minLength: 8, maxLength: 32 }
 
     CustomerAuthResponse:
@@ -1334,9 +1334,9 @@ components:
       type: object
       required: [email, password, fullName, roles, authorizedBranchIds]
       properties:
-        email: { type: string, format: email }
-        password: { type: string, minLength: 8, maxLength: 128 }
-        fullName: { type: string, minLength: 2, maxLength: 150 }
+        email: { type: string, format: email, maxLength: 255 }
+        password: { type: string, minLength: 8, maxLength: 128, description: "At most 72 bytes in UTF-8, because bcrypt reads only the first 72 (about 24 Vietnamese letters with tone marks). BUG-020." }
+        fullName: { type: string, minLength: 2, maxLength: 150, description: "At least 2 visible characters; spaces and invisible characters do not count. BUG-018." }
         phone: { type: string }
         roles:
           type: array
@@ -1692,6 +1692,7 @@ components:
           type: string
           minLength: 2
           maxLength: 150
+          description: "At least 2 visible characters; spaces and invisible characters do not count (BUG-018)."
         recipientPhone:
           type: string
           minLength: 8

@@ -18,6 +18,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class IdempotencyService implements IdempotencyExecutor {
 
+    static final int MAX_KEY_LENGTH = 128;
+
     private final IdempotencyRecordRepository repository;
     private final ObjectMapper objectMapper;
     private final Clock clock;
@@ -66,6 +68,13 @@ public class IdempotencyService implements IdempotencyExecutor {
                     "IDEMPOTENCY_KEY_REQUIRED", "Header 'Idempotency-Key' is required.");
         }
         String trimmedKey = idempotencyKey.trim();
+        // The key is stored at the end, in idempotency_records.idempotency_key varchar(128); a longer key would
+        // fail that insert and turn a valid request into 500 (BUG-017), so it is refused before any work.
+        if (trimmedKey.codePointCount(0, trimmedKey.length()) > MAX_KEY_LENGTH) {
+            throw FlowerChainException.badRequest(
+                    "IDEMPOTENCY_KEY_TOO_LONG",
+                    "Header 'Idempotency-Key' must be at most " + MAX_KEY_LENGTH + " characters.");
+        }
         if (serializeInFlightRequests) {
             // Claim the scope before reading it; the lock is released on commit or rollback.
             String lockScope = "flowerchain:idempotency:v1:"

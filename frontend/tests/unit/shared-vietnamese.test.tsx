@@ -151,6 +151,16 @@ describe("TASK-032: shared Vietnamese formatting and labels", () => {
     expect(validationMessage("Recipient name is required")).toBe("Giá trị chưa hợp lệ.");
   });
 
+  it("translates the visible-character and password-length rules (BUG-018, BUG-020)", () => {
+    expect(validationMessage("must contain at least 2 visible characters")).toBe(
+      "Cần ít nhất 2 ký tự, không tính khoảng trắng."
+    );
+    expect(validationMessage("must be at most 72 bytes in UTF-8")).toBe(
+      "Quá dài: tối đa 72 byte (khoảng 24 chữ có dấu)."
+    );
+    expect(validationMessage("size must be between 0 and 150")).toBe("Tối đa 150 ký tự.");
+  });
+
   it("renders the order receipt and status steps in Vietnamese", () => {
     const order = DEMO_ORDERS[0];
     render(

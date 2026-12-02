@@ -17,6 +17,7 @@ import com.flowerchain.shared.api.FlowerChainException;
 import com.flowerchain.shared.api.FlowerChainPrincipal;
 import com.flowerchain.shared.api.IdempotencyExecutor;
 import com.flowerchain.shared.api.PageResponse;
+import com.flowerchain.shared.api.validation.MinVisibleChars;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -84,7 +85,7 @@ public class OrderController {
             @NotBlank @Pattern(regexp = "DELIVERY|PICKUP") String fulfilmentType,
             UUID pickupBranchId,
             @NotBlank @Pattern(regexp = "ONLINE_GATEWAY|COD|PAY_AT_PICKUP") String paymentMethod,
-            @NotBlank @Size(min = 2, max = 150) String recipientName,
+            @NotBlank @Size(max = 150) @MinVisibleChars(2) String recipientName,
             @NotBlank @Size(min = 8, max = 32) String recipientPhone,
             @Size(max = 255) String deliveryStreetAddress,
             @Size(max = 100) String deliveryDistrict,
@@ -97,7 +98,7 @@ public class OrderController {
             UUID confirmedProcessingBranchId,
             @NotEmpty @Valid List<OrderItemRequest> items) {}
 
-    public record CancelOrderRequest(@NotBlank @Size(min = 3, max = 500) String reason) {}
+    public record CancelOrderRequest(@NotBlank @Size(max = 500) @MinVisibleChars(3) String reason) {}
 
     public record TransitionOrderStatusRequest(
             @NotBlank
@@ -107,7 +108,7 @@ public class OrderController {
 
     public record ReassignOrderBranchRequest(
             @NotNull UUID newProcessingBranchId,
-            @NotBlank @Size(min = 5, max = 500) String reason) {}
+            @NotBlank @Size(max = 500) @MinVisibleChars(5) String reason) {}
 
     @PostMapping("/api/v1/storefront/orders/quote")
     public OrderQuoteDto quoteStorefrontOrder(@Valid @RequestBody OrderQuoteRequest request) {

@@ -43,6 +43,7 @@ Every error response uses `Content-Type: application/problem+json` and never exp
 |---|---|---|---|---|
 | `400` | `VALIDATION_FAILED` | `/problems/validation-failed` | Bean Validation failure on request fields (includes `errors` map of field names to messages) or invalid query parameter (`size > 100`). | `NFR-001`, `NFR-008` |
 | `400` | `IDEMPOTENCY_KEY_REQUIRED` | `/problems/idempotency-key-required` | Missing `Idempotency-Key` header on order placement or refund creation. | `NFR-004` |
+| `400` | `IDEMPOTENCY_KEY_TOO_LONG` | `/problems/idempotency-key-too-long` | The `Idempotency-Key` header is longer than 128 characters, the size of the stored key. Refused before the request runs (`BUG-017`). | `NFR-004` |
 | `401` | `AUTH_UNAUTHORIZED` | `/problems/unauthorized` | Missing, expired, or invalid authentication token/session, or invalid login credentials. | `FR-001`, `FR-002` |
 | `401` | `WEBHOOK_SIGNATURE_INVALID` | `/problems/webhook-signature-invalid` | Missing or invalid cryptographic signature on `/api/v1/webhooks/payments/{provider}`. Performs zero state changes. | `REQ-009`, `FR-025` |
 | `403` | `AUTH_FORBIDDEN_ROLE` | `/problems/forbidden-role` | Authenticated user's role is not permitted for the endpoint (e.g., branch staff calling `POST /api/v1/admin/products`). | `REQ-003`, `FR-006`, `FR-010` |

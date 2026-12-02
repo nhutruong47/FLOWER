@@ -4,6 +4,7 @@ import com.flowerchain.branch.api.BranchDto;
 import com.flowerchain.branch.application.BranchService;
 import com.flowerchain.shared.api.BranchAuthorizationGuard;
 import com.flowerchain.shared.api.FlowerChainPrincipal;
+import com.flowerchain.shared.api.validation.MinVisibleChars;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -34,8 +35,8 @@ public class BranchController {
     }
 
     public record UpsertBranchRequest(
-            @NotBlank @Size(min = 2, max = 32) String code,
-            @NotBlank @Size(min = 2, max = 150) String name,
+            @NotBlank @Size(max = 32) @MinVisibleChars(2) String code,
+            @NotBlank @Size(max = 150) @MinVisibleChars(2) String name,
             @NotBlank @Size(max = 255) String streetAddress,
             @NotBlank @Size(max = 100) String district,
             @NotBlank @Size(max = 100) String city,

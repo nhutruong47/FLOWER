@@ -7,6 +7,7 @@ import com.flowerchain.catalog.application.CatalogService.CategoryDto;
 import com.flowerchain.shared.api.BranchAuthorizationGuard;
 import com.flowerchain.shared.api.FlowerChainPrincipal;
 import com.flowerchain.shared.api.PageResponse;
+import com.flowerchain.shared.api.validation.MinVisibleChars;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -38,15 +39,15 @@ public class CatalogController {
     }
 
     public record CreateCategoryRequest(
-            @NotBlank @Size(min = 2, max = 64) String slug,
-            @NotBlank @Size(min = 2, max = 120) String name,
+            @NotBlank @Size(max = 64) @MinVisibleChars(2) String slug,
+            @NotBlank @Size(max = 120) @MinVisibleChars(2) String name,
             @Size(max = 500) String description,
             int displayOrder) {}
 
     public record UpsertProductRequest(
             @NotNull UUID categoryId,
-            @NotBlank @Size(min = 2, max = 64) String sku,
-            @NotBlank @Size(min = 2, max = 200) String name,
+            @NotBlank @Size(max = 64) @MinVisibleChars(2) String sku,
+            @NotBlank @Size(max = 200) @MinVisibleChars(2) String name,
             @Size(max = 1000) String description,
             @Size(max = 500) String imageUrl,
             @NotBlank @Size(max = 32) String unitLabel,

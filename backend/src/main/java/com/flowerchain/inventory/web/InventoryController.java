@@ -15,6 +15,7 @@ import com.flowerchain.shared.api.BranchAuthorizationGuard;
 import com.flowerchain.shared.api.FlowerChainException;
 import com.flowerchain.shared.api.FlowerChainPrincipal;
 import com.flowerchain.shared.api.PageResponse;
+import com.flowerchain.shared.api.validation.MinVisibleChars;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -55,7 +56,7 @@ public class InventoryController {
     public record GoodsReceiptLineRequest(@NotNull UUID productId, @Min(1) int receivedQuantity) {}
 
     public record CreateGoodsReceiptRequest(
-            @NotBlank @Size(min = 2, max = 200) String supplierName,
+            @NotBlank @Size(max = 200) @MinVisibleChars(2) String supplierName,
             @Size(max = 100) String supplierReference,
             @Size(max = 500) String note,
             @NotEmpty @Valid List<GoodsReceiptLineRequest> lines) {}
@@ -64,7 +65,7 @@ public class InventoryController {
             @NotNull UUID productId,
             @NotBlank @Pattern(regexp = "SPOILAGE|DAMAGED|STOCKTAKE_ADJUSTMENT") String adjustmentType,
             int quantityDelta,
-            @NotBlank @Size(min = 3, max = 500) String reasonNote) {}
+            @NotBlank @Size(max = 500) @MinVisibleChars(3) String reasonNote) {}
 
     public record TransferRequestLine(@NotNull UUID productId, @Min(1) int requestedQuantity) {}
 

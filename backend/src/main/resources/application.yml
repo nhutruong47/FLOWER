@@ -21,6 +21,10 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  jackson:
+    deserialization:
+      # A quantity of 1.5 must be refused, not silently read as 1 (BUG-019).
+      accept-float-as-int: false
 
 server:
   port: ${SERVER_PORT:8080}

@@ -374,6 +374,9 @@ const VALIDATION_MESSAGES: Array<[RegExp, (match: RegExpMatchArray) => string]> 
   [/^must be less than (.+)$/, (m) => `Phải nhỏ hơn ${m[1]}.`],
   [/^must be a well-formed email address$/, () => "Email chưa đúng định dạng."],
   [/^must match ".*"$/, () => "Giá trị chưa đúng định dạng."],
+  // Backend constraints @MinVisibleChars and @MaxUtf8Bytes (BUG-018, BUG-020).
+  [/^must contain at least (\d+) visible characters$/, (m) => `Cần ít nhất ${m[1]} ký tự, không tính khoảng trắng.`],
+  [/^must be at most (\d+) bytes in UTF-8$/, (m) => `Quá dài: tối đa ${m[1]} byte (khoảng ${Math.floor(Number(m[1]) / 3)} chữ có dấu).`],
 ];
 
 /**
