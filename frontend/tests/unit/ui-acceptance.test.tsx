@@ -109,17 +109,17 @@ describe("FlowerChain UI Acceptance Criteria (UI-AC-01 to UI-AC-11)", () => {
     render(<AdminApp />);
 
     fireEvent.click(screen.getByTestId("admin-nav-payments"));
-    expect(screen.getByRole("heading", { name: "Payments & refunds" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Thanh toán & hoàn tiền" })).toBeInTheDocument();
 
     fireEvent.change(screen.getByTestId("staff-persona-select"), {
       target: { value: "BRANCH_B_INVENTORY" },
     });
 
-    expect(screen.getByRole("heading", { name: "Inventory overview" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Tổng quan kho" })).toBeInTheDocument();
     expect(screen.getByTestId("locked-branch-scope-badge")).toHaveTextContent("Binh Thanh Botanical Garden Shop");
     expect(screen.getByTestId("admin-nav-goods-receipts")).toBeInTheDocument();
     expect(screen.queryByTestId("admin-nav-payments")).not.toBeInTheDocument();
     expect(screen.queryByTestId("admin-nav-staff")).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Payments & refunds" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Thanh toán & hoàn tiền" })).not.toBeInTheDocument();
   });
 });

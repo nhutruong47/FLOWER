@@ -63,6 +63,7 @@ Every new task must specify:
 | TASK-028 | Admin sidebar as a numbered step-by-step route (6 steps) instead of 15 separate tabs, with previous/next buttons | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-027 |
 | TASK-029 | 3D transitions in the admin app: pages swing in by direction, steps fold open, step numbers flip | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-028 |
 | TASK-030 | 3D motion in the storefront: pages swing in by direction, product cards flip up, cards tilt on hover | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-029 |
+| TASK-031 | Admin menu, page titles and role names in Vietnamese | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-028, B7 (partly answered) |
 
 ## Details
 
@@ -474,3 +475,24 @@ Every new task must specify:
 - **Notes:**
   - Merging with `feat/TASK-026-storefront-landing` will need a small conflict fix in `StorefrontApp.tsx`: the stage wrapper sits at the start and end of `<main>`.
   - Found while testing: the 4 failing frontend unit tests (`google-ads` ×3, `live-delivery-order` ×1) fail with `localStorage.getItem`/`clear` undefined. Node 26 defines its own global `localStorage`, which replaces jsdom's. CI uses Node 22, where they pass.
+
+### TASK-031: Admin menu in Vietnamese
+- **Objective:** show the admin menu in Vietnamese, as the owner asked ("đổi menu quản trị sang tiếng Việt"). This partly answers B7.
+- **Scope:**
+  - Included, the admin "chrome":
+    - the 6 steps and 15 pages of the sidebar, and each page's title and description;
+    - role names;
+    - the header (Quản trị, Chi nhánh đang xem, Tất cả chi nhánh, Xem thử vai trò);
+    - the step bar ("Bước n/N", "Tiếp: …");
+    - "Giao hàng trực tiếp";
+    - the skip link and the mobile menu labels.
+
+    These areas are marked `lang="vi"`.
+  - Not included: the content of each page (forms, tables, messages), the Live delivery desk's own screens, and the storefront. These wait for B7a.
+- **Dependencies:** TASK-028.
+- **Files affected:** `frontend/admin/src/workbenchNavigation.tsx`, `frontend/admin/src/AdminApp.tsx`, `frontend/tests/unit/admin-step-navigation.test.tsx`, `frontend/tests/unit/ui-acceptance.test.tsx`, `frontend/tests/e2e/live-cod.spec.ts`, `docs/requirements/open-questions.md` (B7 partly answered; B7a–B7c added).
+- **Acceptance criteria**
+  - [x] The menu, page titles, role names, header and step bar are in Vietnamese. Evidence: Edge screenshot of the "Đơn hàng & giao hàng" step.
+  - [x] Tests follow the new texts: 12 unit tests passed (admin steps, UI acceptance, storefront 3D). The e2e `live-cod.spec.ts` now clicks "Giao hàng trực tiếp"; e2e was not run locally (no Playwright browser bundle installed).
+  - [x] `npm run typecheck` passes with 0 errors. The admin build passes.
+- **Test cases:** `admin-step-navigation.test.tsx`, `ui-acceptance.test.tsx` (unit); `live-cod.spec.ts` (e2e, CI).

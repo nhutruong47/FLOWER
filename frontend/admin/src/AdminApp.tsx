@@ -68,14 +68,14 @@ export function AdminBranchScopeSwitcher({
     <div className="admin-scope" data-testid="admin-branch-scope-bar">
       {staff.globalAccess ? (
         <div className="admin-context-control admin-branch-control">
-          <label htmlFor="admin-global-branch-filter">Branch view</label>
+          <label htmlFor="admin-global-branch-filter">Chi nhánh đang xem</label>
           <select
             id="admin-global-branch-filter"
             data-testid="admin-branch-filter-select"
             value={selectedBranchFilter}
             onChange={(event) => onSelectBranchFilter(event.target.value)}
           >
-            <option value="ALL">All branches</option>
+            <option value="ALL">Tất cả chi nhánh</option>
             {DEMO_BRANCHES.map((branch) => (
               <option key={branch.id} value={branch.id}>{branch.name}</option>
             ))}
@@ -89,7 +89,7 @@ export function AdminBranchScopeSwitcher({
       )}
 
       <div className="admin-context-control">
-        <label htmlFor="demo-staff-persona-switcher">Preview role</label>
+        <label htmlFor="demo-staff-persona-switcher">Xem thử vai trò</label>
         <select
           id="demo-staff-persona-switcher"
           data-testid="staff-persona-select"
@@ -292,10 +292,10 @@ export function AdminApp() {
   const previousPage = routeIndex > 0 ? route[routeIndex - 1] : undefined;
   const nextPage = routeIndex >= 0 && routeIndex < route.length - 1 ? route[routeIndex + 1] : undefined;
   const inventoryWorkspace = isInventoryWorkspace(currentStaff);
-  const overviewHeading = inventoryWorkspace ? "Inventory overview" : "Branch operations";
+  const overviewHeading = inventoryWorkspace ? "Tổng quan kho" : "Vận hành chi nhánh";
   const overviewDescription = inventoryWorkspace
-    ? "Track available stock, adjustments and transfers for your branch."
-    : "Review your branch’s orders, inventory and performance.";
+    ? "Theo dõi hàng còn, điều chỉnh và chuyển kho của chi nhánh."
+    : "Xem đơn hàng, tồn kho và kết quả kinh doanh của chi nhánh.";
   const hasBranchOverview = section === "dashboard" && !currentStaff.globalAccess;
 
   function handleNavigate(next: AdminSection) {
@@ -471,19 +471,19 @@ export function AdminApp() {
   if (liveDeliveryOpen) {
     return (
       <div className="admin-workbench admin-live-workbench">
-        <a className="admin-skip" href="#admin-content">Skip to content</a>
+        <a className="admin-skip" href="#admin-content">Bỏ qua, tới nội dung chính</a>
         <header className="admin-topbar">
           <div className="admin-breadcrumb">
             <span>FlowerChain</span>
             <WorkbenchIcon name="chevron" />
-            <strong>Live delivery</strong>
+            <strong>Giao hàng trực tiếp</strong>
           </div>
-          <Button variant="secondary" onClick={() => switchDeliveryWorkspace(false)}>Back to demo</Button>
+          <Button variant="secondary" onClick={() => switchDeliveryWorkspace(false)}>Quay lại bản demo</Button>
         </header>
         <main className="admin-main" id="admin-content" tabIndex={-1}>
           <div className="admin-page-heading">
             <div>
-              <h1 ref={pageHeading} tabIndex={-1}>Live delivery</h1>
+              <h1 ref={pageHeading} tabIndex={-1}>Giao hàng trực tiếp</h1>
               <p>Find branch orders and record bookings made with a delivery provider.</p>
             </div>
           </div>
@@ -503,7 +503,7 @@ export function AdminApp() {
         }
       }}
     >
-      <a className="admin-skip" href="#admin-content">Skip to content</a>
+      <a className="admin-skip" href="#admin-content">Bỏ qua, tới nội dung chính</a>
       <header className="admin-topbar">
         <div className="admin-topbar-left">
           <button
@@ -513,12 +513,12 @@ export function AdminApp() {
             onClick={() => setMenuOpen((open) => !open)}
             aria-expanded={menuOpen}
             aria-controls="admin-sidebar"
-            aria-label={menuOpen ? "Close navigation" : "Open navigation"}
+            aria-label={menuOpen ? "Đóng menu" : "Mở menu"}
           >
             <WorkbenchIcon name={menuOpen ? "close" : "menu"} />
           </button>
           <div className="admin-breadcrumb">
-            <span>Workbench</span>
+            <span>Quản trị</span>
             <WorkbenchIcon name="chevron" />
             <strong>{adminPages[section].label}</strong>
           </div>
@@ -531,12 +531,12 @@ export function AdminApp() {
         />
       </header>
 
-      <aside className="admin-sidebar" id="admin-sidebar" data-open={menuOpen}>
+      <aside className="admin-sidebar" id="admin-sidebar" data-open={menuOpen} lang="vi">
         <button className="admin-brand" type="button" onClick={() => handleNavigate("dashboard")}>
           <span className="admin-brand-mark"><WorkbenchIcon name="flower" /></span>
-          <span><strong>FlowerChain</strong><small>Operations workbench</small></span>
+          <span><strong>FlowerChain</strong><small>Bảng điều hành</small></span>
         </button>
-        <nav aria-label="Admin workbench navigation" className="admin-navigation">
+        <nav aria-label="Menu quản trị" className="admin-navigation">
           <ol className="admin-step-list">
             {steps.map((step, index) => {
               const current = index === currentStepIndex;
@@ -584,7 +584,7 @@ export function AdminApp() {
           <div className="admin-nav-group admin-live-link">
             <button type="button" onClick={() => switchDeliveryWorkspace(true)}>
               <WorkbenchIcon name="truck" />
-              <span>Live delivery</span>
+              <span>Giao hàng trực tiếp</span>
             </button>
           </div>
         </nav>
@@ -600,7 +600,7 @@ export function AdminApp() {
       <main className="admin-main" id="admin-content" tabIndex={-1}>
         {/* key={section} remounts the stage on every page change so the 3D entrance runs (TASK-029). */}
         <div className="admin-page-stage" key={section} data-direction={pageDirection} data-testid="admin-page-stage">
-        <div className="admin-page-heading">
+        <div className="admin-page-heading" lang="vi">
           <div>
             <h1 ref={pageHeading} tabIndex={-1}>
               {hasBranchOverview ? overviewHeading : adminPages[section].title}
@@ -611,8 +611,8 @@ export function AdminApp() {
             <span className="admin-context-label">
               <WorkbenchIcon name="branches" />
               {effectiveAuthorizedBranchIds.length === DEMO_BRANCHES.length
-                ? "All branches"
-                : DEMO_BRANCHES.find((branch) => branch.id === activeSingleBranchId)?.district ?? "Branch view"}
+                ? "Tất cả chi nhánh"
+                : DEMO_BRANCHES.find((branch) => branch.id === activeSingleBranchId)?.district ?? "Theo chi nhánh"}
             </span>
           )}
         </div>
@@ -738,7 +738,7 @@ export function AdminApp() {
                 <h2 id="admin-delivery-queue">Hand-over queue</h2>
                 <p>Practise completing sample orders or open live delivery for branch orders.</p>
               </div>
-              <Button variant="secondary" onClick={() => switchDeliveryWorkspace(true)}>Open live delivery</Button>
+              <Button variant="secondary" onClick={() => switchDeliveryWorkspace(true)}>Mở giao hàng trực tiếp</Button>
             </div>
             {visibleOrders.length === 0 ? (
               <p className="admin-empty">No fulfilment records in the selected branch scope.</p>
@@ -1327,9 +1327,9 @@ export function AdminApp() {
         {section === "settings" && <AdminSettings />}
 
         {route.length > 1 && (
-          <nav className="admin-step-pager" aria-label="Step by step">
+          <nav className="admin-step-pager" aria-label="Từng bước" lang="vi">
             <span className="admin-step-pager-position">
-              Step {currentStepIndex + 1} of {steps.length}: {steps[currentStepIndex]?.label}
+              Bước {currentStepIndex + 1}/{steps.length}: {steps[currentStepIndex]?.label}
             </span>
             <div className="admin-step-pager-actions">
               {previousPage && (
@@ -1339,7 +1339,7 @@ export function AdminApp() {
               )}
               {nextPage && (
                 <Button variant="primary" onClick={() => handleNavigate(nextPage)} data-testid="admin-step-next">
-                  Next: {adminPages[nextPage].label} →
+                  Tiếp: {adminPages[nextPage].label} →
                 </Button>
               )}
             </div>

@@ -8,7 +8,7 @@ import { visibleSteps } from "../../admin/src/workbenchNavigation";
 // TASK-028: the admin sidebar is a numbered, step-by-step route instead of one long list of tabs.
 describe("Admin workbench step-by-step navigation (TASK-028)", () => {
   function sidebar() {
-    return screen.getByRole("navigation", { name: "Admin workbench navigation" });
+    return screen.getByRole("navigation", { name: "Menu quản trị" });
   }
 
   it("shows numbered steps and only the current step's pages", () => {
@@ -16,7 +16,7 @@ describe("Admin workbench step-by-step navigation (TASK-028)", () => {
 
     const steps = within(sidebar()).getAllByRole("listitem");
     expect(steps.map((step) => step.querySelector(".admin-step-text strong")?.textContent)).toEqual([
-      "Overview", "Set up", "Products & prices", "Stock", "Orders & delivery", "Reports & control",
+      "Tổng quan", "Thiết lập", "Sản phẩm & giá", "Kho hàng", "Đơn hàng & giao hàng", "Báo cáo & kiểm soát",
     ]);
     expect(steps[0]).toHaveAttribute("data-state", "current");
 
@@ -26,7 +26,7 @@ describe("Admin workbench step-by-step navigation (TASK-028)", () => {
 
     // Opening a step goes to its first page and shows only that step's pages.
     fireEvent.click(screen.getByTestId("admin-step-5"));
-    expect(screen.getByRole("heading", { level: 1, name: "Orders" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Đơn hàng" })).toBeInTheDocument();
     expect(screen.getByTestId("admin-step-5")).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByTestId("admin-nav-deliveries")).toBeVisible();
     expect(screen.getByTestId("admin-nav-catalog")).not.toBeVisible();
@@ -37,18 +37,18 @@ describe("Admin workbench step-by-step navigation (TASK-028)", () => {
 
     // Overview is the first page: there is no previous page.
     expect(screen.queryByTestId("admin-step-previous")).not.toBeInTheDocument();
-    expect(screen.getByText("Step 1 of 6: Overview")).toBeInTheDocument();
+    expect(screen.getByText("Bước 1/6: Tổng quan")).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId("admin-step-next"));
-    expect(screen.getByRole("heading", { level: 1, name: "Branches" })).toBeInTheDocument();
-    expect(screen.getByText("Step 2 of 6: Set up")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Chi nhánh" })).toBeInTheDocument();
+    expect(screen.getByText("Bước 2/6: Thiết lập")).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId("admin-step-previous"));
-    expect(screen.getByText("Step 1 of 6: Overview")).toBeInTheDocument();
+    expect(screen.getByText("Bước 1/6: Tổng quan")).toBeInTheDocument();
 
     // The last page of the route has no next page.
     fireEvent.click(screen.getByTestId("admin-nav-audit-logs"));
-    expect(screen.getByText("Step 6 of 6: Reports & control")).toBeInTheDocument();
+    expect(screen.getByText("Bước 6/6: Báo cáo & kiểm soát")).toBeInTheDocument();
     expect(screen.queryByTestId("admin-step-next")).not.toBeInTheDocument();
   });
 
@@ -75,10 +75,10 @@ describe("Admin workbench step-by-step navigation (TASK-028)", () => {
     // Inventory staff: overview, branches, catalog and the stock pages only (REQ-011 scope is unchanged).
     const steps = visibleSteps(["dashboard", "catalog", "inventory", "goods-receipts", "spoilage", "transfers", "branches"]);
     expect(steps.map(({ label, sections }) => [label, sections])).toEqual([
-      ["Overview", ["dashboard"]],
-      ["Set up", ["branches"]],
-      ["Products & prices", ["catalog"]],
-      ["Stock", ["goods-receipts", "inventory", "spoilage", "transfers"]],
+      ["Tổng quan", ["dashboard"]],
+      ["Thiết lập", ["branches"]],
+      ["Sản phẩm & giá", ["catalog"]],
+      ["Kho hàng", ["goods-receipts", "inventory", "spoilage", "transfers"]],
     ]);
   });
 });

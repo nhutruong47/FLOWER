@@ -2,6 +2,13 @@
 
 Newest entries first. Each entry gives the date, what was done (with task IDs), the evidence, and what's next.
 
+## 2026-12-02: Admin menu in Vietnamese (TASK-031)
+
+- The admin menu (6 steps, 15 pages), page titles and descriptions, role names, header controls, step bar and "Giao hàng trực tiếp" are now in Vietnamese and marked `lang="vi"`.
+- Page contents are still English. Question B7 is partly answered, and B7a (rest of the app), B7b (currency) and B7c (tax and e-invoice) were added.
+- Evidence: 12 unit tests passed; typecheck passed; admin build passed; Edge screenshot checked. The e2e selector was updated but not run locally.
+- Next: the owner answers B7a (translate the rest of the admin app and the storefront?).
+
 ## 2026-12-02: 3D motion in the storefront (TASK-030)
 
 - The storefront now has the same kind of 3D motion as the admin app:

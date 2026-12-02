@@ -34,22 +34,23 @@ export function WorkbenchIcon({ name }: { name: WorkbenchIconName }) {
   );
 }
 
+// Menu and page texts are in Vietnamese at the owner's request (TASK-031; B7 is otherwise still open).
 export const adminPages = {
-  dashboard: { label: "Overview", title: "Operations overview", description: "Monitor revenue, orders and stock across the branches in view.", icon: "dashboard" },
-  orders: { label: "Orders", title: "Orders", description: "Review the order queue, update preparation and inspect order receipts.", icon: "order" },
-  deliveries: { label: "Fulfilment", title: "Delivery & pickup", description: "Manage orders ready for dispatch or collection.", icon: "truck" },
-  payments: { label: "Payments", title: "Payments & refunds", description: "Review payment and refund statuses for orders in scope.", icon: "payment" },
-  catalog: { label: "Catalog", title: "Product catalog", description: "Browse the central list of arrangements, units and product codes.", icon: "catalog" },
-  "branch-prices": { label: "Branch prices", title: "Branch pricing", description: "Manage the prices customers see for each branch.", icon: "tag" },
-  inventory: { label: "Stock & movements", title: "Stock & movements", description: "Review available and reserved stock alongside its movement history.", icon: "stock" },
-  "goods-receipts": { label: "Goods receipts", title: "Goods receipts", description: "Record products delivered by suppliers to a branch.", icon: "receive" },
-  spoilage: { label: "Stock adjustments", title: "Stock adjustments", description: "Record spoilage and damage with a preview of the remaining stock.", icon: "adjust" },
-  transfers: { label: "Transfers", title: "Stock transfers", description: "Track stock moving between branches and record receipts.", icon: "transfer" },
-  branches: { label: "Branches", title: "Branches", description: "Check locations, opening hours and delivery coverage.", icon: "branches" },
-  staff: { label: "Staff & roles", title: "Staff & roles", description: "Review staff accounts, role assignments and branch access.", icon: "staff" },
-  reports: { label: "Revenue reports", title: "Revenue reports", description: "Compare completed orders and revenue across the branches in view.", icon: "chart" },
-  "audit-logs": { label: "Audit log", title: "Audit log", description: "Inspect recorded activity and before-and-after values.", icon: "shield" },
-  settings: { label: "Settings", title: "Workspace settings", description: "Review chain-wide defaults for orders and payments.", icon: "settings" },
+  dashboard: { label: "Tổng quan", title: "Tổng quan vận hành", description: "Theo dõi doanh thu, đơn hàng và tồn kho của các chi nhánh đang xem.", icon: "dashboard" },
+  orders: { label: "Đơn hàng", title: "Đơn hàng", description: "Xem hàng đợi đơn, cập nhật khâu chuẩn bị và xem biên nhận đơn.", icon: "order" },
+  deliveries: { label: "Giao & nhận hàng", title: "Giao hàng & nhận tại cửa hàng", description: "Quản lý đơn sẵn sàng để giao hoặc để khách tới lấy.", icon: "truck" },
+  payments: { label: "Thanh toán", title: "Thanh toán & hoàn tiền", description: "Xem trạng thái thanh toán và hoàn tiền của các đơn trong phạm vi.", icon: "payment" },
+  catalog: { label: "Danh mục", title: "Danh mục sản phẩm", description: "Xem danh sách mẫu hoa chung, đơn vị tính và mã sản phẩm.", icon: "catalog" },
+  "branch-prices": { label: "Giá theo chi nhánh", title: "Giá theo chi nhánh", description: "Quản lý giá khách thấy ở từng chi nhánh.", icon: "tag" },
+  inventory: { label: "Tồn kho & biến động", title: "Tồn kho & biến động", description: "Xem hàng còn và hàng đang giữ, kèm lịch sử biến động.", icon: "stock" },
+  "goods-receipts": { label: "Nhập hàng", title: "Phiếu nhập hàng", description: "Ghi nhận hàng nhà cung cấp giao tới chi nhánh.", icon: "receive" },
+  spoilage: { label: "Điều chỉnh kho", title: "Điều chỉnh kho", description: "Ghi nhận hoa hỏng, dập, kèm xem trước số còn lại.", icon: "adjust" },
+  transfers: { label: "Chuyển kho", title: "Chuyển kho giữa chi nhánh", description: "Theo dõi hàng chuyển giữa các chi nhánh và ghi nhận khi nhận hàng.", icon: "transfer" },
+  branches: { label: "Chi nhánh", title: "Chi nhánh", description: "Xem địa điểm, giờ mở cửa và phạm vi giao hàng.", icon: "branches" },
+  staff: { label: "Nhân viên & vai trò", title: "Nhân viên & vai trò", description: "Xem tài khoản nhân viên, vai trò và quyền theo chi nhánh.", icon: "staff" },
+  reports: { label: "Báo cáo doanh thu", title: "Báo cáo doanh thu", description: "So sánh đơn hoàn thành và doanh thu giữa các chi nhánh đang xem.", icon: "chart" },
+  "audit-logs": { label: "Nhật ký hoạt động", title: "Nhật ký hoạt động", description: "Xem các hoạt động đã ghi và giá trị trước, sau khi thay đổi.", icon: "shield" },
+  settings: { label: "Cài đặt", title: "Cài đặt hệ thống", description: "Xem các mặc định chung cho đơn hàng và thanh toán.", icon: "settings" },
 } as const satisfies Record<string, { label: string; title: string; description: string; icon: WorkbenchIconName }>;
 
 export type AdminSection = keyof typeof adminPages;
@@ -60,12 +61,12 @@ export type AdminSection = keyof typeof adminPages;
  * Only the current step shows its pages; the others collapse to one line each.
  */
 export const adminSteps: { label: string; sections: readonly AdminSection[] }[] = [
-  { label: "Overview", sections: ["dashboard"] },
-  { label: "Set up", sections: ["branches", "staff", "settings"] },
-  { label: "Products & prices", sections: ["catalog", "branch-prices"] },
-  { label: "Stock", sections: ["goods-receipts", "inventory", "spoilage", "transfers"] },
-  { label: "Orders & delivery", sections: ["orders", "deliveries", "payments"] },
-  { label: "Reports & control", sections: ["reports", "audit-logs"] },
+  { label: "Tổng quan", sections: ["dashboard"] },
+  { label: "Thiết lập", sections: ["branches", "staff", "settings"] },
+  { label: "Sản phẩm & giá", sections: ["catalog", "branch-prices"] },
+  { label: "Kho hàng", sections: ["goods-receipts", "inventory", "spoilage", "transfers"] },
+  { label: "Đơn hàng & giao hàng", sections: ["orders", "deliveries", "payments"] },
+  { label: "Báo cáo & kiểm soát", sections: ["reports", "audit-logs"] },
 ];
 
 export type VisibleStep = { label: string; sections: AdminSection[] };
@@ -78,12 +79,12 @@ export function visibleSteps(visibleSections: readonly AdminSection[]): VisibleS
 }
 
 export const staffRoleLabels: Record<StaffRole, string> = {
-  SYSTEM_OWNER: "System owner",
-  HEAD_OFFICE_ADMIN: "Head Office Admin",
-  BRANCH_MANAGER: "Branch Manager",
-  SALES_STAFF: "Sales Staff",
-  INVENTORY_STAFF: "Inventory Staff",
-  DELIVERY_STAFF: "Delivery Staff",
+  SYSTEM_OWNER: "Chủ hệ thống",
+  HEAD_OFFICE_ADMIN: "Quản trị trụ sở",
+  BRANCH_MANAGER: "Quản lý chi nhánh",
+  SALES_STAFF: "Nhân viên bán hàng",
+  INVENTORY_STAFF: "Nhân viên kho",
+  DELIVERY_STAFF: "Nhân viên giao hàng",
 };
 
 export function staffName(staff: StaffUserResponse) {

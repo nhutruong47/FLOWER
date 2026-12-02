@@ -78,7 +78,7 @@ test("TEST-026: live COD checkout receipt and staff cash-due detail agree", asyn
   await expect(page.getByText(order.orderNumber, { exact: true })).toBeVisible();
 
   await page.goto("http://127.0.0.1:15174");
-  await page.getByRole("button", { name: "Live delivery", exact: true }).click();
+  await page.getByRole("button", { name: "Giao hàng trực tiếp", exact: true }).click();
   await page.getByLabel("Email", { exact: true }).fill("staff@example.test");
   await page.getByLabel("Password", { exact: true }).fill("test-only-password");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
