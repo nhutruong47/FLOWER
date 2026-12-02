@@ -59,6 +59,7 @@ Every new task must specify:
 | TASK-024 | PostgreSQL test per baseline case, asserting the whole scenario (test strategy A3, A4, A11) | Post-demo hardening | qa-engineer | CODE_REVIEW | TASK-020, BUG-004 fix |
 | TASK-025 | Local sample data: branches, catalog, branch prices, stock and demo accounts (dev databases only) | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-023 |
 | TASK-026 | Storefront landing page: add the delivery steps and the live shop directory to the homepage (UI spec §2.1, screens 3 and 4) | Post-demo delivery | frontend-developer | IMPLEMENTED | TASK-015, TASK-019 |
+| TASK-027 | `run-local.bat` runs from one window with step-by-step progress, and opens one guide tab instead of 4 windows and 2 tabs | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-023, TASK-025 |
 
 ## Details
 
@@ -352,3 +353,25 @@ Every new task must specify:
 - **Notes:**
   - All names, addresses, prices and quantities are invented sample data, not business decisions. The quote included the 35000.00 placeholder delivery fee that is still waiting for B15a/B15b.
   - The demo password `FlowerDemo#2026` is documented on purpose and works only in local dev databases.
+
+### TASK-027: One window and one guide tab for the local run
+- **Objective:** remove the clutter the owner reported ("each tab on the taskbar, long and confusing"). The old `run-local.bat` opened 3 extra console windows (backend, storefront, admin) and 2 browser tabs.
+- **Scope:**
+  - Included:
+    - `run-local.bat` runs the backend and both dev servers in the background of its own window, with logs in `%LOCALAPPDATA%\FlowerChain\logs`, and shows numbered steps (1/7 to 7/7);
+    - it opens one tab, `run-local-guide.html`, a step-by-step route: shop → test order → admin and Live delivery → branch permissions → demo screens, with the demo accounts;
+    - a key press, or closing the window, stops the apps; `run-local.bat stop` stops the apps and PostgreSQL;
+    - README.
+  - Not included: the navigation inside the web apps.
+- **Dependencies:** TASK-023, TASK-025.
+- **Files affected:** `run-local.bat`, `run-local-guide.html` (new), `README.md`.
+- **Acceptance criteria**
+  - [x] One console window. Evidence (2026-12-02 11:26), launched as a double-click:
+    - the only console window was `cmd /K .\run-local.bat`;
+    - the backend, storefront and admin processes were its children without windows (`Win32_Process` parent IDs);
+    - backend health UP after 21 s; storefront 200, admin 200, API proxy 200.
+  - [x] Logs are written to `%LOCALAPPDATA%\FlowerChain\logs` (`backend.log`, `storefront.log`, `admin.log`).
+  - [x] `run-local.bat stop` frees ports 18080, 5173 and 5174 and stops PostgreSQL. Evidence: 0 ports listening afterwards; `pg_ctl status`: no server running.
+  - [x] Works in shells that set `NoDefaultCurrentDirectoryInExePath` or put GNU tools first on PATH: Windows `curl.exe` and `timeout.exe` are called by their `System32` path.
+  - [ ] The owner confirms that the key-press stop and the guide page work for them. The key press could not be automated here (`pause` reads the console, not a pipe), but it calls the same routine as `run-local.bat stop`.
+- **Test cases:** manual runs above (development tooling task).

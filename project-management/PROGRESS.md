@@ -2,6 +2,17 @@
 
 Newest entries first. Each entry gives the date, what was done (with task IDs), the evidence, and what's next.
 
+## 2026-12-02: Local run from one window with a guide tab (TASK-027)
+
+- The owner found the local run cluttered: each app had its own taskbar entry (4 windows and 2 browser tabs).
+- `run-local.bat` now:
+  - shows numbered steps in one window;
+  - runs the backend, storefront and admin in the background, with logs in `%LOCALAPPDATA%\FlowerChain\logs`;
+  - opens one tab: `run-local-guide.html`, a step-by-step route through the shop, a test order, the admin app and branch permissions, with the demo accounts;
+  - stops the apps on a key press or when the window is closed.
+- Verified with a double-click-style launch: one console window; all apps healthy in 21 s; `run-local.bat stop` freed every port and stopped PostgreSQL.
+- Next: the owner tries the guide page and the key-press stop.
+
 ## 2026-12-02: Storefront landing page completed (TASK-026, BUG-009)
 
 - Owner: "there is no landing page yet". The homepage had only the hero and the example collection; the UI spec lists five screens.

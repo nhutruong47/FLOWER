@@ -43,19 +43,24 @@ You don't need to install Maven: the backend includes the Maven wrapper (`mvnw`)
 
 ## Run the app locally (Windows)
 
-Double-click `run-local.bat` in the repository root. It:
+Double-click `run-local.bat` in the repository root. Everything runs from **one window**, which shows each step as it happens:
 
-1. starts the local PostgreSQL server and uses the `flowerchain_dev` database;
+1. checks the tools and starts the local PostgreSQL server, using the `flowerchain_dev` database;
 2. installs the frontend packages on the first run (`npm ci`, needs internet);
-3. opens three windows: the backend on port 18080, the storefront on 5173 and the admin app on 5174;
-4. waits until the backend health check answers, then opens both apps in the browser.
+3. starts the backend (port 18080) in the background and waits for its health check;
+4. loads the sample data;
+5. starts the storefront (5173) and the admin app (5174) in the background;
+6. opens **one** browser tab: [run-local-guide.html](run-local-guide.html), a step-by-step route through the shop, a test order, the admin app and branch permissions, with the demo accounts.
+
+The apps have no windows of their own. Their logs go to `%LOCALAPPDATA%\FlowerChain\logs` (`backend.log`, `storefront.log`, `admin.log`).
 
 | Setting | Default | Change it by setting |
 |---|---|---|
 | Database | `flowerchain_dev` | `FC_DB` |
 | Backend port | `18080`, because another program uses 8080 on some machines | `FC_BACKEND_PORT` |
+| Open the guide page | yes | `FC_NO_BROWSER=1` to skip |
 
-- **Stop:** close the three FlowerChain windows. Stop PostgreSQL with `run-local.bat stop`.
+- **Stop:** press any key in the FlowerChain window, or close it. `run-local.bat stop` stops the apps and the PostgreSQL server.
 - **Sample data:** the script loads [backend/dev-data/sample-data.sql](backend/dev-data/sample-data.sql) into the dev database. It is safe to run again, and it is loaded only into a database whose name ends in `_dev`; set `FC_SKIP_SAMPLE_DATA=1` to skip it. The data:
   - 4 branches: Quận 1, Quận 3 and Thủ Đức in TP. Hồ Chí Minh, and Hoàn Kiếm in Hà Nội;
   - 4 categories and 8 products;

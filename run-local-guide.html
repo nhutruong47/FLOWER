@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlowerChain – Lộ trình chạy thử</title>
+<!-- Opened by run-local.bat (TASK-027). Local development only: links point to the dev servers on this machine. -->
+<style>
+  :root {
+    --paper: oklch(95.8% 0.024 90);
+    --card: oklch(98.5% 0.012 90);
+    --ink: oklch(23% 0.050 152);
+    --muted: oklch(45% 0.03 152);
+    --leaf: oklch(46% 0.135 142);
+    --line: oklch(85% 0.03 120);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink);
+         font: 16px/1.55 system-ui, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 16px 48px; }
+  h1 { font: 600 30px/1.2 Georgia, "Times New Roman", serif; margin: 0 0 6px; }
+  .lead { color: var(--muted); margin: 0 0 28px; }
+  ol.route { list-style: none; margin: 0; padding: 0; counter-reset: step; }
+  ol.route > li { position: relative; counter-increment: step; padding: 0 0 22px 56px; }
+  ol.route > li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 36px; height: 36px;
+         border-radius: 50%; background: var(--leaf); color: #fff; font-weight: 700;
+         display: grid; place-items: center; }
+  ol.route > li:not(:last-child)::after { content: ""; position: absolute; left: 17px; top: 40px; bottom: 4px;
+         width: 2px; background: var(--line); }
+  .step { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; }
+  .step h2 { font-size: 18px; margin: 0 0 6px; }
+  .step p, .step ul { margin: 6px 0; }
+  .step ul { padding-left: 20px; }
+  a.go { display: inline-block; margin-top: 8px; padding: 7px 14px; border-radius: 8px; background: var(--leaf);
+         color: #fff; text-decoration: none; font-weight: 600; }
+  a.go:hover { filter: brightness(1.1); }
+  code { background: oklch(92% 0.03 120); padding: 1px 6px; border-radius: 4px; font-size: 14px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 15px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  .note { color: var(--muted); font-size: 14px; }
+  h3 { margin: 30px 0 4px; font-size: 18px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>FlowerChain – Lộ trình chạy thử</h1>
+  <p class="lead">Đi lần lượt từng bước bên dưới. Mọi thứ chạy trên máy này với <strong>dữ liệu mẫu</strong>:
+    4 chi nhánh, 8 loại hoa, giá riêng từng chi nhánh. Mật khẩu chung cho mọi tài khoản mẫu:
+    <code>FlowerDemo#2026</code>.</p>
+
+  <ol class="route">
+    <li><div class="step">
+      <h2>Xem cửa hàng</h2>
+      <p>Trang giới thiệu và danh mục hoa dành cho khách.</p>
+      <a class="go" href="http://localhost:5173/">Mở cửa hàng</a>
+    </div></li>
+
+    <li><div class="step">
+      <h2>Đặt thử một đơn giao tận nơi (dữ liệu thật)</h2>
+      <ul>
+        <li>Chọn chi nhánh để xem hoa, giá và số lượng còn trong kho.</li>
+        <li>Đăng nhập bằng <code>khach@flowerchain.local</code>.</li>
+        <li>Địa chỉ ở Quận 1: vĩ độ <code>10.773</code>, kinh độ <code>106.7005</code>.</li>
+        <li>Xem báo giá, rồi đặt đơn trả tiền khi nhận hàng (COD).</li>
+      </ul>
+      <a class="go" href="http://localhost:5173/order-delivery">Đặt hàng</a>
+    </div></li>
+
+    <li><div class="step">
+      <h2>Xử lý đơn trong trang quản trị</h2>
+      <ul>
+        <li>Mở trang quản trị, chọn mục <strong>Live delivery</strong> ở cuối thanh bên trái.</li>
+        <li>Đăng nhập bằng <code>owner@flowerchain.local</code> (chủ chuỗi, thấy mọi chi nhánh).</li>
+        <li>Tìm đơn vừa đặt, chuyển trạng thái: chuẩn bị → sẵn sàng giao → giao cho đơn vị vận chuyển.</li>
+      </ul>
+      <a class="go" href="http://localhost:5174/">Mở trang quản trị</a>
+    </div></li>
+
+    <li><div class="step">
+      <h2>Kiểm tra phân quyền theo chi nhánh</h2>
+      <p>Đăng xuất, rồi đăng nhập bằng <code>quanly.q1@flowerchain.local</code>: chỉ thấy chi nhánh Quận 1.
+        Với <code>quanly.hn@flowerchain.local</code>: chỉ thấy Hoàn Kiếm.</p>
+    </div></li>
+
+    <li><div class="step">
+      <h2>Xem các màn hình mẫu</h2>
+      <p>Các mục khác trong trang quản trị (tổng quan, kho, báo cáo…) và bản demo của cửa hàng đang dùng
+        dữ liệu minh họa, chưa nối với database.</p>
+      <a class="go" href="http://localhost:5173/?demo=1">Cửa hàng bản demo</a>
+    </div></li>
+  </ol>
+
+  <h3>Tài khoản mẫu</h3>
+  <table>
+    <tr><th>Tài khoản</th><th>Dùng ở</th><th>Vai trò</th></tr>
+    <tr><td><code>owner@flowerchain.local</code></td><td>Quản trị</td><td>Chủ chuỗi, thấy mọi chi nhánh</td></tr>
+    <tr><td><code>quanly.q1@flowerchain.local</code></td><td>Quản trị</td><td>Quản lý, chỉ Quận 1</td></tr>
+    <tr><td><code>quanly.hn@flowerchain.local</code></td><td>Quản trị</td><td>Quản lý, chỉ Hoàn Kiếm</td></tr>
+    <tr><td><code>giaohang.q1@flowerchain.local</code></td><td>Quản trị</td><td>Giao hàng, Quận 1</td></tr>
+    <tr><td><code>khach@flowerchain.local</code></td><td>Cửa hàng</td><td>Khách hàng</td></tr>
+  </table>
+
+  <h3>Dừng</h3>
+  <p class="note">Nhấn một phím trong cửa sổ <strong>FlowerChain</strong> (hoặc đóng cửa sổ đó) để dừng backend
+    và giao diện. Tắt cả PostgreSQL: chạy <code>run-local.bat stop</code>. Nhật ký nằm trong
+    <code>%LOCALAPPDATA%\FlowerChain\logs</code>.</p>
+</main>
+</body>
+</html>
