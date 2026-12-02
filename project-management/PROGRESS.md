@@ -10,6 +10,30 @@ Newest entries first. Each entry gives the date, what was done (with task IDs), 
 - Data written to `flowerchain_dev`: one COD test order, `ORD-2004` (stock 18 → 17 for FC-ROSE-RED-12 at Quận 1).
 - Next: owner review of the new checkout.
 
+## 2026-12-02: Input-data fixes BUG-014 to BUG-021 and BUG-027; ten more defects logged (BUG-022 to BUG-031)
+
+- The owner chose to fix the two MEDIUM bugs first, on their own branch with tests and a security review, then the LOW ones.
+- Branch `fix/BUG-014-015-order-input-guards` (`79e3c84`, `01d32ad`), not merged:
+  - `BUG-014`: the confirmed total must be a plain amount (up to 17 digits and 2 decimals), checked before any other work. `1e4000000` now gets `400` in 38 ms (was 7.9 s).
+  - `BUG-015`: merged order lines use overflow-checked addition, and the stock check refuses quantities of zero or less.
+  - Evidence: `TEST-033` and `TEST-034`, unit and PostgreSQL integration; Backend CI run `46846884267` passed; live check on port 18081 (one test order placed and cancelled, stock back to 18).
+  - security-reviewer: APPROVE. Its other findings became `BUG-022` (MEDIUM: the webhook secret falls back to a value published in the repository) and `BUG-023` to `BUG-026` (LOW: unchecked number formats and repeated products that end in `500`).
+- Branch `fix/BUG-016-021-input-validation` (`ff5ffb3`, `d354d37`, `a487cbd`), not merged:
+  - `BUG-016` and `BUG-017`: over-long emails and Idempotency-Keys get `400`, not `500`.
+  - `BUG-018`: names need at least 2 visible characters (new `@MinVisibleChars` rule).
+  - `BUG-019`: `1.5` in a whole-number field gets `400`.
+  - `BUG-020`: new passwords may take at most 72 bytes (new `@MaxUtf8Bytes` rule); login is unchanged so existing accounts keep working.
+  - `BUG-021`: report periods include `from` and exclude `to`.
+  - Evidence: `TEST-035` to `TEST-037`; `./mvnw.cmd -o test -B` 75 run, 0 failures; the shared frontend test 10 passed; Backend and Frontend CI passed on both commits. On the old code, 14 of the 26 new backend cases fail.
+  - security-reviewer: APPROVE WITH FOLLOW-UPS. Acted on in `a487cbd`:
+    - `BUG-027` (MEDIUM, confirmed live): Spring Boot's own error handler ran first, so every validation error came back without `errorCode` or field errors, and a missing `Idempotency-Key` never got its code. `GlobalExceptionHandler` now replaces it. `TEST-039` fails 3 of 4 on the old handler.
+    - Invisible characters, phone fields and email lower-casing (`BUG-016`, `BUG-018`).
+    - Evidence: `./mvnw.cmd -o test -B` 97 run, 0 failures; frontend unit tests 47 passed (with Node web storage off, as before); Backend CI `46852100500` and Frontend CI `46852100286` passed.
+    - Logged instead of fixed here: `BUG-028` (MEDIUM: Spring Security 6.4.3 has CVE-2025-22228; the upgrade needs the owner's approval), `BUG-029` to `BUG-031` (LOW). `B27` gains question (d).
+    - Follow-up review of `a487cbd`: pending.
+- Data written to `flowerchain_dev`: 2 more QA customers and 1 cancelled test order (stock restored).
+- Next: the owner opens and merges the two pull requests; approve the Spring Boot upgrade for `BUG-028`; fix `BUG-022` (MEDIUM) next; the decision on who fixes `BUG-011` is still open.
+
 ## 2026-12-02: Input-data and revenue test run (TEST-033 to TEST-038, BUG-014 to BUG-021)
 
 - The owner asked for testing of incoming data with many input styles, including the revenue ("income") data.

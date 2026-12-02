@@ -20,14 +20,24 @@
 | BUG-011 | The order API accepts online-payment orders although checkout is cash on delivery only | HIGH | security-reviewer, review of `2bdefa5` (2026-12-02) | `DEC-026`, `REQ-018`, `REQ-010` | OPEN |
 | BUG-012 | A customer cancel and a payment webhook can overwrite each other's order update | HIGH | security-reviewer, review of `2bdefa5` (2026-12-02) | `REQ-010`, `REQ-005`, `FR-026` | OPEN |
 | BUG-013 | A webhook is not checked against the recorded payment's order, amount and currency | MEDIUM | security-reviewer, review of `2bdefa5` (2026-12-02) | `REQ-009`, `REQ-010`, `FR-026` | OPEN |
-| BUG-014 | An order total written in exponent form ties up the server for seconds, or fails with 500 | MEDIUM | Claude, input-data test run (2026-12-02) | `FR-021`, `NFR-001`, `NFR-003`, `NFR-008` | OPEN |
-| BUG-015 | Two lines of the same bouquet with very large quantities add up to a negative quantity and a negative quote | MEDIUM | Claude, input-data test run (2026-12-02) | `REQ-007`, `FR-015`, `FR-021`, `NFR-009` | OPEN |
-| BUG-016 | Registering with an email longer than 255 characters fails with 500 instead of 400 | LOW | Claude, input-data test run (2026-12-02) | `FR-002`, `NFR-008` | OPEN |
-| BUG-017 | A valid order with an Idempotency-Key longer than 128 characters fails with 500 | LOW | Claude, input-data test run (2026-12-02) | `FR-021`, `NFR-004`, `NFR-008` | OPEN |
-| BUG-018 | Names are length-checked before trimming and may consist of invisible characters | LOW | Claude, input-data test run (2026-12-02) | `FR-002`, `FR-021`, `NFR-013` | OPEN |
-| BUG-019 | A fractional quantity such as 1.5 is silently accepted as 1 | LOW | Claude, input-data test run (2026-12-02) | `FR-014`, `FR-021` | OPEN |
-| BUG-020 | Password characters after the first 72 bytes are ignored at login | LOW | Claude, input-data test run (2026-12-02) | `FR-003`, `NFR-007` | OPEN |
-| BUG-021 | The revenue report counts an order on a period boundary in both adjacent periods | LOW | Claude, input-data test run (2026-12-02) | `FR-034`, `REQ-005` | OPEN |
+| BUG-014 | An order total written in exponent form ties up the server for seconds, or fails with 500 | MEDIUM | Claude, input-data test run (2026-12-02) | `FR-021`, `NFR-001`, `NFR-003`, `NFR-008` | VERIFYING |
+| BUG-015 | Two lines of the same bouquet with very large quantities add up to a negative quantity and a negative quote | MEDIUM | Claude, input-data test run (2026-12-02) | `REQ-007`, `FR-015`, `FR-021`, `NFR-009` | VERIFYING |
+| BUG-016 | Registering with an email longer than 255 characters fails with 500 instead of 400 | LOW | Claude, input-data test run (2026-12-02) | `FR-002`, `NFR-008` | VERIFYING |
+| BUG-017 | A valid order with an Idempotency-Key longer than 128 characters fails with 500 | LOW | Claude, input-data test run (2026-12-02) | `FR-021`, `NFR-004`, `NFR-008` | VERIFYING |
+| BUG-018 | Names are length-checked before trimming and may consist of invisible characters | LOW | Claude, input-data test run (2026-12-02) | `FR-002`, `FR-021`, `NFR-013` | VERIFYING |
+| BUG-019 | A fractional quantity such as 1.5 is silently accepted as 1 | LOW | Claude, input-data test run (2026-12-02) | `FR-014`, `FR-021` | VERIFYING |
+| BUG-020 | Password characters after the first 72 bytes are ignored at login | LOW | Claude, input-data test run (2026-12-02) | `FR-003`, `NFR-007` | VERIFYING |
+| BUG-021 | The revenue report counts an order on a period boundary in both adjacent periods | LOW | Claude, input-data test run (2026-12-02) | `FR-034`, `REQ-005` | VERIFYING |
+| BUG-022 | The payment webhook secret falls back to a value published in the repository | MEDIUM | security-reviewer, review of the BUG-014/015 fix (2026-12-02) | `REQ-009`, `REQ-010` | OPEN |
+| BUG-023 | A webhook amount in exponent form is parsed in full, and three decimals are accepted | LOW | security-reviewer, review of the BUG-014/015 fix (2026-12-02) | `REQ-009`, `FR-026`, `NFR-008` | OPEN |
+| BUG-024 | A product price or refund amount with more than 17 digits fails with 500 | LOW | security-reviewer, review of the BUG-014/015 fix (2026-12-02) | `REQ-004`, `NFR-008` | OPEN |
+| BUG-025 | A branch delivery radius of 10,000 km or more fails with 500 | LOW | security-reviewer, review of the BUG-014/015 fix (2026-12-02) | `REQ-014`, `NFR-008` | OPEN |
+| BUG-026 | A stock transfer that names the same product twice fails with 500 | LOW | security-reviewer, review of the BUG-014/015 fix (2026-12-02) | `REQ-015`, `REQ-008`, `NFR-008` | OPEN |
+| BUG-027 | Validation errors and a missing Idempotency-Key come back without an error code or field errors | MEDIUM | security-reviewer, review of the BUG-016 to BUG-021 fix; confirmed by Claude (2026-12-02) | `FR-002`, `FR-021`, `NFR-004`, `NFR-008` | VERIFYING |
+| BUG-028 | The backend uses Spring Security 6.4.3, which is affected by CVE-2025-22228 (bcrypt and long passwords) | MEDIUM | security-reviewer, review of the BUG-016 to BUG-021 fix (2026-12-02) | `FR-003`, `NFR-007` | OPEN |
+| BUG-029 | A slug, SKU or branch code with spaces around it passes the duplicate check and fails with 500 | LOW | security-reviewer, review of the BUG-016 to BUG-021 fix (2026-12-02) | `FR-004`, `FR-007`, `NFR-008` | OPEN |
+| BUG-030 | The failed-login audit entry is built by joining strings, and login time shows whether an account exists | LOW | security-reviewer, review of the BUG-016 to BUG-021 fix (2026-12-02) | `FR-003`, `REQ-008` | OPEN |
+| BUG-031 | Names and reasons may contain text-direction control characters that reverse text on staff screens | LOW | security-reviewer, review of the BUG-016 to BUG-021 fix (2026-12-02) | `FR-002`, `FR-021`, `REQ-008` | OPEN |
 
 Entries BUG-001 to BUG-003 were logged on 2026-12-02 (TASK-020) from the TASK-018 records in TASKS.md and PROGRESS.md. Their steps are reconstructed from those records, and their severities were assigned by QA and have not been reviewed yet.
 
@@ -161,6 +171,7 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
   - The chosen shop and the product answers live at app level (`useHomeCollection`). Coming back shows the last answer for that shop at once and refreshes it.
   - Placeholders keep still: no hover tilt and no flip-in.
   - Real cards keep TASK-030's 3D motion; the owner chose this on 2026-12-02.
+  - Later on 2026-12-02, `b7cbe38` on `main` (another session) removed the 3D hover tilt from the cards. The branch still merges into `main` without conflicts (checked with `git merge-tree`).
 - Fix verified by:
   - `TEST-032` (new case): it fails on `main` without the fix and passes with it.
   - Chrome 158 against the local backend: the shop is kept and 4 cards show at once; the placeholders have `transform: none` and no animation; real cards still tilt.
@@ -223,10 +234,18 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
   - `OrderService` runs `new BigDecimal(value).setScale(2, …)`, which builds the full number: a 4-million-digit total for `1e4000000`.
   - Doubling the digits nearly triples the time, so a larger exponent holds a CPU for minutes. A few parallel requests can make the shop unavailable.
   - `1e999999999` throws `ArithmeticException`, which the code does not catch (it catches only `NumberFormatException`), so the response is `500`.
-- Fix: not started.
-  - Accept only a plain decimal amount (digits, optional 2 decimals, a sane length) before creating the `BigDecimal`.
-  - Return `400 INVALID_CONFIRMED_TOTAL` otherwise, and add a test with an exponent value.
-  - Security review needed (order and payment path).
+- Fix (branch `fix/BUG-014-015-order-input-guards`, `79e3c84` and review follow-ups `01d32ad`):
+  - `confirmedTotalAmount` must be a plain amount: 1 to 17 digits, optionally a point and 1 or 2 decimals. Anything else gets `400 INVALID_CONFIRMED_TOTAL` before the `BigDecimal` is built.
+  - The check runs before any branch, stock or catalog call, so a bad total costs no database work.
+  - A plain total that differs from the computed one still gets `409 ORDER_PRICE_MISMATCH`.
+  - The API contract states the format (`docs/api/openapi.yaml`, `errors-auth-and-examples.md`).
+- Fix verified by:
+  - `TEST-033`, unit (`OrderInputGuardsTest`): 16 rejected formats (exponents, signs, 3 decimals, 18 digits, full-width digits, hex, `NaN`, `Infinity`, spaces, comma decimals) each get `400` within 1 s with no branch, stock or catalog call.
+  - `TEST-033`, PostgreSQL (`FlowerChainPostgreSqlIT`): stock, stock movements and the order count are unchanged after the rejected requests. Backend CI run `46846884267` passed on `01d32ad`; Frontend CI run `46846884114` passed.
+  - Live, the fixed backend against the dev database (port 18081): `1e4000000` now gets `400` in 38 ms (was `409` after 8.3 s); `1e999999999` gets `400` (was `500`); a valid order still gets `201` (cancelled afterwards; stock 18 → 17 → 18).
+  - security-reviewer: APPROVE. Its follow-ups (check order, contract text, extra cases) are in `01d32ad`. Its other findings are `BUG-022` to `BUG-026`.
+- Known limit: an order whose computed total itself has more than 17 digits gets `400 INVALID_CONFIRMED_TOTAL` instead of a clearer message. No real bouquet order comes close.
+- Moves to CLOSED when merged.
 
 ### BUG-015: Two lines of the same bouquet with very large quantities add up to a negative quantity and a negative quote
 - Severity: MEDIUM. Quote CONFIRMED by running it; the order path INFERRED from the code (not run, to keep the dev stock safe).
@@ -238,10 +257,16 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
   - `OrderService.aggregateItems` adds the lines with `Integer::sum`, which wraps round to `-2147483647`.
   - `InventoryService.hasSufficientStock` skips quantities that are not positive, so the stock check passes.
   - Placing the same order is stopped only by the database checks (`order_lines.quantity > 0`, `orders.total_amount >= 0`). The customer would get `500` and the transaction is rolled back; the database rules are doing the work the service should do.
-- Fix: not started.
-  - Add the quantities with `Math.addExact`, or cap each line and the total with an upper limit.
-  - Reject a non-positive total quantity after merging lines; add a test.
-  - Security review needed (inventory).
+- Fix (branch `fix/BUG-014-015-order-input-guards`, `79e3c84` and `01d32ad`):
+  - `OrderService.aggregateItems` adds the lines with `Math.addExact`. An overflow gets `400 INVALID_ORDER_ITEM` for both the quote and the order.
+  - `InventoryService.hasSufficientStock` refuses a quantity of zero or less with `400 INVALID_QUANTITY` instead of skipping it.
+  - No business maximum on quantities was added: the owner said there is none (`B23`), so only the overflow is refused.
+- Fix verified by:
+  - `TEST-034`, unit: `OrderInputGuardsTest` (`2147483647` + `2` gets `400` for quote and order; `2147483646` + `1` still reaches the stock check; two ordinary lines merge to 2) and `StockCheckQuantityTest` (`0`, `-1` and `Integer.MIN_VALUE` are refused).
+  - `TEST-034`, PostgreSQL (`FlowerChainPostgreSqlIT`): stock, movements and the order count are unchanged. Backend CI run `46846884267` passed.
+  - Live (port 18081): the overflowing quote gets `400` (was `200` with a negative total).
+  - security-reviewer: APPROVE.
+- Moves to CLOSED when merged.
 
 ### BUG-016: Registering with an email longer than 255 characters fails with 500 instead of 400
 - Severity: LOW. CONFIRMED by running it.
@@ -250,7 +275,13 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
 - Steps to reproduce: `POST /api/v1/storefront/auth/register` with a well-formed 261-character email (a 64-character local part and a domain of three 63-character labels plus `.test`).
 - Expected: `400` with a field error.
 - Actual: `500 INTERNAL_ERROR`. `@Email` accepts it, there is no `@Size`, and the `customers.email` column is `varchar(255)`. The staff account form has the same pattern (INFERRED, not run).
-- Fix: not started. Add `@Size(max = 255)` to every email field that is stored, with a test.
+- Fix (branch `fix/BUG-016-021-input-validation`, `ff5ffb3`): every email field (customer registration and login, staff login and staff creation) has `@Size(max = 255)`, so a longer email gets `400` with a field error. The API contract shows `maxLength: 255`.
+- Fix verified by: `TEST-035` (`InputValidationRulesTest`: 255 characters accepted, 256 refused). Backend CI run `46847115223` and Frontend CI run `46847115098` passed on `ff5ffb3`.
+- Review follow-up (`a487cbd`, after the security review of this branch: APPROVE WITH FOLLOW-UPS):
+  - Emails are normalised in one place (`EmailAddresses`) with `Locale.ROOT`, so the result does not depend on the server's language.
+  - A new account's email is checked again after lower-casing, because `İ` becomes two characters: `400 EMAIL_TOO_LONG` instead of `500` (`EmailNormalizationTest`).
+  - The field error itself reaches the client only since `BUG-027` was fixed in the same commit.
+- Moves to CLOSED when merged.
 
 ### BUG-017: A valid order with an Idempotency-Key longer than 128 characters fails with 500
 - Severity: LOW. CONFIRMED by running it.
@@ -259,7 +290,9 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
 - Steps to reproduce: place a valid COD order (correct quoted total) with a 129-character `Idempotency-Key`.
 - Expected: `400` for the key, before any work is done.
 - Actual: `500 INTERNAL_ERROR`. The order runs first and the key is saved at the end into `idempotency_records.idempotency_key varchar(128)`, so the whole transaction rolls back. No order was saved and the stock was unchanged (18 before, 18 after). The storefront sends 36-character UUIDs, so real customers are not affected today.
-- Fix: not started. Reject keys over 128 characters (and other bad values) with `400` in `IdempotencyService`, with a test.
+- Fix (branch `fix/BUG-016-021-input-validation`, `ff5ffb3`): `IdempotencyService` refuses a key of more than 128 characters (after trimming) with `400 IDEMPOTENCY_KEY_TOO_LONG`, before it looks up earlier requests and before the order runs. The error table in `docs/api/errors-auth-and-examples.md` lists the code.
+- Fix verified by: `TEST-035` (`IdempotencyKeyLengthTest`: 128 accepted, 129 refused without running the operation). Backend CI run `46847115223` and Frontend CI run `46847115098` passed on `ff5ffb3`.
+- Moves to CLOSED when merged.
 
 ### BUG-018: Names are length-checked before trimming and may consist of invisible characters
 - Severity: LOW. CONFIRMED by running it.
@@ -271,7 +304,18 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
   - `@Size(min = 2)` counts the spaces, then `CustomerService` trims, so the stored name is `"H"` (1 character).
   - `@NotBlank` does not treat zero-width characters as blank, so an invisible name is stored.
   - `recipientName` on orders uses the same pattern (INFERRED, not run).
-- Fix: not started. Trim (and drop invisible format characters) before validating, or validate the trimmed value in the service.
+- Fix (branch `fix/BUG-016-021-input-validation`, `ff5ffb3`):
+  - A new rule `@MinVisibleChars(n)` counts only visible characters: spaces, no-break spaces, tabs, zero-width and other invisible format characters do not count.
+  - It replaces the minimum of `@Size` on names and other short texts (customer and staff names, recipient name, branch, product and supplier names, codes, slugs, SKUs, reasons). The maximum stays in `@Size`.
+  - Vietnamese names in either Unicode form (NFC or NFD) and emoji count as the customer sees them.
+  - The storefront and admin show the message in Vietnamese ("Cần ít nhất 2 ký tự, không tính khoảng trắng.").
+- Fix verified by: `TEST-036` (`InputValidationRulesTest`: `" H "`, zero-width, no-break space, tab and byte-order-mark names refused; `"Lê"`, its NFD form and `"🌸🌸"` accepted) and the shared frontend test for the message. Backend CI run `46847115223` and Frontend CI run `46847115098` passed on `ff5ffb3`.
+- Review follow-up (`a487cbd`, after the security review of this branch: APPROVE WITH FOLLOW-UPS):
+  - Combining marks on their own, Hangul fillers, the blank Braille cell, and private-use, unassigned and lone surrogate code points no longer count as visible. With the previous rule, 10 of the new cases fail.
+  - The phone fields (`phone` at registration, `recipientPhone` on orders) need 8 visible characters, so seven spaces and a `1`, or eight zero-width spaces, are refused. The optional staff phone is limited to 32 characters (above 32 it was `500`).
+  - The Vietnamese message reaches the client only since `BUG-027` was fixed in the same commit.
+  - Text-direction control characters are not counted but are still stored: `BUG-031`.
+- Moves to CLOSED when merged.
 
 ### BUG-019: A fractional quantity such as 1.5 is silently accepted as 1
 - Severity: LOW. CONFIRMED by running it.
@@ -280,7 +324,9 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
 - Steps to reproduce: `POST /api/v1/storefront/orders/quote` with `quantity: 1.5`.
 - Expected: `400`; quantities are whole bouquets.
 - Actual: `200` with a line quantity of `1`. Jackson's default `ACCEPT_FLOAT_AS_INT` drops the fraction. A string `"2"` is also accepted as `2`, which is harmless.
-- Fix: not started. Disable `ACCEPT_FLOAT_AS_INT` for the API (or reject fractions explicitly), with a test.
+- Fix (branch `fix/BUG-016-021-input-validation`, `ff5ffb3`): `spring.jackson.deserialization.accept-float-as-int: false`, so `1.5` (and `2.0`) in a whole-number field gets `400`. A string `"2"` is still read as `2`.
+- Fix verified by: `TEST-036` (`JsonQuantityCoercionTest`, with the application's own JSON settings). Backend CI run `46847115223` and Frontend CI run `46847115098` passed on `ff5ffb3`.
+- Moves to CLOSED when merged.
 
 ### BUG-020: Password characters after the first 72 bytes are ignored at login
 - Severity: LOW. CONFIRMED by running it.
@@ -289,7 +335,12 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
 - Steps to reproduce: register with a password of 72 `a` characters followed by `Correct#1`, then log in with 72 `a` characters followed by `WRONG!!!!`.
 - Expected: `401`.
 - Actual: `200`. bcrypt uses only the first 72 bytes. Validation allows up to 128 characters, and Vietnamese letters take 2 to 3 bytes each, so about 25 to 36 Vietnamese letters already reach the limit. In `jshell`, Spring Security 6.4.3 encoded 73- and 128-byte passwords without an error. A later Spring Security version that rejects them would turn registration into `500`.
-- Fix: not started. Limit passwords to 72 UTF-8 bytes with a clear message, or pre-hash. Security review needed (login).
+- Fix (branch `fix/BUG-016-021-input-validation`, `ff5ffb3`):
+  - A new rule `@MaxUtf8Bytes(72)` on the password at customer registration and at staff account creation. A longer password gets `400` with a Vietnamese message that also says about 24 accented letters.
+  - Login is unchanged (still up to 128 characters), so every existing account can still log in. An account created before the fix with a longer password still logs in on its first 72 bytes only.
+- Fix verified by: `TEST-036` (`InputValidationRulesTest`: 72 ASCII bytes accepted, 73 refused; 24 and 25 `ồ`; 18 and 19 `🌸`; a 128-character login password still valid). Backend CI run `46847115223` and Frontend CI run `46847115098` passed on `ff5ffb3`.
+- Review follow-up (`a487cbd`, after the security review of this branch: APPROVE WITH FOLLOW-UPS): the field message reaches the client only since `BUG-027` was fixed. The library itself is still affected by CVE-2025-22228 (`BUG-028`). The QA account registered in `flowerchain_dev` to reproduce this bug still has a password over 72 bytes; deleting it needs the owner's approval.
+- Moves to CLOSED when merged.
 
 ### BUG-021: The revenue report counts an order on a period boundary in both adjacent periods
 - Severity: LOW. CONFIRMED by running it.
@@ -298,8 +349,111 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
 - Steps to reproduce: take an order created at time T, then request the revenue report as the owner for `[T-1h, T]`, `[T, T+1h]` and `[T-1h, T+1h]`.
 - Expected: the two halves add up to the whole.
 - Actual: `totalChainOrders` is 1, 1 and 1: the order is counted in both halves. `OrderService.findOrdersForRevenueReport` includes both `from` and `to`. Daily reports built as `[day 00:00, next day 00:00]` would count a midnight order twice.
-- Fix: not started. Use a half-open range (`from` included, `to` excluded) and say so in the API contract, with a test.
+- Fix (branch `fix/BUG-016-021-input-validation`, `d354d37`): the period includes `from` and excludes `to`. The API contract says so on both parameters. No screen calls the report yet (the admin revenue screen still shows sample data), so no caller depends on the old behaviour.
+- Fix verified by: `TEST-037` (`RevenuePeriodBoundaryTest`: `[T-1h, T)` holds 1 order and `[T, T+1h)` holds 2, together the 3 of `[T-1h, T+1h)`; an empty period `[T, T)` holds none). Both cases fail with the old filter. Backend CI run `46847652929` and Frontend CI run `46847652921` passed on `d354d37`.
+- Moves to CLOSED when merged.
 - Also seen: the report loads every order in the database and filters it in memory, with one order-line query per order. This is not wrong today but will slow down as orders grow (`NFR-001`).
+
+### BUG-022: The payment webhook secret falls back to a value published in the repository
+- Severity: MEDIUM. CONFIRMED by reading the configuration; not run.
+- Found: 2026-12-02, security-reviewer, review of the BUG-014/015 fix; re-checked by Claude on `main` at `52991f8`.
+- Related: `REQ-009`, `REQ-010`
+- Steps to reproduce: start the backend without `FLOWERCHAIN_PAYMENT_WEBHOOK_SECRET` set, then send a payment webhook signed with HMAC-SHA256 using `dev-only-placeholder-webhook-secret-change-in-env`.
+- Expected: the application refuses to start without a real secret, at least outside local development.
+- Actual (inferred from the code):
+  - `application.yml` line 41 sets `webhook-secret: ${FLOWERCHAIN_PAYMENT_WEBHOOK_SECRET:dev-only-placeholder-webhook-secret-change-in-env}`; `infra/docker-compose.yml` line 31 has the same fallback.
+  - `PaymentService` signs and checks webhooks with that value, so the webhook is accepted as genuine.
+  - Anyone who has read the repository could then mark orders as paid on a server that was started without the variable.
+- Fix: not started. Remove the fallback (or keep it only in a local development profile), fail at startup when the secret is missing or equals the placeholder, and add a test. Security review needed (payments).
+
+### BUG-023: A webhook amount in exponent form is parsed in full, and three decimals are accepted
+- Severity: LOW. CONFIRMED by reading the code; not run. The sender must already know the webhook secret, so this is about robustness, not forgery.
+- Found: 2026-12-02, security-reviewer, review of the BUG-014/015 fix.
+- Related: `REQ-009`, `FR-026`, `NFR-008`
+- Steps to reproduce: send a correctly signed webhook whose `amount` is `"1e999999999"`, `"1e4000000"` or `"500000.005"`.
+- Expected: `400` for anything that is not a plain amount with at most 2 decimals.
+- Actual (inferred from the code): `PaymentService` line 149 runs `new BigDecimal(payload.amount().trim()).setScale(2, HALF_UP)`, the same pattern as `BUG-014`. `1e999999999` throws `ArithmeticException` (`500`), `1e4000000` builds a 4-million-digit number, and `500000.005` is rounded to `500000.01`.
+- Fix: not started. Use the same plain-amount check as `BUG-014` before parsing, with a test.
+
+### BUG-024: A product price or refund amount with more than 17 digits fails with 500
+- Severity: LOW. CONFIRMED by reading the code; not run. Only staff can send these values.
+- Found: 2026-12-02, security-reviewer, review of the BUG-014/015 fix.
+- Related: `REQ-004`, `NFR-008`
+- Steps to reproduce: as a manager, set a branch price `unitPrice` of 18 digits, or request a refund with an 18-digit `refundAmount`.
+- Expected: `400` with a field error.
+- Actual (inferred from the code): `CatalogController` line 58 and `PaymentController` line 43 accept `^[0-9]+(\.[0-9]{1,2})?$`, with no limit on the number of digits. The columns are `numeric(19, 2)` (17 digits before the point), so the database refuses the value and the response is `500`. A very long value also costs CPU to parse.
+- Fix: not started. Limit the pattern to 1 to 17 digits (as in `BUG-014`), with a test.
+
+### BUG-025: A branch delivery radius of 10,000 km or more fails with 500
+- Severity: LOW. CONFIRMED by reading the code; not run. Only head office can send this value.
+- Found: 2026-12-02, security-reviewer, review of the BUG-014/015 fix.
+- Related: `REQ-014`, `NFR-008`
+- Steps to reproduce: as head office, create or update a branch with `maxDeliveryRadiusKm` `10000`.
+- Expected: `400` with a field error.
+- Actual (inferred from the code): `BranchController` line 45 has only `@DecimalMin("0.1")`. The column `branches.max_delivery_radius_km` is `numeric(6, 2)` (at most 9,999.99), so the database refuses the value and the response is `500`. Latitude and longitude already have both limits.
+- Fix: not started. Add an upper limit. The business maximum is NEEDS CONFIRMATION; until then the column limit (`9999.99`) can be enforced as `400`, with a test.
+
+### BUG-026: A stock transfer that names the same product twice fails with 500
+- Severity: LOW. CONFIRMED by reading the code; not run. Only branch staff can send this request.
+- Found: 2026-12-02, security-reviewer, review of the BUG-014/015 fix.
+- Related: `REQ-015`, `REQ-008`, `NFR-008`
+- Steps to reproduce: create, dispatch or receive a stock transfer whose lines contain the same `productId` twice.
+- Expected: `400` (or the lines merged, if the owner prefers).
+- Actual (inferred from the code):
+  - Dispatch and receive: `InventoryService` lines 528 and 608 collect the lines with `Collectors.toMap` without a merge function, which throws `IllegalStateException` on a repeated product (`500`).
+  - Create: `stock_transfer_lines` has `UNIQUE (stock_transfer_id, product_id)`, so the insert fails (`500`).
+  - The transaction rolls back, so stock and the audit trail stay correct.
+- Fix: not started. Refuse repeated products with `400` at the start of each operation, with a test.
+
+### BUG-027: Validation errors and a missing Idempotency-Key come back without an error code or field errors
+- Severity: MEDIUM. CONFIRMED by running it. Every form in both apps is affected, and the API contract is not met.
+- Found: 2026-12-02, security-reviewer (suspected, review of the BUG-016 to BUG-021 fix); confirmed by Claude on the QA backend (port 18080, backend of `main` at `07ed0f4`).
+- Related: `FR-002`, `FR-021`, `NFR-004`, `NFR-008`; `docs/api/errors-auth-and-examples.md` (`VALIDATION_FAILED` with an `errors` map)
+- Steps to reproduce: `POST /api/v1/storefront/auth/register` with `email: "not-an-email"`, or a password of 5 characters.
+- Expected: `400 VALIDATION_FAILED` with an `errors` entry for `email`, which the apps turn into a Vietnamese message per field.
+- Actual: `400` with type `about:blank`, title `Bad Request` and detail `Invalid request content.`, with no `errorCode` and no field errors.
+  - `spring.mvc.problemdetails.enabled: true` makes Spring Boot register its own handler, which runs before `GlobalExceptionHandler`.
+  - So the project's handlers for validation errors and for a missing `Idempotency-Key` (`IDEMPOTENCY_KEY_REQUIRED`) never ran.
+  - The customer sees only a general "information is not valid" message, without the field.
+- Fix (branch `fix/BUG-016-021-input-validation`, `a487cbd`): `GlobalExceptionHandler` extends `ResponseEntityExceptionHandler` (Spring Boot then does not register its own) and overrides the two handlers. Other Spring MVC errors (unreadable JSON, wrong media type, type mismatches) keep the standard `400`/`415` Problem.
+- Fix verified by: `TEST-039` (`ApiErrorShapeTest`, over HTTP with the application's own MVC setup): 3 of 4 cases fail with the old handler and all pass with the fix. Follow-up security review: pending.
+- Moves to CLOSED when merged.
+
+### BUG-028: The backend uses Spring Security 6.4.3, which is affected by CVE-2025-22228 (bcrypt and long passwords)
+- Severity: MEDIUM. The version is CONFIRMED (`backend/pom.xml`: Spring Boot 3.4.3, which brings Spring Security 6.4.3). How the fixed version treats long passwords at login is NEEDS CONFIRMATION.
+- Found: 2026-12-02, security-reviewer, review of the BUG-016 to BUG-021 fix.
+- Related: `FR-003`, `NFR-007`, `BUG-020`
+- Actual:
+  - `BUG-020` is this CVE. Since `a487cbd` no new password can exceed 72 bytes, but the library is still a known-vulnerable version from February 2025.
+  - After an upgrade, the encoder may throw for passwords over 72 bytes. Login calls `matches()` directly (`CustomerService`, `IdentityService`), which could turn a failed login into `500` and skip the failed-login audit entry.
+- Fix: not started. Upgrading needs the owner's approval (dependency change, `CLAUDE.md` §12). Then add a test: a login with a 100-byte password gets `401` and writes the failure audit entry.
+
+### BUG-029: A slug, SKU or branch code with spaces around it passes the duplicate check and fails with 500
+- Severity: LOW. CONFIRMED by reading the code; not run. Only staff can send these values.
+- Found: 2026-12-02, security-reviewer, review of the BUG-016 to BUG-021 fix; re-checked by Claude.
+- Related: `FR-004`, `FR-007`, `NFR-008`
+- Steps to reproduce: create a product with SKU `" ROSE-01"` when `ROSE-01` exists (or the same for a category slug or a branch code).
+- Expected: `409 DUPLICATE_RESOURCE`.
+- Actual (inferred from the code): `CatalogService` and `BranchService` look the value up as sent (`findBySlugIgnoreCase(slug)`, `findByCodeIgnoreCase(code)`) but save `slug.trim()` or `code.trim()`, so the check misses and the unique constraint fails with `500`. Zero-width characters inside an identifier also make look-alike SKUs and codes.
+- Fix: not started. Normalise once (trim, NFC) and use the same value for the check and the save; an identifier format rule waits for `B27`.
+
+### BUG-030: The failed-login audit entry is built by joining strings, and login time shows whether an account exists
+- Severity: LOW. CONFIRMED by reading the code; the timing difference is INFERRED (not measured).
+- Found: 2026-12-02, security-reviewer, review of the BUG-016 to BUG-021 fix; re-checked by Claude.
+- Related: `FR-003`, `REQ-008`
+- Actual:
+  - `CustomerService.login` (and the staff login in `IdentityService`) writes the audit details by joining `{"email":"`, the email and `"}`. An email with a quoted local part containing a double quote, which `@Email` accepts, makes the stored audit text invalid JSON. The column is `text`, so the login still answers `401`.
+  - bcrypt runs only when the account exists and is active, so a failed login for an unknown email answers faster. That lets someone test which emails have accounts.
+- Fix: not started. Build the audit text with the JSON mapper; run a dummy `matches()` when the account is missing or disabled.
+
+### BUG-031: Names and reasons may contain text-direction control characters that reverse text on staff screens
+- Severity: LOW. CONFIRMED by reading the code; not run.
+- Found: 2026-12-02, security-reviewer, review of the BUG-016 to BUG-021 fix.
+- Related: `FR-002`, `FR-021`, `REQ-008`
+- Steps to reproduce: register with a `fullName` that contains U+202E (right-to-left override), or give a cancel reason with it.
+- Expected: refused, or stored without the control characters.
+- Actual: `@MinVisibleChars` does not count them, but the text is stored as sent, so staff screens show the text after it reversed. Names, recipient names and audit reasons can be made to look like something else.
+- Fix: not started. The owner chooses between refusing and removing these characters (`B27` d).
 
 ## Template
 

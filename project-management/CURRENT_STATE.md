@@ -17,7 +17,7 @@
 
 - `BLK-003` is resolved for the first live slice: cash on delivery only. Online payment and recording cash collection are deferred.
 - PostgreSQL verification runs on `main`: 22 integration tests, one per case, 0 failures, 0 skipped (Backend CI run `46830178384`, `4635fb0`). `BUG-004` is closed.
-- **Online payment must not be enabled** until `BUG-007` (two captures for one order, suspected) and `BUG-008` (a later event for a recorded transaction is dropped) are fixed. Both are CRITICAL, older than this work, and do not affect cash on delivery. `BUG-006` (concurrent duplicate webhooks got `500`) is fixed on `main`.
+- **Online payment must not be enabled** until `BUG-007` (two captures for one order, suspected) and `BUG-008` (a later event for a recorded transaction is dropped) are fixed. Both are CRITICAL, older than this work, and do not affect cash on delivery. `BUG-006` (concurrent duplicate webhooks got `500`) is fixed on `main`. `BUG-011` to `BUG-013` and `BUG-022` (the webhook secret falls back to a value published in the repository) must also be fixed first.
 
 ## Next step
 
@@ -27,4 +27,5 @@
    - The owner decides whether the storefront cards keep TASK-030's 3D tilt and flip-in, or TASK-026's flat lift.
    - `B24` (the SEO text).
 2. Then finish `TASK-018` and `TASK-019`: their PostgreSQL tests (`TEST-022`, `TEST-023`, `TEST-025`) passed on the fix branch. Do not run the new sequence migration while older application instances are still writing documents.
-3. Test strategy A12 (how audit rows are kept immutable, needs a DEC) and A13 (tests for `BUG-007`, `BUG-008`); A11 rollback test (`BUG-005` is merged); review TASK-020, TASK-022 and TASK-024.
+3. Input-data fixes waiting for the owner to open and merge the pull requests: `fix/BUG-014-015-order-input-guards` (MEDIUM, security review APPROVE) and `fix/BUG-016-021-input-validation` (LOW, plus `BUG-027` MEDIUM; security review APPROVE WITH FOLLOW-UPS, follow-ups done in `a487cbd`). CI passed on both. `BUG-010` (`fix/BUG-010-home-shop-reset`) is also waiting. Open from the two reviews: `BUG-022` and `BUG-028` (MEDIUM; `BUG-028` needs the owner to approve a Spring Boot upgrade), `BUG-023` to `BUG-026` and `BUG-029` to `BUG-031` (LOW).
+4. Test strategy A12 (how audit rows are kept immutable, needs a DEC) and A13 (tests for `BUG-007`, `BUG-008`); A11 rollback test (`BUG-005` is merged); review TASK-020, TASK-022 and TASK-024.
