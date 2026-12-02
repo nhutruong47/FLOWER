@@ -675,13 +675,6 @@ export function LiveCustomerAuthForm({
   return (
     <form className="live-panel-card" onSubmit={handleSubmit} data-testid="live-customer-auth-form">
       <h2>{isRegister ? "Đăng ký tài khoản khách hàng" : "Đăng nhập khách hàng"}</h2>
-      {/* The local demo account (backend/dev-data/sample-data.sql) is shown only in dev builds, never in production
-          (TASK-032 review finding). */}
-      {import.meta.env.DEV && (
-        <p style={{ fontSize: "0.9rem", color: "var(--color-ink-muted)", margin: 0 }}>
-          Tài khoản mẫu trên máy local: <code>khach@flowerchain.local</code> / <code>FlowerDemo#2026</code>
-        </p>
-      )}
       {error && (
         <div role="alert" style={{ color: "var(--color-danger, #b42318)" }}>
           <p style={{ margin: 0 }}>{error.message}</p>
