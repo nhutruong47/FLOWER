@@ -71,8 +71,10 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.support.TransactionOperations;
 
 class FlowerChainBaselineRulesUnitTest {
 
@@ -183,6 +185,7 @@ class FlowerChainBaselineRulesUnitTest {
                 mapper,
                 publisher,
                 FIXED_CLOCK,
+                TransactionOperations.withoutTransaction(),
                 "test-webhook-secret-key");
 
         String rawPayload = """
@@ -219,7 +222,7 @@ class FlowerChainBaselineRulesUnitTest {
                 });
 
         verify(orderApi, never()).markOrderPaidByVerifiedWebhook(any(), any(), any());
-        verify(paymentRepo, never()).save(any());
+        verify(paymentRepo, never()).saveAndFlush(any());
         verify(webhookRepo, never()).saveAndFlush(any());
     }
 
@@ -242,6 +245,7 @@ class FlowerChainBaselineRulesUnitTest {
                 mapper,
                 publisher,
                 FIXED_CLOCK,
+                TransactionOperations.withoutTransaction(),
                 "test-webhook-secret-key");
 
         UUID orderId = UUID.randomUUID();
@@ -292,6 +296,80 @@ class FlowerChainBaselineRulesUnitTest {
 
         // Verify order was marked paid only ONCE
         verify(orderApi, times(1)).markOrderPaidByVerifiedWebhook(eq(orderId), any(), eq("txn_2002"));
+    }
+
+    @Test
+    void test012_duplicateRejectedByTheUniqueConstraintIsAcknowledgedButOtherIntegrityErrorsAreNot() {
+        // BUG-006: a concurrent duplicate passes the existence check, then loses the insert race.
+        PaymentRepository paymentRepo = mock(PaymentRepository.class);
+        PaymentWebhookEventRepository webhookRepo = mock(PaymentWebhookEventRepository.class);
+        OrderApi orderApi = mock(OrderApi.class);
+        PaymentService paymentService = new PaymentService(
+                paymentRepo,
+                webhookRepo,
+                mock(PaymentRefundRepository.class),
+                orderApi,
+                mock(AuditApi.class),
+                new ObjectMapper().registerModule(new JavaTimeModule()),
+                mock(ApplicationEventPublisher.class),
+                FIXED_CLOCK,
+                TransactionOperations.withoutTransaction(),
+                "test-webhook-secret-key");
+
+        UUID orderId = UUID.randomUUID();
+        when(orderApi.getOrderForPaymentOrThrow(orderId))
+                .thenReturn(new OrderForPaymentDto(
+                        orderId,
+                        "ORD-3003",
+                        UUID.randomUUID(),
+                        UUID.randomUUID(),
+                        "PENDING_PAYMENT",
+                        "UNPAID",
+                        new BigDecimal("535000.00"),
+                        "VND"));
+        when(webhookRepo.saveAndFlush(any()))
+                .thenThrow(new DataIntegrityViolationException("uq_payment_webhook_provider_event_id"));
+
+        String duplicatePayload = webhookPayload("evt_3003", "txn_3003", orderId);
+        when(webhookRepo.findByProviderAndProviderEventId("sandbox-hmac", "evt_3003"))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(new PaymentWebhookEventEntity(
+                        UUID.randomUUID(),
+                        "sandbox-hmac",
+                        "evt_3003",
+                        "txn_3003",
+                        orderId,
+                        true,
+                        "PROCESSED",
+                        Instant.now(FIXED_CLOCK))));
+
+        WebhookAckDto ack = paymentService.processWebhook(
+                "sandbox-hmac", paymentService.computeHmacSignature(duplicatePayload), duplicatePayload);
+
+        assertThat(ack.outcome()).isEqualTo("ALREADY_PROCESSED_IDEMPOTENT");
+        verify(paymentRepo, never()).saveAndFlush(any());
+        verify(orderApi, never()).markOrderPaidByVerifiedWebhook(any(), any(), any());
+
+        // No committed event or payment explains the violation: the error must not be hidden.
+        String otherPayload = webhookPayload("evt_3004", "txn_3004", orderId);
+        assertThatThrownBy(() -> paymentService.processWebhook(
+                        "sandbox-hmac", paymentService.computeHmacSignature(otherPayload), otherPayload))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        verify(paymentRepo, never()).saveAndFlush(any());
+    }
+
+    private static String webhookPayload(String eventId, String transactionId, UUID orderId) {
+        return """
+                {
+                  "eventId": "%s",
+                  "transactionId": "%s",
+                  "orderId": "%s",
+                  "status": "CAPTURED",
+                  "amount": "535000.00",
+                  "currencyCode": "VND",
+                  "occurredAt": "2026-11-24T09:00:00Z"
+                }
+                """.formatted(eventId, transactionId, orderId);
     }
 
     @Test

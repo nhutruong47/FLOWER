@@ -32,6 +32,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionOperations;
 
 @Service
 public class PaymentService implements PaymentApi {
@@ -46,6 +47,7 @@ public class PaymentService implements PaymentApi {
     private final ObjectMapper objectMapper;
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
+    private final TransactionOperations transactionOperations;
     private final String webhookSecret;
 
     public PaymentService(
@@ -57,6 +59,7 @@ public class PaymentService implements PaymentApi {
             ObjectMapper objectMapper,
             ApplicationEventPublisher eventPublisher,
             Clock clock,
+            TransactionOperations transactionOperations,
             @Value("${flowerchain.payment.webhook-secret}") String webhookSecret) {
         this.paymentRepository = paymentRepository;
         this.webhookEventRepository = webhookEventRepository;
@@ -66,6 +69,7 @@ public class PaymentService implements PaymentApi {
         this.objectMapper = objectMapper;
         this.eventPublisher = eventPublisher;
         this.clock = clock;
+        this.transactionOperations = transactionOperations;
         this.webhookSecret = webhookSecret;
     }
 
@@ -78,8 +82,14 @@ public class PaymentService implements PaymentApi {
             String currencyCode,
             Instant occurredAt) {}
 
+    /**
+     * Verifies and records one payment webhook delivery.
+     *
+     * <p>Not {@code @Transactional}: the database work runs in its own transaction so that a delivery
+     * blocked by a unique constraint (REQ-010) is rolled back cleanly and then acknowledged, instead of
+     * failing at commit with an unexpected rollback (BUG-006).
+     */
     @Override
-    @Transactional
     public WebhookAckDto processWebhook(String providerRaw, String signatureHeader, String rawBody) {
         String provider = providerRaw == null ? "" : providerRaw.trim().toLowerCase(Locale.ROOT);
         if (!SUPPORTED_PROVIDERS.contains(provider)) {
@@ -111,6 +121,22 @@ public class PaymentService implements PaymentApi {
         String eventId = payload.eventId().trim();
         String transactionId = payload.transactionId().trim();
 
+        try {
+            return transactionOperations.execute(
+                    status -> recordVerifiedWebhook(provider, eventId, transactionId, payload));
+        } catch (DataIntegrityViolationException ex) {
+            // REQ-010: a concurrent delivery of the same event or transaction committed first and the
+            // unique constraint rejected this one, whose transaction has rolled back. Acknowledge it.
+            if (webhookEventRepository.findByProviderAndProviderEventId(provider, eventId).isPresent()
+                    || paymentRepository.findByProviderAndProviderTransactionId(provider, transactionId).isPresent()) {
+                return new WebhookAckDto(eventId, "ALREADY_PROCESSED_IDEMPOTENT");
+            }
+            throw ex;
+        }
+    }
+
+    private WebhookAckDto recordVerifiedWebhook(
+            String provider, String eventId, String transactionId, WebhookPayloadJson payload) {
         // REQ-010: Idempotent event deduplication check
         Optional<PaymentWebhookEventEntity> existingEvent =
                 webhookEventRepository.findByProviderAndProviderEventId(provider, eventId);
@@ -151,19 +177,16 @@ public class PaymentService implements PaymentApi {
             outcome = "IGNORED_STALE";
         }
 
-        try {
-            webhookEventRepository.saveAndFlush(new PaymentWebhookEventEntity(
-                    UUID.randomUUID(),
-                    provider,
-                    eventId,
-                    transactionId,
-                    order.orderId(),
-                    true,
-                    outcome,
-                    now));
-        } catch (DataIntegrityViolationException ex) {
-            return new WebhookAckDto(eventId, "ALREADY_PROCESSED_IDEMPOTENT");
-        }
+        // A concurrent duplicate fails here on the unique constraint and is acknowledged by processWebhook.
+        webhookEventRepository.saveAndFlush(new PaymentWebhookEventEntity(
+                UUID.randomUUID(),
+                provider,
+                eventId,
+                transactionId,
+                order.orderId(),
+                true,
+                outcome,
+                now));
 
         if ("IGNORED_STALE".equals(outcome)) {
             return new WebhookAckDto(eventId, "IGNORED_STALE");
@@ -175,7 +198,8 @@ public class PaymentService implements PaymentApi {
                 ? payload.currencyCode().trim().toUpperCase(Locale.ROOT)
                 : order.currencyCode();
 
-        paymentRepository.save(new PaymentEntity(
+        // Flushed so that a duplicate transaction ID fails here and is acknowledged by processWebhook (BUG-006).
+        paymentRepository.saveAndFlush(new PaymentEntity(
                 paymentId,
                 order.orderId(),
                 provider,
