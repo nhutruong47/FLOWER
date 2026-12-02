@@ -31,6 +31,7 @@ function headForPage({ metadata, canonical, structuredData }) {
     `<meta property="og:title" content="${title}" />`,
     `<meta property="og:description" content="${description}" />`,
     '<meta property="og:site_name" content="FlowerChain" />',
+    '<meta property="og:locale" content="vi_VN" />',
     '<meta property="og:type" content="website" />',
   ];
 
@@ -105,6 +106,10 @@ await build({ ...viteOptions(), build: { outDir } });
 const template = await readFile(path.join(outDir, "index.html"), "utf8");
 if (!seoSlot.test(template) || !template.includes(rootSlot)) {
   throw new Error("Storefront index.html must contain prerender slots for metadata and body content.");
+}
+// Every prerendered page is Vietnamese (TASK-032), and they all inherit the language from this template.
+if (!/<html\b[^>]*\blang="vi"/.test(template)) {
+  throw new Error('Storefront index.html must declare <html lang="vi">.');
 }
 
 const canonicalUrls = [];

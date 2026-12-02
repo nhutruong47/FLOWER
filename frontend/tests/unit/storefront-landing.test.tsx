@@ -87,15 +87,16 @@ describe("TEST-030: storefront landing page", () => {
     render(<StorefrontApp />);
 
     const delivery = screen.getByTestId("landing-delivery-steps");
-    expect(within(delivery).getByRole("heading", { level: 2 })).toHaveTextContent("How delivery works");
+    expect(within(delivery).getByRole("heading", { level: 2 })).toHaveTextContent("Cách chúng tôi giao hoa");
     const steps = within(delivery).getAllByRole("listitem");
     expect(steps).toHaveLength(4);
-    expect(steps[1]).toHaveTextContent("nearest FlowerChain shop that has every item in stock"); // REQ-014
-    expect(steps[2]).toHaveTextContent("confirm the total before you order"); // live quote confirmation
-    expect(steps[3]).toHaveTextContent("Pay in cash when your flowers arrive"); // REQ-018
-    expect(within(delivery).getByRole("link", { name: /Order delivery/ })).toHaveAttribute("href", "/order-delivery");
-    // Delivery times and fees are not decided yet, so the page must not promise them.
-    expect(delivery.textContent).not.toMatch(/same[- ]day|free delivery|within \d+ hours?|guarantee/i);
+    expect(steps[1]).toHaveTextContent("cửa hàng FlowerChain gần nhất có đủ mọi món bạn chọn"); // REQ-014
+    expect(steps[2]).toHaveTextContent("xác nhận tổng tiền trước khi đặt"); // live quote confirmation
+    expect(steps[3]).toHaveTextContent("thanh toán bằng tiền mặt khi hoa được giao tới"); // REQ-018
+    expect(within(delivery).getByRole("link", { name: /Đặt giao hoa/ })).toHaveAttribute("href", "/order-delivery");
+    // Delivery times and fees are not decided yet, so the page must not promise them
+    // (same day, free delivery, within N hours, guarantee).
+    expect(delivery.textContent).not.toMatch(/trong ngày|miễn phí|trong vòng \d+ giờ|cam kết|bảo đảm|đảm bảo/i);
   });
 
   it("lists the live shops from the public API without a customer token", async () => {
@@ -103,15 +104,15 @@ describe("TEST-030: storefront landing page", () => {
     render(<StorefrontApp />);
 
     const shops = screen.getByTestId("landing-shops");
-    expect(within(shops).getByText("Loading our shops…")).toBeInTheDocument();
+    expect(within(shops).getByText("Đang tải danh sách cửa hàng…")).toBeInTheDocument();
     const rows = await within(shops).findAllByTestId("landing-shop");
 
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent("FlowerChain Quận 1");
     expect(rows[0]).toHaveTextContent("12 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh");
-    expect(rows[0]).toHaveTextContent("Open 07:00–21:00");
+    expect(rows[0]).toHaveTextContent("Mở cửa 07:00–21:00");
     expect(within(rows[0]).getByRole("link", { name: "0900 000 001" })).toHaveAttribute("href", "tel:0900000001");
-    expect(within(shops).getByText("2 shops in 2 cities")).toBeInTheDocument();
+    expect(within(shops).getByText("2 cửa hàng tại 2 tỉnh/thành")).toBeInTheDocument();
     expect(calls).toEqual([{ url: "/api/v1/storefront/branches", authorization: null }]);
   });
 
@@ -123,10 +124,10 @@ describe("TEST-030: storefront landing page", () => {
     render(<StorefrontApp />);
 
     const shops = screen.getByTestId("landing-shops");
-    expect(await within(shops).findByText("Shops unavailable")).toBeInTheDocument();
+    expect(await within(shops).findByText("Chưa tải được danh sách cửa hàng")).toBeInTheDocument();
     expect(shops).not.toHaveTextContent("req_1");
 
-    fireEvent.click(within(shops).getByRole("button", { name: "Try again" }));
+    fireEvent.click(within(shops).getByRole("button", { name: "Thử lại" }));
 
     expect(await within(shops).findAllByTestId("landing-shop")).toHaveLength(2);
     expect(calls).toHaveLength(2);
@@ -137,7 +138,7 @@ describe("TEST-030: storefront landing page", () => {
     window.history.replaceState(null, "", "/branches");
     render(<StorefrontApp />);
 
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Our flower shops");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Hệ thống cửa hàng");
     expect(await screen.findAllByTestId("landing-shop")).toHaveLength(2);
     expect(document.body).not.toHaveTextContent("REQ-001");
     expect(screen.queryByTestId("branch-selector-select")).not.toBeInTheDocument();
@@ -148,20 +149,21 @@ describe("TEST-030: storefront landing page", () => {
     render(<StorefrontApp />);
 
     const hero = screen.getByRole("heading", { level: 1 }).closest("section")!;
-    expect(hero).toHaveTextContent("Cash on delivery"); // REQ-018
-    expect(hero).not.toHaveTextContent("Ho Chi Minh City"); // not a confirmed fact: the live shops are in more than one city
+    expect(hero).toHaveTextContent("Thanh toán khi nhận hàng"); // REQ-018
+    expect(hero).not.toHaveTextContent("Hồ Chí Minh"); // not a confirmed fact: the live shops are in more than one city
 
     const faq = screen.getByTestId("landing-faq");
     const answers = within(faq).getAllByRole("listitem");
     expect(answers).toHaveLength(5);
-    expect(answers[0]).toHaveTextContent("In cash, when your flowers arrive"); // REQ-018
-    expect(answers[1]).toHaveTextContent("nearest FlowerChain shop that has every item you chose in stock"); // REQ-014
-    expect(answers[2]).toHaveTextContent("Each of our shops has its own prices"); // REQ-004 (B9)
-    expect(faq.textContent).not.toMatch(/same[- ]day|free delivery|within \d+ hours?|guarantee|refund|card/i);
+    expect(answers[0]).toHaveTextContent("Bạn trả tiền mặt khi nhận hoa"); // REQ-018
+    expect(answers[1]).toHaveTextContent("Cửa hàng FlowerChain gần bạn nhất có đủ mọi món bạn chọn"); // REQ-014
+    expect(answers[2]).toHaveTextContent("Mỗi cửa hàng của chúng tôi có bảng giá riêng"); // REQ-004 (B9)
+    // No promises that are not decided: same day, free, within N hours, guarantee, refund, card.
+    expect(faq.textContent).not.toMatch(/trong ngày|miễn phí|trong vòng \d+ giờ|cam kết|bảo đảm|đảm bảo|hoàn tiền|thẻ/i);
 
     const closing = screen.getByTestId("landing-closing");
-    expect(within(closing).getByRole("heading", { level: 2 })).toHaveTextContent("Flowers from our own shops, paid for in cash at your door.");
-    expect(within(closing).getByRole("link", { name: /Order delivery/ })).toHaveAttribute("href", "/order-delivery");
+    expect(within(closing).getByRole("heading", { level: 2 })).toHaveTextContent("Hoa từ cửa hàng của chúng tôi, trả tiền mặt tại nhà.");
+    expect(within(closing).getByRole("link", { name: /Đặt giao hoa/ })).toHaveAttribute("href", "/order-delivery");
   });
 
   it("plays the hero entrance once a visit, not again when the visitor comes back to the homepage", async () => {
@@ -170,7 +172,7 @@ describe("TEST-030: storefront landing page", () => {
 
     fireEvent.click(screen.getAllByRole("link", { name: "Danh mục hoa" })[0]);
     expect(screen.queryByTestId("landing-delivery-steps")).not.toBeInTheDocument();
-    fireEvent.click(screen.getAllByRole("link", { name: "FlowerChain home" })[0]);
+    fireEvent.click(screen.getAllByRole("link", { name: "Trang chủ FlowerChain" })[0]);
 
     const hero = screen.getByRole("heading", { level: 1 }).closest("section")!;
     expect(hero).toHaveClass("shop-hero");
@@ -198,9 +200,9 @@ describe("TEST-032: homepage bouquets come from the live API, and a late answer 
       "Bó hồng đỏ 12 bông", "Bó ly trắng", "Bó cẩm tú cầu xanh", "Bó hồng đỏ 24 bông",
     ]); // the out-of-stock orchid is not among the four
     expect(cards[0]).toHaveTextContent("450.000 ₫");
-    expect(cards[0]).toHaveTextContent("18 in stock");
-    expect(within(cards[0]).getByRole("link", { name: "Order Bó hồng đỏ 12 bông" })).toHaveAttribute("href", "/order-delivery");
-    expect(within(collection).getByText("4 of 8 bouquets at FlowerChain Quận 1")).toBeInTheDocument();
+    expect(cards[0]).toHaveTextContent("Còn 18");
+    expect(within(cards[0]).getByRole("link", { name: "Đặt Bó hồng đỏ 12 bông" })).toHaveAttribute("href", "/order-delivery");
+    expect(within(collection).getByText("Đang hiện 4 trong 8 mẫu hoa tại FlowerChain Quận 1")).toBeInTheDocument();
     expect(collection).toHaveAttribute("aria-busy", "false");
     expect(collection).not.toHaveTextContent(q1.id);
 
@@ -234,7 +236,7 @@ describe("TEST-032: homepage bouquets come from the live API, and a late answer 
     });
     expect(within(collection).queryByText("Bó hồng đỏ 12 bông")).not.toBeInTheDocument();
     expect(within(collection).getByText("Giỏ hồng và ly")).toBeInTheDocument();
-    expect(within(collection).getByText("1 of 1 bouquet at FlowerChain Hoàn Kiếm")).toBeInTheDocument();
+    expect(within(collection).getByText("Đang hiện 1 trong 1 mẫu hoa tại FlowerChain Hoàn Kiếm")).toBeInTheDocument();
   });
 
   it("shows an error with a working retry when the bouquets cannot load, and says when a shop has none in stock", async () => {
@@ -249,12 +251,12 @@ describe("TEST-032: homepage bouquets come from the live API, and a late answer 
     render(<StorefrontApp />);
 
     const collection = screen.getByTestId("landing-collection");
-    expect(await within(collection).findByText("Bouquets unavailable")).toBeInTheDocument();
+    expect(await within(collection).findByText("Chưa tải được danh sách hoa")).toBeInTheDocument();
     expect(collection).not.toHaveTextContent("req_2");
-    fireEvent.click(within(collection).getByRole("button", { name: "Try again" }));
+    fireEvent.click(within(collection).getByRole("button", { name: "Thử lại" }));
     expect(await within(collection).findAllByTestId("live-product")).toHaveLength(4);
 
     fireEvent.change(within(collection).getByTestId("home-shop-select"), { target: { value: hk.id } });
-    expect(await within(collection).findByText(/No bouquets are in stock at this shop right now/)).toBeInTheDocument();
+    expect(await within(collection).findByText(/Chi nhánh này hiện đã hết hoa/)).toBeInTheDocument();
   });
 });
