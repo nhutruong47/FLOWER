@@ -58,7 +58,7 @@ Every new task must specify:
 | TASK-023 | One-double-click local run (`run-local.bat`) and README run/test guide, taken from the reference project before deleting it | Post-demo hardening | Orchestrator | CODE_REVIEW | DEC-027 |
 | TASK-024 | PostgreSQL test per baseline case, asserting the whole scenario (test strategy A3, A4, A11) | Post-demo hardening | qa-engineer | CODE_REVIEW | TASK-020, BUG-004 fix |
 | TASK-025 | Local sample data: branches, catalog, branch prices, stock and demo accounts (dev databases only) | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-023 |
-| TASK-026 | Storefront landing page: add the delivery steps and the live shop directory to the homepage (UI spec §2.1, screens 3 and 4) | Post-demo delivery | frontend-developer | IMPLEMENTED | TASK-015, TASK-019 |
+| TASK-026 | Storefront landing page: add the delivery steps and the live shop directory to the homepage (UI spec §2.1, screens 3 and 4); owner follow-up: live bouquets, ordering questions, closing, steadier motion | Post-demo delivery | frontend-developer | IMPLEMENTED | TASK-015, TASK-019 |
 | TASK-027 | `run-local.bat` runs from one window with step-by-step progress, and opens one guide tab instead of 4 windows and 2 tabs | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-023, TASK-025 |
 | TASK-028 | Admin sidebar as a numbered step-by-step route (6 steps) instead of 15 separate tabs, with previous/next buttons | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-027 |
 | TASK-029 | 3D transitions in the admin app: pages swing in by direction, steps fold open, step numbers flip | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-028 |
@@ -66,13 +66,19 @@ Every new task must specify:
 ## Details
 
 ### TASK-026: Storefront landing page
-- **Objective:** Complete the storefront homepage as a landing page. On 2026-12-02 the owner found it had only a hero and an example collection; UI spec §2.1 lists five screens, and screens 3 (how fulfilment works) and 4 (our flower shops) were missing.
+- **Objective:** Complete the storefront homepage as a landing page. On 2026-12-02 the owner found it had only a hero and an example collection; UI spec §2.1 lists five screens, and screens 3 (how fulfilment works) and 4 (our flower shops) were missing. Follow-up the same day: the owner asked for standard landing-page content, solid animation, and a check that real database data reaches the page.
 - **Scope:**
   - Included: screen 3 as "How delivery works"; screen 4 as a live shop list from `GET /api/v1/storefront/branches`; the same live list on `/branches` outside demo mode; `BUG-009` (prerender), found while checking the build.
-  - Not included: pickup (not live; `REQ-013` is DRAFT); any delivery time, fee or opening-hours promise that is not in the data; switching the example collection (screen 2) and the catalog to live products; Vietnamese copy (`B7`).
+  - Included in the follow-up (`f8867ea`):
+    - screen 2 as "Bouquets in stock now": up to four bouquets of the chosen shop from `GET /api/v1/storefront/branches/{id}/products`, with that shop's live prices and stock, as the live order page already shows them;
+    - a guard against stale answers when the shop changes quickly;
+    - a section of five ordering questions and a closing statement with the main action;
+    - motion: the hero entrance once a visit (transform and opacity only), the hero photo settling instead of a filter animation, a button press, and one scroll moment in the closing statement;
+    - removing the unconfirmed "Ho Chi Minh City" from the hero and footer (`B24`).
+  - Not included: pickup (not live; `REQ-013` is DRAFT); any delivery time, fee or opening-hours promise that is not in the data; switching the catalog (`/bouquets`) and product pages to live products; the SEO titles and descriptions (`B24`); Vietnamese copy (`B7`).
 - **Dependencies:** TASK-015 (storefront), TASK-019 (the live COD checkout the steps describe). `REQ-018` is APPROVED; `REQ-014` is DRAFT and is described only as the live checkout already applies it.
-- **Branch:** `feat/TASK-026-storefront-landing` (`46031e0`), worktree `.claude/worktrees/task-026`.
-- **Files affected:** `frontend/storefront/src/HomeLandingSections.tsx` (new), `frontend/storefront/src/storefront-landing.css` (new), `frontend/storefront/src/StorefrontApp.tsx`, `frontend/tests/unit/storefront-landing.test.tsx` (new), `frontend/tests/unit/storefront-prerender.test.tsx` (new); `docs/testing/TEST_CASES.md`, `project-management/BUGS.md`, `docs/ui-ux/storefront-screens-and-wireframes.md`.
+- **Branch:** `feat/TASK-026-storefront-landing` (`46031e0`, follow-up `f8867ea`), worktree `.claude/worktrees/task-026`.
+- **Files affected:** `frontend/storefront/src/HomeLandingSections.tsx` (new), `frontend/storefront/src/storefront-landing.css` (new), `frontend/storefront/src/StorefrontApp.tsx`, `frontend/tests/unit/storefront-landing.test.tsx` (new), `frontend/tests/unit/storefront-prerender.test.tsx` (new). Follow-up: `frontend/storefront/src/HomeCollection.tsx` (new), `frontend/storefront/src/liveStorefront.ts` (new), `frontend/storefront/src/storefront.css`, `frontend/storefront/src/FloralHeroArtwork.css`, `frontend/storefront/src/FloralHeroArtwork.tsx`, `frontend/packages/shared/src/apiClient.ts` (`get()` takes an optional `AbortSignal`), `frontend/tests/unit/ui-acceptance.test.tsx`; `docs/testing/TEST_CASES.md`, `project-management/BUGS.md`, `docs/ui-ux/storefront-screens-and-wireframes.md`.
 - **Acceptance criteria:**
   - [x] The homepage shows the delivery steps and the shop list after the collection. Evidence: `TEST-030`; screenshots at 1440 px and 390 px with no horizontal overflow and no console errors (2026-12-02).
   - [x] The copy states only what the live checkout does, with no delivery time, fee or guarantee. Evidence: `TEST-030` checks each step and rejects such phrases.
@@ -81,11 +87,27 @@ Every new task must specify:
   - [x] Each prerendered page renders its own route (`BUG-009`). Evidence: `TEST-031` fails without the fix and passes with it.
   - [x] Build and tests (2026-12-02, `frontend/`): `npm run typecheck` exit 0; `npm run build` exit 0, 8 public pages prerendered; `npx vitest run` 16 run, 12 passed, 4 failed. The 4 failures (google-ads ×3, live-delivery-order ×1) also fail on `main` on this machine (Node 26), before this change.
   - [x] Frontend CI passes on the branch. Evidence: Frontend CI run `46809629414` and Backend CI run `46809629527` (2026-12-02, `46031e0`): both succeeded.
+  - Follow-up (2026-12-02, `f8867ea`):
+    - [x] The homepage bouquets come from the database through the live API, with loading, empty and error states and a retry. Evidence: `TEST-032`. Also checked in Chrome 158 against the local backend and the `flowerchain_dev` database: 4 shops, 4 of 8 bouquets at FlowerChain Quận 1 with their database prices and stock, all photographs loaded.
+    - [x] Changing shop quickly never shows another shop's bouquets. Evidence: `TEST-032` (the earlier request is cancelled, and its late answer is ignored); the test fails when the guard is removed. In Chrome against the real backend, the first shop's answer was delayed by 1.5 s while the visitor switched to Hoàn Kiếm: the page kept showing Hoàn Kiếm.
+    - [x] One branch-list request serves the bouquets and the shop list. Evidence: `TEST-032`.
+    - [x] The questions and the closing state only what the live checkout does. Evidence: `TEST-030`.
+    - [x] Motion:
+      - the hero enters once, in about 1.1 s, transform and opacity only, and not again when the visitor returns to the homepage;
+      - with reduced motion nothing animates and nothing is hidden;
+      - the closing words go from muted to ink as the section enters the screen and are all ink once it is in view;
+      - browsers without scroll timelines show the statement in ink.
+      Evidence: `TEST-030`, `TEST-031`, and browser checks in Chrome 158 and Edge 110 (no scroll timelines) at 1440 px and 390 px. Both widths had no horizontal overflow. The only console error was `/favicon.ico` 404, which predates this change.
+    - [x] Build and tests (`frontend/`): `npm run typecheck` exit 0; `npm run build` exit 0; `npx vitest run` 21 run, 17 passed, 4 failed. The 4 failures are the same as before this change (google-ads ×3, live-delivery-order ×1, Node 26 on this machine).
+    - [x] Frontend CI passes on the branch. Evidence: Frontend CI run `46822831318` and Backend CI run `46822831319` (2026-12-02, `f8867ea`): both succeeded.
   - [ ] Owner reviews the copy and the look; merged through a pull request.
-- **Test cases:** `TEST-030`, `TEST-031`.
+- **Test cases:** `TEST-030`, `TEST-031`, `TEST-032`.
 - **Notes:**
   - The display font, Instrument Serif, has no Vietnamese glyphs: "Đ", "ư" and "ơ" fall back to another font. Shop names therefore use DM Sans. If `B7` makes Vietnamese a storefront language, the display font has to change.
-  - The local backend stopped during the visual check, so the screenshots used a Playwright stub with the 4 branches the dev backend had returned earlier.
+  - The local backend stopped during the first visual check, so those screenshots used a Playwright stub with the 4 branches the dev backend had returned earlier. The follow-up was checked against the running backend and database.
+  - The SEO title and descriptions still say "Ho Chi Minh City", and two descriptions offer pickup, which is not live. Neither is confirmed, and the dev data includes a Hà Nội shop. This is recorded as `B24` and left unchanged until the owner answers.
+  - Following the design skill's motion rules, sections do not fade in on scroll. Only the hero moves on load, links and buttons react on hover and press, and one statement responds to scrolling.
+  - The sample data reuses one photograph for several products, so two bouquets in the grid can look alike. The photographs come from the data, not from the page.
 
 ### TASK-024: One PostgreSQL test per baseline case
 - **Objective:** Make each `TEST-xxx` case that lists the `INTEGRATION` level pass only when its whole scenario is asserted against PostgreSQL, not when a shared method happens to pass (test strategy P1, actions A3, A4, A11).

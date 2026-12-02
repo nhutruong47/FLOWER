@@ -2,6 +2,25 @@
 
 Newest entries first. Each entry gives the date, what was done (with task IDs), the evidence, and what's next.
 
+## 2026-12-02: Landing page follow-up: live bouquets, questions, motion (TASK-026)
+
+- Owner asked for a standard landing page, solid animation, and a check that database data reaches the page.
+- On branch `feat/TASK-026-storefront-landing` (`f8867ea`):
+  - The homepage bouquets now come from the live API.
+  - A quick change of shop can no longer show another shop's bouquets: the old request is cancelled and its late answer ignored.
+  - Added five ordering questions and a closing section, with confirmed facts only.
+  - The hero entrance plays once, using transform and opacity only.
+  - The closing statement responds to scrolling.
+  - Nothing else moves on scroll; reduced motion stills everything.
+- Removed the unconfirmed "Ho Chi Minh City" from the hero and footer.
+- Raised `B24`: the SEO text still names the city and offers pickup.
+- Evidence:
+  - `TEST-030` (6), `TEST-031` (3) and `TEST-032` (3) pass, and the race test fails without the guard.
+  - Typecheck and build pass; the same 4 older frontend tests still fail on this machine.
+  - Checked in Chrome 158 against the local backend and the `flowerchain_dev` database: 4 shops, live bouquets with database prices and stock, no overflow at 1440 px and 390 px.
+  - Evidence: Frontend CI run `46822831318` and Backend CI run `46822831319` (2026-12-02, `f8867ea`): both succeeded.
+- Next: owner reviews the page, then merges the pull request. Separate task to propose: switch `/bouquets` and product pages to live data.
+
 ## 2026-12-02: 3D transitions in the admin app (TASK-029)
 
 - New 3D effects, CSS only, with no new library:

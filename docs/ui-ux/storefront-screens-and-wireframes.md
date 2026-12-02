@@ -33,6 +33,14 @@
   4. **Screen 4 — Our Flower Shops (`/storefront/branches`):** Ruled index list of active branches (`5–30`) with street & district, operating hours (`07:00–21:00`), and `Shop this branch's prices` action.
   5. **Screen 5 — Closing Mast Footer:** Wordmark, branch directory links, care guide, order lookup link, and the single expandable Wikimedia Commons photograph credit line.
 - **As built (2026-12-02, TASK-026):** Screen 3 shows home delivery only, as four steps of the live cash-on-delivery checkout, because pickup checkout is not live and no delivery or pickup time has been decided. Screen 4 lists the live branches from `GET /api/v1/storefront/branches` with address, the opening hours stored for each branch and a phone link. Branch names use the body font, because the display font has no Vietnamese glyphs.
+- **As built, follow-up (2026-12-02, TASK-026, `f8867ea`):**
+  - Screen 2 shows up to four bouquets in stock now at the chosen shop, from the live API, with that shop's prices.
+  - The homepage adds a section of five ordering questions, with every answer open, and a closing statement with the order action before the footer.
+  - Motion:
+    - the hero enters once a visit, in about 1.1 s, transform and opacity only;
+    - cards, links and buttons respond to hover and press;
+    - the closing statement's words light up from muted to ink as it scrolls into view;
+    - nothing else moves on scroll, and reduced motion stills everything.
 
 #### Wireframe — Storefront Homepage (`/`)
 ```text
