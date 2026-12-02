@@ -2,6 +2,16 @@
 
 Newest entries first. Each entry gives the date, what was done (with task IDs), the evidence, and what's next.
 
+## 2026-12-02: Test strategy, CI finding and boundary tests (TASK-020 → CODE_REVIEW, TASK-022 → CODE_REVIEW)
+
+- Wrote `docs/testing/test-strategy.md`: the seven ISTQB principles with project rules, gaps in the current suite, and actions A1–A10 with their status.
+- Owner approved the status rule ("A"): a case is `PASSING` only when every listed level has run. `TEST-004`, `-005`, `-010`, `-011`, `-012`, `-013`, `-014`, `-016`, `-017`, `-018` and `-020` are now `AUTOMATED`.
+- A1: the public GitHub Actions API shows that Backend CI has failed on every run since 2026-11-25 (latest `46785797037` on `31daf77`), about 1 second into the Maven step, before compilation. So no PostgreSQL test has ever run. Frontend CI passed. The step log needs a GitHub sign-in. On Windows, `sh ./mvnw -v` on a clean checkout of `31daf77` works. Logged as `BUG-004` (HIGH).
+- A7: logged the three TASK-018 defects as `BUG-001` to `BUG-003`. A6: added `B23` (maximum order quantity). Noted under `T7` that the repository is public.
+- A5 (TASK-022, branch `chore/TASK-022-boundary-tests`, worktree `.claude/worktrees/task-022`, not committed): `TEST-027` (11 quantity validation tests) and `TEST-028` (15 stock boundary tests, 1 disabled). `sh ./mvnw -o -B test`: 38 run, 0 failures, 1 skipped, `BUILD SUCCESS`. Found `BUG-005` (LOW): a received quantity near the `int` limit overflows the stock counter. The disabled test fails when enabled.
+- Another session (TASK-021, reconciling `main` with `fix/TASK-014-backend-build`) reserved `DEC-027` to `DEC-029`, `REQ-019`, `B15a`–`B15d` and `B20a`/`B20b`; expect a merge in TASKS.md, PROGRESS.md and open-questions.md.
+- Next: read the Backend CI log and fix `BUG-004` (A10); owner answers `B23`; review and commit TASK-020 (docs to `main`) and TASK-022 (pull request).
+
 ## 2026-12-02: Live COD checkout (TASK-019 → TESTING)
 
 - Recorded owner approval for COD-only live delivery (`DEC-026`, `REQ-018`) and implemented server quotes, confirmed branch and price checks, idempotent placement, payment-method persistence, and cash due in the branch-scoped Live Delivery workbench.

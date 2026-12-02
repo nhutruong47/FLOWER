@@ -35,6 +35,7 @@ Questions that must be answered before the related features are built. No busine
 | B20 | Refunds & post-delivery returns: when an order is cancelled after payment or a customer reports damaged/wrong flowers after delivery/pickup, how are returns/replacements and refunds processed (manual refund logging vs. payment gateway refund API; restocking vs. spoilage write-off)? | Raised in P03 business analysis (§2.9, §2.16, WF-08, WF-12) + CLAUDE.md §8 (refund audit trail). | _open_ |
 | B21 | Revenue & operational reporting: which reports or dashboard views are needed in MVP for Head Office and for Branch Managers (e.g. revenue by branch/period, order fulfilment counts, low-stock/spoilage summary, CSV export)? | Raised in P03 business analysis (§2.15, UC-HO-07). | _open_ |
 | B22 | Customer notifications & support: which notifications must be sent for order/payment/delivery events (e.g. email, SMS, Zalo, in-app admin alerts), and are any customer support ticketing features needed in MVP? | Raised in P03 business analysis (§2.16). | _open_ |
+| B23 | Is there a maximum quantity per order line or per order: (a) no limit beyond available stock, (b) a fixed maximum (which number?), or (c) larger quantities go through head office or the branch before the order is accepted? | Raised 2026-12-02 by the test strategy (TASK-020, P2). Order and inventory quantities have a minimum of 1 (`@Min(1)`) but no maximum, so a customer can reserve a branch's whole stock in one order. Boundary tests for the upper limit need this answer. | **Answered** (owner, 2026-12-02): **(a) no limit beyond available stock.** Not chosen: a fixed maximum; approval for large quantities. So there is no business maximum on quantities. The technical guard against `int` overflow on inbound stock (`BUG-005`) is still needed, because goods receipts are not bounded by stock. |
 
 ## Technical
 
@@ -46,7 +47,7 @@ Questions that must be answered before the related features are built. No busine
 | T4 | Local Docker: Docker Desktop (needs WSL2, admin rights, and a paid licence at larger companies), an alternative, or CI only? | **No local Docker.** Integration tests run in CI only. Owner, 2026-11-23 (DEC-015) |
 | T5 | Login method: server session or JWT? Social login for customers? | _open_ |
 | T6 | Hosting and deployment target (cloud provider, VPS, on-premises)? | _open_ |
-| T7 | Is the GitHub repository public or private? Keep the name "FLOWER" or rename it to "FlowerChain"? | _open_ |
+| T7 | Is the GitHub repository public or private? Keep the name "FLOWER" or rename it to "FlowerChain"? | _open_. Observed 2026-12-02: the repository is currently public (the GitHub API returns its Actions runs without sign-in). |
 | T8 | Branching workflow: feature branches + pull requests into `main`, with branch protection? | _open_ |
 | T9 | Enforce backend module boundaries with Spring Modulith, ArchUnit, or by convention only? | _open_ |
 | T10 | PostgreSQL major version to target? | _open_ |

@@ -17,7 +17,10 @@
 
 - `BLK-003` is resolved for the first live slice: cash on delivery only. Online payment and recording cash collection are deferred.
 - PostgreSQL verification for document numbering, transfer concurrency, and COD persistence and branch scope still needs a Docker-capable CI run.
+- **Backend CI has never run a test (`BUG-004`, HIGH).** Every run since 2026-11-25 has failed about 1 second into the Maven step, before compilation (latest run `46785797037` on `31daf77`). No PostgreSQL integration test has ever run, so all `INTEGRATION` test cases are unverified. See [test-strategy.md](../docs/testing/test-strategy.md).
 
 ## Next step
 
-Verify `TASK-018` and `TASK-019` on a Docker-capable runner before release. Do not run the new sequence migration while older application instances are still writing documents.
+1. Read the failing Backend CI step log (needs a GitHub sign-in) and fix `BUG-004`.
+2. Then verify `TASK-018` and `TASK-019` on that runner before release. Do not run the new sequence migration while older application instances are still writing documents.
+3. Fix `BUG-005` (`B23` answered: no limit beyond available stock). Review TASK-020 and TASK-022.

@@ -1,6 +1,6 @@
 # Tasks
 
-- **Last updated:** 2026-12-01
+- **Last updated:** 2026-12-02
 
 ## Status workflow
 
@@ -53,8 +53,35 @@ Every new task must specify:
 | TASK-017 | P11–P12 deployment preparation & production readiness: Dockerfiles, `docker-compose.yml`, CI workflows & runbook | 11–12 | devops-engineer | DONE | TASK-016 |
 | TASK-018 | Fix checkout, durable document IDs, transfer concurrency, and CI verification | Post-demo hardening | Engineering | TESTING | TASK-014, TASK-015, TASK-016, TASK-017 |
 | TASK-019 | First live storefront checkout: COD delivery | Post-demo delivery | Frontend / Backend / QA | TESTING | Existing order and delivery APIs; REQ-018 |
+| TASK-020 | Test strategy draft: apply the seven ISTQB principles and record test-suite gaps | Post-demo hardening | qa-engineer | CODE_REVIEW | – |
+| TASK-022 | Quantity and stock boundary unit tests (`TEST-027`, `TEST-028`) | Post-demo hardening | qa-engineer | CODE_REVIEW | TASK-020 |
 
 ## Details
+
+### TASK-022: Quantity and stock boundary unit tests
+- **Objective:** Test every quantity limit in order and inventory requests, and every stock limit in the branch inventory row, just below, on and just above the limit (test strategy P2, action A5).
+- **Scope:** New unit tests only, on branch `chore/TASK-022-boundary-tests` (worktree `.claude/worktrees/task-022`). No production code changes. The overflow defect found (`BUG-005`) is logged, not fixed, because the fix depends on `B23`. PostgreSQL-level boundary tests are excluded until Backend CI works (`BUG-004`).
+- **Dependencies:** TASK-020.
+- **Files affected:** `backend/src/test/java/com/flowerchain/QuantityValidationBoundaryTest.java`, `backend/src/test/java/com/flowerchain/inventory/internal/BranchInventoryBoundaryTest.java`; `docs/testing/TEST_CASES.md`, `project-management/BUGS.md`.
+- **Acceptance criteria:**
+  - [x] Order, goods receipt, transfer request, dispatch and receipt quantities are tested at `-1`, `0` and `1`, including inside a list. Evidence: `TEST-027`, 11 passed.
+  - [x] Reserve, adjust, confirm and release are tested at exactly the allowed stock and one unit more, and a rejected operation leaves the row unchanged. Evidence: `TEST-028`, 14 passed.
+  - [x] Every defect found is logged with a reproducing test. Evidence: `BUG-005`; the disabled test fails when enabled.
+  - [x] The full unit suite still passes. Evidence: `sh ./mvnw -o -B test` (2026-12-02): 38 run, 0 failures, 1 skipped, `BUILD SUCCESS`.
+  - [ ] Reviewed, then committed and merged through a pull request (not yet asked for).
+- **Test cases:** `TEST-027`, `TEST-028`.
+
+### TASK-020: Test strategy draft (ISTQB principles)
+- **Objective:** Record how FlowerChain applies the seven ISTQB testing principles and which gaps the current test suite has.
+- **Scope:** `docs/testing/test-strategy.md` (principles, gaps, actions A1–A9); correct test statuses that claimed more than had run; actions A1, A2, A6 and A7 (documentation and checks). A5 (test code) is TASK-022. Test levels per module, test data and environments are excluded.
+- **Dependencies:** none.
+- **Files affected:** `docs/testing/test-strategy.md`, `docs/testing/TEST_CASES.md`, `docs/testing/README.md`, `docs/requirements/open-questions.md`, `project-management/BUGS.md`, `project-management/TASKS.md`, `project-management/PROGRESS.md`, `project-management/CURRENT_STATE.md`.
+- **Acceptance criteria:**
+  - [x] Each principle has rules and gaps backed by a file, test or log entry, and each gap maps to an action.
+  - [x] `TEST-010` and `TEST-012` state only what ran.
+  - [x] Owner agrees with the status rule in P1 (action A2). Evidence: owner chose option "A", 2026-12-02; applied to `TEST-004`, `-005`, `-011`, `-013`, `-014`, `-016`, `-017`, `-018`, `-020`.
+  - [ ] Owner or another agent reviews the strategy draft.
+- **Test cases:** documentation task. Verified 2026-12-02 by reading `pom.xml` (Surefire includes only `*Test.java`), `FlowerChainPostgreSqlIT` (`disabledWithoutDocker = true`, combined methods, sequential duplicate webhook), the quantity `@Min(1)` constraints and the absence of tests for them, and PROGRESS.md (PostgreSQL tests skipped on 2026-12-01 and 2026-12-02).
 
 ### TASK-019: First live COD delivery order
 - **Objective:** Let a signed-in customer place a real home-delivery order, payable in cash at delivery, and let authorized staff see it in Live Delivery.
