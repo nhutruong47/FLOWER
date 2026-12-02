@@ -50,7 +50,7 @@ public class AdminIdentityController {
             @NotBlank @Email @Size(max = 255) String email,
             @NotBlank @Size(min = 8, max = 128) @MaxUtf8Bytes(72) String password,
             @NotBlank @Size(max = 150) @MinVisibleChars(2) String fullName,
-            String phone,
+            @Size(max = 32) String phone,
             @NotEmpty Set<String> roles,
             @NotNull Set<UUID> authorizedBranchIds) {}
 

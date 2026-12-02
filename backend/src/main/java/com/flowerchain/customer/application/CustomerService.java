@@ -6,6 +6,7 @@ import com.flowerchain.customer.api.CustomerApi;
 import com.flowerchain.customer.api.CustomerDto;
 import com.flowerchain.customer.internal.CustomerEntity;
 import com.flowerchain.customer.internal.CustomerRepository;
+import com.flowerchain.shared.api.EmailAddresses;
 import com.flowerchain.shared.api.FlowerChainException;
 import com.flowerchain.shared.api.FlowerChainPrincipal;
 import com.flowerchain.shared.security.TokenPrincipalResolver;
@@ -43,7 +44,7 @@ public class CustomerService implements CustomerApi, TokenPrincipalResolver {
 
     @Transactional
     public CustomerAuthResult register(String email, String rawPassword, String fullName, String phone) {
-        String normalizedEmail = email.trim().toLowerCase();
+        String normalizedEmail = EmailAddresses.normalizeForNewAccount(email);
         if (repository.findByEmailIgnoreCase(normalizedEmail).isPresent()) {
             throw FlowerChainException.conflict(
                     "DUPLICATE_RESOURCE",
@@ -66,7 +67,7 @@ public class CustomerService implements CustomerApi, TokenPrincipalResolver {
 
     @Transactional
     public CustomerAuthResult login(String email, String rawPassword) {
-        String normalizedEmail = email.trim().toLowerCase();
+        String normalizedEmail = EmailAddresses.normalize(email);
         Optional<CustomerEntity> found = repository.findByEmailIgnoreCase(normalizedEmail);
         if (found.isEmpty()
                 || !"ACTIVE".equalsIgnoreCase(found.get().getStatus())

@@ -23,8 +23,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * TEST-035 and TEST-036 (request part): emails fit the 255-character column (BUG-016), trimmed text fields count
- * only visible characters (BUG-018) and new passwords fit bcrypt's 72 bytes (BUG-020). FR-002, FR-003, FR-021.
+ * TEST-035 and TEST-036 (request part): emails fit the 255-character column (BUG-016), trimmed text fields and phone
+ * numbers count only visible characters (BUG-018) and new passwords fit bcrypt's 72 bytes (BUG-020). FR-002, FR-003,
+ * FR-021. Invisible characters are written as escapes so that every case can be read.
  */
 class InputValidationRulesTest {
 
@@ -76,13 +77,15 @@ class InputValidationRulesTest {
     }
 
     @ParameterizedTest(name = "name \"{0}\" is refused")
-    @ValueSource(strings = {" H ", "H", "​​", "H​", "H ", "  ", "H\t", "﻿H"})
+    @ValueSource(strings = {" H ", "H", "\u200B\u200B", "H\u200B", "H\u00A0", "\u00A0\u00A0", "H\t", "\uFEFFH",
+            "\u3164\u3164", "\u115F\u1160", "\uFFA0H", "\u2800\u2800", "H\u0301", "\u0301\u0302", "H\uFE0F",
+            "H\u034F", "\uE000H", "H\uD800", "H\u202E", "H\u2066"})
     void test036_aNameWithFewerThanTwoVisibleCharactersIsRefused(String fullName) {
         assertThat(invalidFields(registerName(fullName))).containsExactly("fullName");
     }
 
     @ParameterizedTest(name = "name \"{0}\" is accepted")
-    @ValueSource(strings = {"Lê", " Lê ", "Nguyễn Thị Hoa", "A B", "🌸🌸", "Đỗ"})
+    @ValueSource(strings = {"Lê", " Lê ", "Nguyễn Thị Hoa", "A B", "🌸🌸", "Đỗ", "e\u0302e\u0302", "李明"})
     void test036_aNameWithTwoOrMoreVisibleCharactersIsAccepted(String fullName) {
         assertThat(invalidFields(registerName(fullName))).isEmpty();
     }
@@ -104,6 +107,24 @@ class InputValidationRulesTest {
         assertThat(invalidFields(order)).containsExactly("recipientName");
         assertThat(invalidFields(new CancelOrderRequest(" a b "))).containsExactly("reason");
         assertThat(invalidFields(new CancelOrderRequest("Đổi ý"))).isEmpty();
+    }
+
+    @Test
+    void test036_phoneNumbersCountVisibleCharactersAndFitTheColumn() {
+        assertThat(invalidFields(new CustomerRegisterRequest("hoa@example.test", "Hoa#2026dev", "Lê Hoa", "       1")))
+                .containsExactly("phone");
+        assertThat(invalidFields(new CustomerRegisterRequest("hoa@example.test", "Hoa#2026dev", "Lê Hoa",
+                "\u200B".repeat(8)))).containsExactly("phone");
+        assertThat(invalidFields(new CustomerRegisterRequest("hoa@example.test", "Hoa#2026dev", "Lê Hoa",
+                "0912 345 678"))).isEmpty();
+        PlaceOrderRequest order = new PlaceOrderRequest("DELIVERY", null, "COD", "Lê Hoa", "  12345  ",
+                "12 Lê Lợi", "Quận 1", "TP. Hồ Chí Minh", 10.7745, 106.7038, null, null, "485000.00",
+                UUID.randomUUID(), List.of(new OrderItemRequest(UUID.randomUUID(), 1)));
+        assertThat(invalidFields(order)).containsExactly("recipientPhone");
+        assertThat(invalidFields(new CreateStaffRequest("nam@example.test", "Hoa#2026dev", "Trần Văn Nam",
+                "0".repeat(33), Set.of("BRANCH_MANAGER"), Set.of()))).containsExactly("phone");
+        assertThat(invalidFields(new CreateStaffRequest("nam@example.test", "Hoa#2026dev", "Trần Văn Nam",
+                "0".repeat(32), Set.of("BRANCH_MANAGER"), Set.of()))).isEmpty();
     }
 
     @Test

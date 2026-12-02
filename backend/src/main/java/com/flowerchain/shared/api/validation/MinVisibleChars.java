@@ -11,9 +11,9 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * The text has at least {@link #value()} visible characters. Spaces, invisible format characters (such as the
- * zero-width space) and control characters do not count, because the services trim text before storing it and
- * {@code @Size(min = …)} counts them (BUG-018). A null value is valid; combine with {@code @NotBlank}.
+ * The text has at least {@link #value()} visible characters. Spaces, invisible characters (such as the zero-width
+ * space or a Hangul filler) and combining marks on their own do not count, because the services trim text before
+ * storing it and {@code @Size(min = …)} counts them (BUG-018). A null value is valid; combine with {@code @NotBlank}.
  */
 @Documented
 @Constraint(validatedBy = MinVisibleChars.Validator.class)
@@ -54,12 +54,27 @@ public @interface MinVisibleChars {
             return visible >= minimum;
         }
 
+        /**
+         * A base character someone can see. Not counted: spaces; control, format (zero-width, bidi), surrogate,
+         * private-use and unassigned code points; combining marks, which belong to the letter before them (so a
+         * decomposed "ê" counts once); and the letters and symbols that render as blank (Hangul fillers, the blank
+         * Braille cell). Variation selectors and the other default-ignorable marks are combining marks or format
+         * characters, so they are covered too.
+         */
         private static boolean isVisible(int codePoint) {
             if (Character.isWhitespace(codePoint) || Character.isSpaceChar(codePoint)) {
                 return false;
             }
-            int type = Character.getType(codePoint);
-            return type != Character.FORMAT && type != Character.CONTROL;
+            if (codePoint == 0x115F || codePoint == 0x1160 || codePoint == 0x3164 || codePoint == 0xFFA0
+                    || codePoint == 0x2800) {
+                return false;
+            }
+            return switch (Character.getType(codePoint)) {
+                case Character.CONTROL, Character.FORMAT, Character.SURROGATE, Character.PRIVATE_USE,
+                        Character.UNASSIGNED, Character.NON_SPACING_MARK, Character.COMBINING_SPACING_MARK,
+                        Character.ENCLOSING_MARK -> false;
+                default -> true;
+            };
         }
     }
 }

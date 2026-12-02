@@ -42,6 +42,7 @@ Every error response uses `Content-Type: application/problem+json` and never exp
 | HTTP Status | `errorCode` | `type` URI Suffix | When Returned | Linked `REQ` / `FR` |
 |---|---|---|---|---|
 | `400` | `VALIDATION_FAILED` | `/problems/validation-failed` | Bean Validation failure on request fields (includes `errors` map of field names to messages) or invalid query parameter (`size > 100`). | `NFR-001`, `NFR-008` |
+| `400` | `EMAIL_TOO_LONG` | `/problems/email-too-long` | At registration or staff creation, the email is longer than the 255-character column once trimmed and lower-cased (for example a `İ` becomes two characters). Longer input is already refused by `VALIDATION_FAILED` (`BUG-016`). | `FR-002`, `NFR-008` |
 | `400` | `IDEMPOTENCY_KEY_REQUIRED` | `/problems/idempotency-key-required` | Missing `Idempotency-Key` header on order placement or refund creation. | `NFR-004` |
 | `400` | `IDEMPOTENCY_KEY_TOO_LONG` | `/problems/idempotency-key-too-long` | The `Idempotency-Key` header is longer than 128 characters, the size of the stored key. Refused before the request runs (`BUG-017`). | `NFR-004` |
 | `401` | `AUTH_UNAUTHORIZED` | `/problems/unauthorized` | Missing, expired, or invalid authentication token/session, or invalid login credentials. | `FR-001`, `FR-002` |

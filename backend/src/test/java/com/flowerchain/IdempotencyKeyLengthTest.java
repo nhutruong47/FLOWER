@@ -62,7 +62,8 @@ class IdempotencyKeyLengthTest {
     @Test
     void test035_surroundingSpacesAndFourByteCharactersAreCountedAsTheDatabaseCountsThem() {
         assertThat(run("  " + "k".repeat(128) + "  ")).isEqualTo("placed");
-        // 128 emoji are 128 characters in PostgreSQL but 256 UTF-16 units in Java.
+        // Service-level case: 128 emoji are 128 characters in PostgreSQL but 256 UTF-16 units in Java. Over HTTP,
+        // Tomcat reads header bytes as ISO-8859-1, so the same key arrives as 512 characters and gets 400.
         assertThat(run("🌸".repeat(128))).isEqualTo("placed");
         assertThat(runs).hasValue(2);
     }

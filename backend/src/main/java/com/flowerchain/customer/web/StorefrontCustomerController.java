@@ -36,7 +36,7 @@ public class StorefrontCustomerController {
             @NotBlank @Email @Size(max = 255) String email,
             @NotBlank @Size(min = 8, max = 128) @MaxUtf8Bytes(72) String password,
             @NotBlank @Size(max = 150) @MinVisibleChars(2) String fullName,
-            @NotBlank @Size(min = 8, max = 32) String phone) {}
+            @NotBlank @Size(max = 32) @MinVisibleChars(8) String phone) {}
 
     public record CustomerLoginRequest(
             @NotBlank @Email @Size(max = 255) String email,

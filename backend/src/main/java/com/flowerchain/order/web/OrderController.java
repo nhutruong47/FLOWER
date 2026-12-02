@@ -86,7 +86,7 @@ public class OrderController {
             UUID pickupBranchId,
             @NotBlank @Pattern(regexp = "ONLINE_GATEWAY|COD|PAY_AT_PICKUP") String paymentMethod,
             @NotBlank @Size(max = 150) @MinVisibleChars(2) String recipientName,
-            @NotBlank @Size(min = 8, max = 32) String recipientPhone,
+            @NotBlank @Size(max = 32) @MinVisibleChars(8) String recipientPhone,
             @Size(max = 255) String deliveryStreetAddress,
             @Size(max = 100) String deliveryDistrict,
             @Size(max = 100) String deliveryCity,

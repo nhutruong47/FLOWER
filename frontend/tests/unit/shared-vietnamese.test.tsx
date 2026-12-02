@@ -159,6 +159,9 @@ describe("TASK-032: shared Vietnamese formatting and labels", () => {
       "Quá dài: tối đa 72 byte (khoảng 24 chữ có dấu)."
     );
     expect(validationMessage("size must be between 0 and 150")).toBe("Tối đa 150 ký tự.");
+    render(<ProblemAlertBanner problem={problem({ status: 400, errorCode: "EMAIL_TOO_LONG" })} />);
+    expect(screen.getByTestId("problem-alert-banner")).toHaveTextContent("Email quá dài");
+    expect(screen.getByTestId("problem-alert-banner")).not.toHaveTextContent("English");
   });
 
   it("renders the order receipt and status steps in Vietnamese", () => {

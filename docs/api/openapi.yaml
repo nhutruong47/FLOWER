@@ -1078,10 +1078,10 @@ components:
       name: Idempotency-Key
       in: header
       required: true
-      description: Client-generated UUID for safe retry deduplication (CLAUDE.md §7, NFR-004)
+      description: Client-generated key for safe retry deduplication (CLAUDE.md §7, NFR-004). The storefront sends a UUID; the server accepts any non-blank key of up to 128 characters after trimming and refuses a longer one with 400 IDEMPOTENCY_KEY_TOO_LONG (BUG-017).
       schema:
         type: string
-        minLength: 8
+        minLength: 1
         maxLength: 128
     PageParam:
       name: page

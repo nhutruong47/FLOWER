@@ -93,6 +93,14 @@ const PROBLEM_TEXTS: Record<string, ProblemText> = {
     title: "Thiếu mã chống gửi trùng",
     message: "Yêu cầu thiếu mã chống gửi trùng. Vui lòng tải lại trang rồi thử lại.",
   },
+  IDEMPOTENCY_KEY_TOO_LONG: {
+    title: "Mã chống gửi trùng không hợp lệ",
+    message: "Mã chống gửi trùng quá dài. Vui lòng tải lại trang rồi thử lại.",
+  },
+  EMAIL_TOO_LONG: {
+    title: "Email quá dài",
+    message: "Email dài quá 255 ký tự. Vui lòng dùng một địa chỉ email ngắn hơn.",
+  },
   IDEMPOTENCY_KEY_PAYLOAD_MISMATCH: {
     title: "Yêu cầu khác lần gửi trước",
     message: "Lần gửi này khác lần gửi trước. Hãy kiểm tra xem đơn đã được ghi nhận chưa rồi mới gửi lại.",

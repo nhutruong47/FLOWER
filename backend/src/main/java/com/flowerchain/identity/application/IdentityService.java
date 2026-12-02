@@ -12,6 +12,7 @@ import com.flowerchain.identity.internal.StaffUserEntity;
 import com.flowerchain.identity.internal.StaffUserRepository;
 import com.flowerchain.identity.internal.StaffUserRoleEntity;
 import com.flowerchain.identity.internal.StaffUserRoleRepository;
+import com.flowerchain.shared.api.EmailAddresses;
 import com.flowerchain.shared.api.FlowerChainException;
 import com.flowerchain.shared.api.FlowerChainPrincipal;
 import com.flowerchain.shared.api.PageResponse;
@@ -82,7 +83,7 @@ public class IdentityService implements TokenPrincipalResolver {
             Set<UUID> authorizedBranchIds,
             UUID actorId) {
         validateRolesAndBranches(roles, authorizedBranchIds);
-        String normalizedEmail = email.trim().toLowerCase();
+        String normalizedEmail = EmailAddresses.normalizeForNewAccount(email);
         if (userRepository.findByEmailIgnoreCase(normalizedEmail).isPresent()) {
             throw FlowerChainException.conflict(
                     "DUPLICATE_RESOURCE", "Duplicate staff email", "Staff email '" + normalizedEmail + "' already exists.");
@@ -155,7 +156,7 @@ public class IdentityService implements TokenPrincipalResolver {
 
     @Transactional
     public StaffAuthResult login(String email, String rawPassword) {
-        String normalizedEmail = email.trim().toLowerCase();
+        String normalizedEmail = EmailAddresses.normalize(email);
         Optional<StaffUserEntity> found = userRepository.findByEmailIgnoreCase(normalizedEmail);
         Instant now = Instant.now(clock);
         if (found.isEmpty()
