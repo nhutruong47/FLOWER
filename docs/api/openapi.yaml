@@ -1721,7 +1721,8 @@ components:
           format: date-time
         confirmedTotalAmount:
           type: string
-          description: "Customer-confirmed total from OrderQuoteResponse (protects against mid-checkout price surprises - B11)"
+          pattern: "^\\s*[0-9]{1,17}(\\.[0-9]{1,2})?\\s*$"
+          description: "Customer-confirmed total from OrderQuoteResponse (protects against mid-checkout price surprises - B11). A plain amount with at most 17 digits and 2 decimals, as the quote returns it; any other form (exponent, sign, 3 decimals) gets 400 INVALID_CONFIRMED_TOTAL (BUG-014)."
         confirmedProcessingBranchId:
           type: string
           format: uuid

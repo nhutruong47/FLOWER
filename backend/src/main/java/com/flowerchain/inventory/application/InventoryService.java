@@ -167,8 +167,9 @@ public class InventoryService implements InventoryApi {
     public boolean hasSufficientStock(UUID branchId, Map<UUID, Integer> requiredQuantitiesByProduct) {
         for (Map.Entry<UUID, Integer> entry : requiredQuantitiesByProduct.entrySet()) {
             int required = entry.getValue();
+            // Refuse rather than skip: a quantity that is not positive must never pass a stock check (BUG-015).
             if (required <= 0) {
-                continue;
+                throw FlowerChainException.badRequest("INVALID_QUANTITY", "Order item quantity must be positive.");
             }
             int available = getAvailableStock(branchId, entry.getKey());
             if (available < required) {

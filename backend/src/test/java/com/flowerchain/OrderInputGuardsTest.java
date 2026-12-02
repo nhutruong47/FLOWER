@@ -101,7 +101,7 @@ class OrderInputGuardsTest {
 
     @ParameterizedTest(name = "confirmedTotalAmount \"{0}\" is refused fast")
     @ValueSource(strings = {
-        "1e4000000", "1e999999999", "5E+5", "500000e0", "-500000.00", "+500000.00", "500000.001",
+        "1e4000000", "1e999999999", "5E+5", "500000e0", "-500000.00", "+500000.00", "500000.001", ".5", "500000.",
         "123456789012345678", "５０００００", "0x7A120", "NaN", "Infinity", "500 000", "500.000,00"})
     void test033_aTotalThatIsNotAPlainAmountIsRefusedBeforeAnyWork(String total) {
         FlowerChainException error = assertTimeoutPreemptively(Duration.ofSeconds(1),
@@ -109,11 +109,15 @@ class OrderInputGuardsTest {
 
         assertThat(error.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(error.getErrorCode()).isEqualTo("INVALID_CONFIRMED_TOTAL");
+        // Checked with the other inputs: no branch, stock or catalog read happens first.
+        assertThat(mockingDetails(branchApi).getInvocations()).isEmpty();
+        assertThat(mockingDetails(inventoryApi).getInvocations()).isEmpty();
+        assertThat(mockingDetails(catalogApi).getInvocations()).isEmpty();
         assertNothingSavedOrReserved();
     }
 
     @ParameterizedTest(name = "plain total \"{0}\" is parsed and compared")
-    @ValueSource(strings = {"499999.99", " 500000.5 ", "12345678901234567.99"})
+    @ValueSource(strings = {"499999.99", " 500000.5 ", "12345678901234567.99", "99999999999999999"})
     void test033_aPlainButWrongTotalIsStillComparedWithTheOrder(String total) {
         FlowerChainException error = rejected(() -> placePickup(total, List.of(new OrderItemInputDto(productId, 1))));
 

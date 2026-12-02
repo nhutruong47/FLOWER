@@ -1110,4 +1110,68 @@ class FlowerChainPostgreSqlIT {
             pool.shutdownNow();
         }
     }
+
+    /**
+     * TEST-033 / TEST-034 over HTTP (BUG-014, BUG-015): an exponent total and order lines whose merged quantity
+     * overflows get 400 Problem Details on every order URL, and leave stock, its audit trail and orders unchanged.
+     */
+    @Test
+    void test033_test034_badTotalsAndOverflowingLinesGet400WithoutTouchingStockOrOrders() throws Exception {
+        UUID actor = headOfficeAuth.staff().id();
+        String customerToken = "Bearer " + customerAAuth.accessToken();
+        UUID customerId = customerAAuth.customer().id();
+        inventoryService.recordGoodsReceipt(
+                branchA.id(), "Fixture Supplier", null, null, List.of(new GoodsReceiptLineInput(product.id(), 1)), actor);
+        int stockBefore = inventoryService.getAvailableStock(branchA.id(), product.id());
+        int movementsBefore = movements(branchA.id()).size();
+        String ordersSql = "SELECT count(*) FROM orders WHERE customer_id = ?";
+        long ordersBefore = jdbcTemplate.queryForObject(ordersSql, Long.class, customerId);
+        String overflowingItems = """
+                [{"productId": "%s", "quantity": 2147483647}, {"productId": "%s", "quantity": 2}]"""
+                .formatted(product.id(), product.id());
+        String oneItem = "[{\"productId\": \"%s\", \"quantity\": 1}]".formatted(product.id());
+
+        for (String total : List.of("1e999999999", "1e4000000", "5E+5", "535000.001")) {
+            performCodCheckout(customerToken, "test-033-" + UUID.randomUUID(),
+                            codCheckoutBody(branchA.id()).replace("\"535000.00\"", "\"" + total + "\""))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(jsonPath("$.errorCode").value("INVALID_CONFIRMED_TOTAL"));
+        }
+        mockMvc.perform(post("/api/v1/storefront/orders")
+                        .header("Authorization", customerToken)
+                        .header("Idempotency-Key", "test-033-" + UUID.randomUUID())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "fulfilmentType": "PICKUP",
+                                  "pickupBranchId": "%s",
+                                  "paymentMethod": "PAY_AT_PICKUP",
+                                  "recipientName": "Fixture Recipient",
+                                  "recipientPhone": "0900000000",
+                                  "confirmedTotalAmount": "1e4000000",
+                                  "items": %s
+                                }
+                                """.formatted(branchA.id(), oneItem)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("INVALID_CONFIRMED_TOTAL"));
+
+        mockMvc.perform(post("/api/v1/storefront/orders/quote")
+                        .header("Authorization", customerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"fulfilmentType": "PICKUP", "pickupBranchId": "%s", "items": %s}
+                                """.formatted(branchA.id(), overflowingItems)))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.errorCode").value("INVALID_ORDER_ITEM"));
+        performCodCheckout(customerToken, "test-034-" + UUID.randomUUID(),
+                        codCheckoutBody(branchA.id()).replace(oneItem, overflowingItems))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("INVALID_ORDER_ITEM"));
+
+        assertThat(inventoryService.getAvailableStock(branchA.id(), product.id())).isEqualTo(stockBefore);
+        assertThat(movements(branchA.id())).hasSize(movementsBefore);
+        assertThat(jdbcTemplate.queryForObject(ordersSql, Long.class, customerId)).isEqualTo(ordersBefore);
+    }
 }

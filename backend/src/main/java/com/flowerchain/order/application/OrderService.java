@@ -213,6 +213,7 @@ public class OrderService implements OrderApi {
                         "Delivery street address, district, and city are required for DELIVERY orders.");
             }
         }
+        BigDecimal confirmed = parseConfirmedTotal(confirmedTotalAmount);
 
         Map<UUID, Integer> requestedQtyByProduct = aggregateItems(items);
         BranchDto processingBranch = resolveProcessingBranch(
@@ -256,12 +257,7 @@ public class OrderService implements OrderApi {
         BigDecimal discountAmount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
         BigDecimal totalAmount = itemsSubtotal.add(deliveryFee).subtract(discountAmount);
 
-        if (confirmedTotalAmount != null && !confirmedTotalAmount.isBlank()) {
-            String plainTotal = confirmedTotalAmount.trim();
-            if (!PLAIN_AMOUNT.matcher(plainTotal).matches()) {
-                throw FlowerChainException.badRequest("INVALID_CONFIRMED_TOTAL", "Invalid confirmedTotalAmount format.");
-            }
-            BigDecimal confirmed = new BigDecimal(plainTotal).setScale(2, RoundingMode.HALF_UP);
+        if (confirmed != null) {
             if (confirmed.compareTo(totalAmount) != 0) {
                 throw FlowerChainException.conflict(
                         "ORDER_PRICE_MISMATCH",
@@ -793,6 +789,18 @@ public class OrderService implements OrderApi {
         }
 
         throw FlowerChainException.badRequest("INVALID_FULFILMENT_TYPE", "fulfilmentType must be DELIVERY or PICKUP.");
+    }
+
+    /** The customer's confirmed total, checked with the other inputs before any stock or catalog read; null if absent. */
+    private static BigDecimal parseConfirmedTotal(String confirmedTotalAmount) {
+        if (confirmedTotalAmount == null || confirmedTotalAmount.isBlank()) {
+            return null;
+        }
+        String plainTotal = confirmedTotalAmount.trim();
+        if (!PLAIN_AMOUNT.matcher(plainTotal).matches()) {
+            throw FlowerChainException.badRequest("INVALID_CONFIRMED_TOTAL", "Invalid confirmedTotalAmount format.");
+        }
+        return new BigDecimal(plainTotal).setScale(2, RoundingMode.HALF_UP);
     }
 
     private Map<UUID, Integer> aggregateItems(List<OrderItemInputDto> items) {
