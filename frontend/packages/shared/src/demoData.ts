@@ -24,10 +24,10 @@ export const DEMO_BRANCHES: AdminBranchResponse[] = [
   {
     id: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeee0001",
     code: "HCM-D1",
-    name: "District 1 Flagship Atelier",
-    streetAddress: "18 Nguyen Hue Boulevard",
-    district: "District 1",
-    city: "Ho Chi Minh City",
+    name: "FlowerChain Quận 1",
+    streetAddress: "18 Nguyễn Huệ",
+    district: "Quận 1",
+    city: "TP. Hồ Chí Minh",
     phone: "028-3822-1001",
     latitude: 10.7731,
     longitude: 106.703,
@@ -40,10 +40,10 @@ export const DEMO_BRANCHES: AdminBranchResponse[] = [
   {
     id: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeee0002",
     code: "HCM-BT",
-    name: "Binh Thanh Botanical Garden Shop",
-    streetAddress: "142 Dien Bien Phu Street",
-    district: "Binh Thanh",
-    city: "Ho Chi Minh City",
+    name: "FlowerChain Bình Thạnh",
+    streetAddress: "142 Điện Biên Phủ",
+    district: "Bình Thạnh",
+    city: "TP. Hồ Chí Minh",
     phone: "028-3822-1002",
     latitude: 10.7992,
     longitude: 106.7058,
@@ -56,10 +56,10 @@ export const DEMO_BRANCHES: AdminBranchResponse[] = [
   {
     id: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeee0003",
     code: "HCM-TD",
-    name: "Thao Dien River Conservatory",
-    streetAddress: "45 Xuan Thuy Street",
-    district: "Thu Duc City",
-    city: "Ho Chi Minh City",
+    name: "FlowerChain Thảo Điền",
+    streetAddress: "45 Xuân Thủy",
+    district: "TP. Thủ Đức",
+    city: "TP. Hồ Chí Minh",
     phone: "028-3822-1003",
     latitude: 10.8035,
     longitude: 106.7335,
@@ -75,24 +75,24 @@ export const DEMO_CATEGORIES: CategoryResponse[] = [
   {
     id: "cccccccc-0000-0000-0000-000000000001",
     slug: "seasonal-bouquets",
-    name: "Seasonal hand-tied bouquets",
-    description: "Daily field cuts wrapped in unbleached linen paper",
+    name: "Bó hoa theo mùa",
+    description: "Hoa cắt mỗi ngày, gói trong giấy lanh mộc",
     displayOrder: 1,
     status: "ACTIVE",
   },
   {
     id: "cccccccc-0000-0000-0000-000000000002",
     slug: "ceramic-vases",
-    name: "Ceramic vase arrangements",
-    description: "Architectural stems arranged in stoneware vessels",
+    name: "Bình hoa gốm",
+    description: "Những cành hoa dáng cao cắm trong bình gốm",
     displayOrder: 2,
     status: "ACTIVE",
   },
   {
     id: "cccccccc-0000-0000-0000-000000000003",
     slug: "orchids-botanicals",
-    name: "Planted orchids & botanicals",
-    description: "Long-blooming Phalaenopsis and mossy root pots",
+    name: "Lan chậu & cây xanh",
+    description: "Lan hồ điệp lâu tàn trồng trong chậu rêu",
     displayOrder: 3,
     status: "ACTIVE",
   },
@@ -113,8 +113,8 @@ export const DEMO_PRODUCT_SEEDS: ProductCatalogSeed[] = [
   {
     productId: "550e8400-e29b-41d4-a716-446655440010",
     sku: "RRB-01",
-    name: "Da Lat Crimson Garden Rose Bouquet",
-    description: "Twelve highland garden roses paired with silver dollar eucalyptus and meadow fern.",
+    name: "Bó hồng đỏ Đà Lạt",
+    description: "Mười hai bông hồng vườn Đà Lạt, kết cùng lá bạch đàn tròn và dương xỉ.",
     imageUrl: crimsonRoses,
     unitLabel: "BOUQUET",
     categoryId: "cccccccc-0000-0000-0000-000000000001",
@@ -127,8 +127,8 @@ export const DEMO_PRODUCT_SEEDS: ProductCatalogSeed[] = [
   {
     productId: "550e8400-e29b-41d4-a716-446655440011",
     sku: "MLV-02",
-    name: "Morning White Oriental Lily Vase",
-    description: "Fragrant double-petal white lilies arranged in a hand-thrown Bat Trang stoneware cylinder.",
+    name: "Bình ly trắng ban mai",
+    description: "Hoa ly trắng cánh kép thơm dịu, cắm trong bình gốm Bát Tràng vuốt tay.",
     imageUrl: orientalLilies,
     unitLabel: "VASE",
     categoryId: "cccccccc-0000-0000-0000-000000000002",
@@ -141,8 +141,8 @@ export const DEMO_PRODUCT_SEEDS: ProductCatalogSeed[] = [
   {
     productId: "550e8400-e29b-41d4-a716-446655440012",
     sku: "CHB-04",
-    name: "Cloud Hydrangea & Chamomile Bunch",
-    description: "Full-headed blue-green hydrangeas softened with wild feverfew chamomile stems.",
+    name: "Bó cẩm tú cầu & cúc La Mã",
+    description: "Cẩm tú cầu xanh ngọc bông lớn, điểm thêm những cành cúc La Mã dại.",
     imageUrl: blueHydrangeas,
     unitLabel: "BOUQUET",
     categoryId: "cccccccc-0000-0000-0000-000000000001",
@@ -155,8 +155,8 @@ export const DEMO_PRODUCT_SEEDS: ProductCatalogSeed[] = [
   {
     productId: "550e8400-e29b-41d4-a716-446655440013",
     sku: "POP-09",
-    name: "Triple-Stem White Phalaenopsis Planter",
-    description: "Three cascading orchid spikes planted in forest sheet moss and unglazed terracotta.",
+    name: "Chậu lan hồ điệp trắng 3 cành",
+    description: "Ba cành lan hồ điệp rủ mềm, trồng trong rêu rừng và chậu đất nung mộc.",
     imageUrl: whiteOrchids,
     unitLabel: "POT",
     categoryId: "cccccccc-0000-0000-0000-000000000003",
@@ -168,14 +168,19 @@ export const DEMO_PRODUCT_SEEDS: ProductCatalogSeed[] = [
   },
 ];
 
+/** Lower case without Vietnamese diacritics, so a search for "hong do" finds "Bó hồng đỏ". */
+function searchText(text: string): string {
+  return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/đ/g, "d");
+}
+
 export function getStorefrontProductsForBranch(
   branchId: string,
   categoryId?: string,
   query?: string
 ): StorefrontProductResponse[] {
-  const q = (query ?? "").trim().toLowerCase();
+  const q = searchText((query ?? "").trim());
   return DEMO_PRODUCT_SEEDS.filter((p) => !categoryId || p.categoryId === categoryId)
-    .filter((p) => !q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q))
+    .filter((p) => !q || searchText(p.name).includes(q) || searchText(p.sku).includes(q))
     .map((p) => {
       const bp =
         p.branchPrices[branchId] ??
@@ -287,16 +292,16 @@ export const DEMO_ORDERS: OrderDetailResponse[] = [
     discountAmount: "0.00",
     totalAmount: "935000.00",
     currencyCode: "VND",
-    recipientName: "Nguyen Thi Lan",
+    recipientName: "Nguyễn Thị Lan",
     recipientPhone: "0909123456",
-    deliveryStreetAddress: "123 Nguyen Hue",
-    deliveryDistrict: "District 1",
-    deliveryCity: "Ho Chi Minh City",
+    deliveryStreetAddress: "123 Nguyễn Huệ",
+    deliveryDistrict: "Quận 1",
+    deliveryCity: "TP. Hồ Chí Minh",
     lines: [
       {
         productId: "550e8400-e29b-41d4-a716-446655440010",
         skuSnapshot: "RRB-01",
-        productNameSnapshot: "Da Lat Crimson Garden Rose Bouquet",
+        productNameSnapshot: "Bó hồng đỏ Đà Lạt",
         unitPriceSnapshot: "450000.00",
         quantity: 2,
         lineTotalSnapshot: "900000.00",
@@ -318,13 +323,13 @@ export const DEMO_ORDERS: OrderDetailResponse[] = [
     discountAmount: "0.00",
     totalAmount: "600000.00",
     currencyCode: "VND",
-    recipientName: "Tran Minh Khoa",
+    recipientName: "Trần Minh Khoa",
     recipientPhone: "0912345678",
     lines: [
       {
         productId: "550e8400-e29b-41d4-a716-446655440011",
         skuSnapshot: "MLV-02",
-        productNameSnapshot: "Morning White Oriental Lily Vase",
+        productNameSnapshot: "Bình ly trắng ban mai",
         unitPriceSnapshot: "600000.00",
         quantity: 1,
         lineTotalSnapshot: "600000.00",
@@ -339,7 +344,7 @@ export const DEMO_STAFF_PROFILES: Record<string, StaffUserResponse> = {
   HEAD_OFFICE: {
     id: "99999999-0000-0000-0000-000000000001",
     email: "minh.tran@flowerchain.vn",
-    fullName: "Tran Minh (Head Office Admin)",
+    fullName: "Trần Minh (Quản trị trụ sở)",
     phone: "0909000111",
     status: "ACTIVE",
     roles: ["HEAD_OFFICE_ADMIN"],
@@ -349,7 +354,7 @@ export const DEMO_STAFF_PROFILES: Record<string, StaffUserResponse> = {
   BRANCH_A_MANAGER: {
     id: "99999999-0000-0000-0000-000000000002",
     email: "lan.nguyen.d1@flowerchain.vn",
-    fullName: "Nguyen Lan (District 1 Manager)",
+    fullName: "Nguyễn Lan (Quản lý Quận 1)",
     phone: "0909000222",
     status: "ACTIVE",
     roles: ["BRANCH_MANAGER"],
@@ -359,7 +364,7 @@ export const DEMO_STAFF_PROFILES: Record<string, StaffUserResponse> = {
   BRANCH_B_INVENTORY: {
     id: "99999999-0000-0000-0000-000000000003",
     email: "huy.le.bt@flowerchain.vn",
-    fullName: "Le Huy (Binh Thanh Inventory)",
+    fullName: "Lê Huy (Kho Bình Thạnh)",
     phone: "0909000333",
     status: "ACTIVE",
     roles: ["INVENTORY_STAFF"],
@@ -396,7 +401,7 @@ export const DEMO_MOVEMENTS: InventoryMovementResponse[] = [
     sourceDocumentId: "eeeeeeee-0000-0000-0000-000000000001",
     actorId: "99999999-0000-0000-0000-000000000002",
     actorType: "STAFF",
-    note: "Morning arrival from Da Lat Highland Farm (GR-1001)",
+    note: "Hàng sáng từ vườn hoa Đà Lạt (GR-1001)",
     createdAt: "2026-11-24T07:15:00Z",
   },
   {
@@ -411,7 +416,7 @@ export const DEMO_MOVEMENTS: InventoryMovementResponse[] = [
     sourceDocumentId: "7f9c2d10-3a4b-4c5d-8e6f-112233445566",
     actorId: "11111111-2222-3333-4444-555555555555",
     actorType: "CUSTOMER",
-    note: "Reserved for order ORD-20261124-0001",
+    note: "Giữ hàng cho đơn ORD-20261124-0001",
     createdAt: "2026-11-24T08:30:00Z",
   },
   {
@@ -426,7 +431,7 @@ export const DEMO_MOVEMENTS: InventoryMovementResponse[] = [
     sourceDocumentId: "eeeeeeee-0000-0000-0000-000000000003",
     actorId: "99999999-0000-0000-0000-000000000002",
     actorType: "STAFF",
-    note: "Bruised outer petals removed during morning inspection",
+    note: "Bỏ cánh ngoài bị dập khi kiểm hàng buổi sáng",
     createdAt: "2026-11-24T08:50:00Z",
   },
 ];
@@ -458,7 +463,7 @@ export const DEMO_REVENUE_REPORT: RevenueReportResponse = {
   branches: [
     {
       branchId: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeee0001",
-      branchName: "District 1 Flagship Atelier",
+      branchName: "FlowerChain Quận 1",
       completedOrdersCount: 22,
       deliveryOrdersCount: 15,
       pickupOrdersCount: 7,
@@ -466,7 +471,7 @@ export const DEMO_REVENUE_REPORT: RevenueReportResponse = {
     },
     {
       branchId: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeee0002",
-      branchName: "Binh Thanh Botanical Garden Shop",
+      branchName: "FlowerChain Bình Thạnh",
       completedOrdersCount: 16,
       deliveryOrdersCount: 10,
       pickupOrdersCount: 6,
@@ -474,7 +479,7 @@ export const DEMO_REVENUE_REPORT: RevenueReportResponse = {
     },
     {
       branchId: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeee0003",
-      branchName: "Thao Dien River Conservatory",
+      branchName: "FlowerChain Thảo Điền",
       completedOrdersCount: 14,
       deliveryOrdersCount: 9,
       pickupOrdersCount: 5,

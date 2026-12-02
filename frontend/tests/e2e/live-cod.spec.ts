@@ -85,7 +85,7 @@ test("TEST-026: live COD checkout receipt and staff cash-due detail agree", asyn
   await page.getByRole("button", { name: /ORD-TEST-026/ }).click();
   await expect(page.getByRole("heading", { name: `Order ${order.orderNumber}` })).toBeVisible();
   await expect(page.getByText("Cash on delivery", { exact: true })).toBeVisible();
-  await expect(page.getByText("235,000 VND")).toBeVisible();
+  await expect(page.getByText("235.000 ₫")).toBeVisible();
   await expect(page.getByText("Collection not recorded")).toBeVisible();
   expect(placeCount).toBe(1);
 });

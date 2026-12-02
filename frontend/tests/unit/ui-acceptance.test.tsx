@@ -12,17 +12,17 @@ describe("FlowerChain UI Acceptance Criteria (UI-AC-01 to UI-AC-11)", () => {
     window.history.replaceState(null, "", "/?demo=1");
     render(<StorefrontApp />);
 
-    // Default branch is District 1 Flagship Atelier (RRB-01 is 450,000 VND, 12 available)
-    expect(screen.getByTestId("product-price-RRB-01")).toHaveTextContent("450,000 VND");
+    // Default branch is FlowerChain Quận 1 (RRB-01 is 450.000 ₫, 12 available)
+    expect(screen.getByTestId("product-price-RRB-01")).toHaveTextContent("450.000 ₫");
     expect(screen.getByTestId("product-stock-RRB-01")).toHaveTextContent("12 available here");
 
-    // Switch browsing branch to Binh Thanh Botanical Garden Shop (RRB-01 is 470,000 VND, 8 available)
+    // Switch browsing branch to FlowerChain Bình Thạnh (RRB-01 is 470.000 ₫, 8 available)
     const selector = screen.getByTestId("branch-selector-select");
     fireEvent.change(selector, {
       target: { value: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeee0002" },
     });
 
-    expect(screen.getByTestId("product-price-RRB-01")).toHaveTextContent("470,000 VND");
+    expect(screen.getByTestId("product-price-RRB-01")).toHaveTextContent("470.000 ₫");
     expect(screen.getByTestId("product-stock-RRB-01")).toHaveTextContent("8 available here");
   });
 
@@ -30,18 +30,18 @@ describe("FlowerChain UI Acceptance Criteria (UI-AC-01 to UI-AC-11)", () => {
     window.history.replaceState(null, "", "/?demo=1");
     render(<StorefrontApp />);
 
-    // Navigate to Cart -> Checkout while browsing District 1 prices (450,000 VND)
+    // Navigate to Cart -> Checkout while browsing District 1 prices (450.000 ₫)
     fireEvent.click(screen.getByTestId("open-bag-btn"));
     fireEvent.click(screen.getByTestId("proceed-to-checkout-btn"));
 
-    // Select delivery coordinates near Binh Thanh Branch (where RRB-01 is 470,000 VND)
+    // Select delivery coordinates near Binh Thanh Branch (where RRB-01 is 470.000 ₫)
     fireEvent.change(screen.getByTestId("delivery-zone-preset-select"), {
       target: { value: "NEAR_BT" },
     });
 
-    // Server quote allocates Binh Thanh Botanical Garden Shop and flags priceChangedFromBrowsingBranch
+    // Server quote allocates FlowerChain Bình Thạnh and flags priceChangedFromBrowsingBranch
     expect(screen.getByTestId("allocated-processing-branch")).toHaveTextContent(
-      "Binh Thanh Botanical Garden Shop"
+      "FlowerChain Bình Thạnh"
     );
     expect(screen.getByTestId("checkout-price-reconciliation-notice")).toBeInTheDocument();
 
@@ -89,7 +89,7 @@ describe("FlowerChain UI Acceptance Criteria (UI-AC-01 to UI-AC-11)", () => {
     });
 
     expect(screen.getByTestId("locked-branch-scope-badge")).toHaveTextContent(
-      "District 1 Flagship Atelier"
+      "FlowerChain Quận 1"
     );
 
     // Attempt cross-branch access to Thao Dien Branch -> renders 403 BRANCH_ACCESS_DENIED ProblemAlertBanner
@@ -118,7 +118,7 @@ describe("FlowerChain UI Acceptance Criteria (UI-AC-01 to UI-AC-11)", () => {
     });
 
     expect(screen.getByRole("heading", { name: "Tổng quan kho" })).toBeInTheDocument();
-    expect(screen.getByTestId("locked-branch-scope-badge")).toHaveTextContent("Binh Thanh Botanical Garden Shop");
+    expect(screen.getByTestId("locked-branch-scope-badge")).toHaveTextContent("FlowerChain Bình Thạnh");
     expect(screen.getByTestId("admin-nav-goods-receipts")).toBeInTheDocument();
     expect(screen.queryByTestId("admin-nav-payments")).not.toBeInTheDocument();
     expect(screen.queryByTestId("admin-nav-staff")).not.toBeInTheDocument();
