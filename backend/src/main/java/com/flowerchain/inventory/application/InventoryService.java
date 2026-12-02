@@ -358,7 +358,7 @@ public class InventoryService implements InventoryApi {
                     UUID.randomUUID(), receiptId, line.productId(), line.receivedQuantity(), now));
 
             BranchInventoryEntity inv = lockOrCreateInventoryRow(branchId, line.productId(), now);
-            inv.addAvailableStock(line.receivedQuantity(), now);
+            addReceivedStock(inv, line.receivedQuantity(), now);
             BranchInventoryEntity savedInv = inventoryRepository.save(inv);
 
             recordMovement(
@@ -408,6 +408,9 @@ public class InventoryService implements InventoryApi {
 
         Instant now = Instant.now(clock);
         BranchInventoryEntity inv = lockOrCreateInventoryRow(branchId, productId, now);
+        if (quantityDelta > 0 && !inv.canAddAvailableStock(quantityDelta)) {
+            throw quantityTooLarge(quantityDelta, productId);
+        }
         if (inv.getAvailableStock() + quantityDelta < 0) {
             throw FlowerChainException.conflict(
                     "INVENTORY_INSUFFICIENT_STOCK",
@@ -629,7 +632,7 @@ public class InventoryService implements InventoryApi {
             if (input.quantity() > 0) {
                 BranchInventoryEntity targetInv =
                         lockOrCreateInventoryRow(transfer.getTargetBranchId(), line.getProductId(), now);
-                targetInv.addAvailableStock(input.quantity(), now);
+                addReceivedStock(targetInv, input.quantity(), now);
                 BranchInventoryEntity savedTargetInv = inventoryRepository.save(targetInv);
 
                 recordMovement(
@@ -723,6 +726,21 @@ public class InventoryService implements InventoryApi {
                         || reasonCodeFilter.equalsIgnoreCase(m.reasonCode()))
                 .toList();
         return PageResponse.of(filtered, page, size);
+    }
+
+    /** Adds inbound stock, rejecting a quantity that would overflow the row's stock counters (BUG-005). */
+    private static void addReceivedStock(BranchInventoryEntity inv, int quantity, Instant now) {
+        if (!inv.canAddAvailableStock(quantity)) {
+            throw quantityTooLarge(quantity, inv.getProductId());
+        }
+        inv.addAvailableStock(quantity, now);
+    }
+
+    private static FlowerChainException quantityTooLarge(int quantity, UUID productId) {
+        return FlowerChainException.badRequest(
+                "QUANTITY_TOO_LARGE",
+                "Quantity " + quantity + " would take on-hand stock for product " + productId
+                        + " above the supported maximum of " + Integer.MAX_VALUE + ".");
     }
 
     private BranchInventoryEntity lockOrCreateInventoryRow(UUID branchId, UUID productId, Instant now) {
