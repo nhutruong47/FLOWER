@@ -19,6 +19,7 @@ import {
   StorefrontProductResponse,
 } from "@flowerchain/shared";
 import { FloralHeroArtwork } from "./FloralHeroArtwork";
+import { DeliveryStepsSection, FlowerShopsSection } from "./HomeLandingSections";
 import { LiveDeliveryOrder } from "./LiveDeliveryOrder";
 import { StorefrontAdsPreferences } from "./StorefrontAdsPreferences";
 import { copyGoogleAdsClickIds, isGoogleAdsConfigured, trackGoogleAdsCallClick } from "./googleAds";
@@ -329,8 +330,10 @@ export function CheckoutPriceReconciliationNotice({
 
 export function StorefrontApp({ initialPath, demo = false }: { initialPath?: string; demo?: boolean } = {}) {
   const [pathname, setPathname] = useState(
+    // On the server (prerender) the page path comes from initialPath, so each page renders its own route (BUG-009).
     () => typeof window === "undefined"
-      ? "/" : readStorefrontPath(new URL(initialPath ?? window.location.href, window.location.origin).pathname)
+      ? readStorefrontPath(initialPath ?? "/")
+      : readStorefrontPath(new URL(initialPath ?? window.location.href, window.location.origin).pathname)
   );
   const [demoMode, setDemoMode] = useState(() => typeof window === "undefined"
       ? demo : import.meta.env.DEV && new URLSearchParams(window.location.search).get("demo") === "1");
@@ -697,7 +700,7 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
 
       <main id="shop-content" tabIndex={-1} className={route === "home" ? "shop-main" : "shop-main shop-wrap shop-inner-page"}>
         {isLiveOrder && <LiveDeliveryOrder />}
-        {!isLiveOrder && route !== "home" && route !== "catalog" && route !== "not-found" && (
+        {!isLiveOrder && route !== "home" && route !== "catalog" && route !== "not-found" && (demoMode || route !== "branches") && (
           <div className="shop-inner-branch">{branchSelector}</div>
         )}
         {problemError && (
@@ -750,6 +753,15 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
               </div>
               <div className="shop-product-grid">{renderProducts(allBranchProducts)}</div>
             </section>
+
+            <DeliveryStepsSection
+              action={
+                <ShopLink path="/order-delivery" className="fc-btn fc-btn-primary" onFollow={() => setRoute("order-delivery")}>
+                  Order delivery <span aria-hidden="true">→</span>
+                </ShopLink>
+              }
+            />
+            <FlowerShopsSection branches={demoMode ? DEMO_BRANCHES : undefined} />
           </>
         )}
 
@@ -962,10 +974,11 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
           </div>
         )}
 
-        {/* 4. BRANCHES DIRECTORY */}
-        {route === "branches" && (
+        {/* 4. BRANCHES DIRECTORY: live shops; the demo keeps its branch price switcher. */}
+        {route === "branches" && !demoMode && <FlowerShopsSection variant="page" />}
+        {route === "branches" && demoMode && (
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-lg)" }}>
-            <h1 style={{ fontSize: "var(--text-3xl)" }}>Our flower shop branches (REQ-001)</h1>
+            <h1 style={{ fontSize: "var(--text-3xl)" }}>Our flower shop branches</h1>
             <p style={{ margin: 0, fontSize: "var(--text-sm)", color: "var(--color-muted)" }}>
               Every branch holds its own physical flower inventory and branch price schedule.
             </p>
