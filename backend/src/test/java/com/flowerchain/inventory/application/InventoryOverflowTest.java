@@ -32,11 +32,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 
 /**
- * TEST-029 / BUG-005: a goods receipt that would overflow the stock counter is rejected with 400 and leaves
- * stock and the audit trail unchanged (REQ-007, REQ-008, FR-015). B23: there is no business maximum, so a
- * receipt that reaches exactly the technical maximum is still accepted.
+ * TEST-029 / BUG-005: a goods receipt or stocktake adjustment that would overflow the stock counters is
+ * rejected with 400 and leaves stock and the audit trail unchanged (REQ-007, REQ-008, FR-015). B23: there is
+ * no business maximum, so a receipt that reaches exactly the technical maximum is still accepted.
  */
-class GoodsReceiptOverflowTest {
+class InventoryOverflowTest {
 
     private static final Instant NOW = Instant.parse("2026-12-02T03:00:00Z");
 
@@ -89,6 +89,21 @@ class GoodsReceiptOverflowTest {
         assertThat(row.getAvailableStock()).isEqualTo(Integer.MAX_VALUE);
         verify(inventoryRepository).save(row);
         verify(movementRepository).save(any());
+    }
+
+    @Test
+    void test029_stocktakeAdjustmentThatWouldOverflowStockIsRejectedWithoutChangingStock() {
+        assertThatExceptionOfType(FlowerChainException.class)
+                .isThrownBy(() -> service.recordStockAdjustment(
+                        branchId, productId, "STOCKTAKE_ADJUSTMENT", Integer.MAX_VALUE, "Count correction", staffId))
+                .satisfies(ex -> {
+                    assertThat(ex.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST);
+                    assertThat(ex.getErrorCode()).isEqualTo("QUANTITY_TOO_LARGE");
+                });
+
+        assertThat(row.getAvailableStock()).isEqualTo(1);
+        verify(inventoryRepository, never()).save(any(BranchInventoryEntity.class));
+        verify(movementRepository, never()).save(any());
     }
 
     private void receive(int quantity) {

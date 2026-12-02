@@ -133,6 +133,41 @@ class BranchInventoryBoundaryTest {
         assertStock(row, 1, 0);
     }
 
+    @Test
+    void test028_addingStockCountsReservedStockTowardsTheMaximum() {
+        BranchInventoryEntity row = row(Integer.MAX_VALUE - 10, 10);
+
+        assertThat(row.canAddAvailableStock(1)).isFalse();
+        assertThatIllegalStateException().isThrownBy(() -> row.addAvailableStock(1, NOW));
+        assertStock(row, Integer.MAX_VALUE - 10, 10);
+    }
+
+    @Test
+    void test028_releasingAReservationWhenOnHandStockIsAtTheMaximumStaysInRange() {
+        BranchInventoryEntity row = row(Integer.MAX_VALUE - 10, 10);
+
+        row.releaseReservation(10, NOW);
+
+        assertStock(row, Integer.MAX_VALUE, 0);
+    }
+
+    @Test
+    void test028_adjustingUpToExactlyTheMaximumIsAllowed() {
+        BranchInventoryEntity row = row(Integer.MAX_VALUE - 2, 1);
+
+        row.adjustAvailableStock(1, NOW);
+
+        assertStock(row, Integer.MAX_VALUE - 1, 1);
+    }
+
+    @Test
+    void test028_adjustingAboveTheMaximumIsRejected() {
+        BranchInventoryEntity row = row(Integer.MAX_VALUE - 1, 1);
+
+        assertThatIllegalStateException().isThrownBy(() -> row.adjustAvailableStock(1, NOW));
+        assertStock(row, Integer.MAX_VALUE - 1, 1);
+    }
+
     private static BranchInventoryEntity row(int available, int reserved) {
         return new BranchInventoryEntity(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), available, reserved, NOW);
     }

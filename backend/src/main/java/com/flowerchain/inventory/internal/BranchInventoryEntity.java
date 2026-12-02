@@ -67,12 +67,19 @@ public class BranchInventoryEntity {
         this.updatedAt = now;
     }
 
-    /** False when adding {@code positiveDelta} would overflow the {@code int} stock counter (BUG-005). */
+    /**
+     * False when adding {@code positiveDelta} would take on-hand stock (available + reserved) above
+     * {@link Integer#MAX_VALUE}. Keeping the total in range means releasing a reservation can never overflow
+     * either (BUG-005).
+     */
     public boolean canAddAvailableStock(int positiveDelta) {
-        return positiveDelta <= Integer.MAX_VALUE - this.availableStock;
+        return (long) this.availableStock + this.reservedStock + positiveDelta <= Integer.MAX_VALUE;
     }
 
     public void adjustAvailableStock(int delta, Instant now) {
+        if (delta > 0 && !canAddAvailableStock(delta)) {
+            throw new IllegalStateException("Available stock would exceed the supported maximum");
+        }
         int nextAvailable = this.availableStock + delta;
         if (nextAvailable < 0) {
             throw new IllegalStateException("Available stock cannot become negative");

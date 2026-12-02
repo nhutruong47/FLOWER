@@ -408,6 +408,9 @@ public class InventoryService implements InventoryApi {
 
         Instant now = Instant.now(clock);
         BranchInventoryEntity inv = lockOrCreateInventoryRow(branchId, productId, now);
+        if (quantityDelta > 0 && !inv.canAddAvailableStock(quantityDelta)) {
+            throw quantityTooLarge(quantityDelta, productId);
+        }
         if (inv.getAvailableStock() + quantityDelta < 0) {
             throw FlowerChainException.conflict(
                     "INVENTORY_INSUFFICIENT_STOCK",
@@ -725,15 +728,19 @@ public class InventoryService implements InventoryApi {
         return PageResponse.of(filtered, page, size);
     }
 
-    /** Adds inbound stock, rejecting a quantity that would overflow the row's stock counter (BUG-005). */
+    /** Adds inbound stock, rejecting a quantity that would overflow the row's stock counters (BUG-005). */
     private static void addReceivedStock(BranchInventoryEntity inv, int quantity, Instant now) {
         if (!inv.canAddAvailableStock(quantity)) {
-            throw FlowerChainException.badRequest(
-                    "QUANTITY_TOO_LARGE",
-                    "Received quantity " + quantity + " would take available stock for product "
-                            + inv.getProductId() + " above the supported maximum of " + Integer.MAX_VALUE + ".");
+            throw quantityTooLarge(quantity, inv.getProductId());
         }
         inv.addAvailableStock(quantity, now);
+    }
+
+    private static FlowerChainException quantityTooLarge(int quantity, UUID productId) {
+        return FlowerChainException.badRequest(
+                "QUANTITY_TOO_LARGE",
+                "Quantity " + quantity + " would take on-hand stock for product " + productId
+                        + " above the supported maximum of " + Integer.MAX_VALUE + ".");
     }
 
     private BranchInventoryEntity lockOrCreateInventoryRow(UUID branchId, UUID productId, Instant now) {
