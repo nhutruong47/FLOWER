@@ -10,12 +10,12 @@
 | BUG-001 | Checkout with an empty bag still offered order submission | MEDIUM | Engineering, TASK-018 (2026-12-01) | `REQ-005`, `FR-021`, TASK-018 | CLOSED |
 | BUG-002 | Document numbers allocated inside the application process could collide | HIGH | Engineering, TASK-018 (2026-12-01) | `REQ-005`, `REQ-015`, `FR-018`, `FR-020`, `FR-021`, TASK-018 | CLOSED |
 | BUG-003 | Simultaneous dispatch or receipt of one transfer could change stock twice | HIGH | Engineering, TASK-018 (2026-12-01) | `REQ-008`, `REQ-011`, `REQ-015`, `FR-018`, TASK-018 | CLOSED |
-| BUG-004 | Backend CI never ran the PostgreSQL integration tests | HIGH | Claude (QA), TASK-020 (2026-12-02) | `DEC-015`, TASK-018 | VERIFYING |
-| BUG-005 | A very large received quantity overflows the stock counter and returns 500 | LOW | Claude (QA), TASK-022 (2026-12-02) | `REQ-007`, `FR-015`, `FR-018`, `B23`, TASK-022 | VERIFYING |
-| BUG-006 | Concurrent duplicate payment webhooks get HTTP 500 | CRITICAL | Claude (QA), TASK-024 (2026-12-02) | `REQ-010`, `FR-026`, TASK-024 | VERIFYING |
+| BUG-004 | Backend CI never ran the PostgreSQL integration tests | HIGH | Claude (QA), TASK-020 (2026-12-02) | `DEC-015`, TASK-018 | CLOSED |
+| BUG-005 | A very large received quantity overflows the stock counter and returns 500 | LOW | Claude (QA), TASK-022 (2026-12-02) | `REQ-007`, `FR-015`, `FR-018`, `B23`, TASK-022 | CLOSED |
+| BUG-006 | Concurrent duplicate payment webhooks get HTTP 500 | CRITICAL | Claude (QA), TASK-024 (2026-12-02) | `REQ-010`, `FR-026`, TASK-024 | CLOSED |
 | BUG-007 | Two different captured payments for one order can both be recorded (suspected) | CRITICAL | security-reviewer, BUG-006 review (2026-12-02) | `REQ-010`, `FR-025`, `FR-026` | OPEN |
 | BUG-008 | A later webhook for an already recorded transaction is acknowledged and dropped | CRITICAL | security-reviewer, BUG-006 review (2026-12-02) | `REQ-010`, `FR-026` | OPEN |
-| BUG-009 | Every prerendered storefront page contained the homepage | MEDIUM | Claude, TASK-026 (2026-12-02) | `FR-009`, `NFR-002`, TASK-026 | VERIFYING |
+| BUG-009 | Every prerendered storefront page contained the homepage | MEDIUM | Claude, TASK-026 (2026-12-02) | `FR-009`, `NFR-002`, TASK-026 | CLOSED |
 
 Entries BUG-001 to BUG-003 were logged on 2026-12-02 (TASK-020) from the TASK-018 records in TASKS.md and PROGRESS.md. Their steps are reconstructed from those records, and their severities were assigned by QA and have not been reviewed yet.
 
@@ -61,6 +61,7 @@ Entries BUG-001 to BUG-003 were logged on 2026-12-02 (TASK-020) from the TASK-01
   2. Both passing runs spent only about 15 seconds in the verify step. The workflow now publishes the test totals and fails if Failsafe skipped any integration test (`5b39038`). Run `46800459241` then showed the **root cause**: `Tests run: 6, Skipped: 6`. Testcontainers 1.20.5, managed by Spring Boot 3.4.3, reported "Could not find a valid Docker environment" although `docker info` succeeded. `FlowerChainPostgreSqlIT` uses `@Testcontainers(disabledWithoutDocker = true)`, so it skipped silently and the job was green.
   3. Fix: `<testcontainers.version>1.21.4</testcontainers.version>` in `backend/pom.xml` (`f7a0baa`). 1.21.4 is the release that "makes version 1.21.x work with recent Docker Engine changes" (default Docker API version 1.44, testcontainers-java#11216). Test scope only; no new dependency.
 - Fix verified by: CI run `46800967777` (2026-12-02): unit 12 run, 0 failures; integration 6 run, 0 failures, **0 skipped**; verify step 52 seconds. Moves to CLOSED when `fix/BUG-004-backend-ci` is merged and `main`'s Backend CI shows the same totals.
+- Closed: Merged to `main` in `4635fb0` (2026-12-02, merged locally by another session without a pull request, then pushed). `main` Backend CI run `46830178384`: unit 47 run, integration 22 run, 0 failures, **0 skipped**.
 - Note for TASK-021 (Spring Boot 4.2 reconciliation): keep the skipped-test guard in `backend-ci.yml`, and make sure the Testcontainers version used there includes the Docker API fix (1.21.4+, or 2.0.2+).
 
 ### BUG-005: A very large received quantity overflows the stock counter and returns 500
@@ -75,6 +76,7 @@ Entries BUG-001 to BUG-003 were logged on 2026-12-02 (TASK-020) from the TASK-01
 - Fixed on branch `fix/BUG-005-stock-overflow` (`678e1cb`, `ff0a79f`): on-hand stock (available + reserved) may not exceed `Integer.MAX_VALUE`. Goods receipts, transfer receipts and positive stocktake adjustments that would exceed it get `400 QUANTITY_TOO_LARGE`, with no stock change and no movement row. Because reserved stock is counted, releasing a reservation can no longer overflow (found by the security review).
 - Security review (security-reviewer, 2026-12-02): first pass APPROVE WITH NOTES; its notes 3 and 4 are fixed in `ff0a79f`; second pass APPROVE. Rows that already exceed the limit cannot exist yet, because nothing is in production.
 - Fix verified by: `TEST-028` (overflow case enabled, plus 4 on-hand-stock cases) and `TEST-029`. `sh ./mvnw -o -B test` (2026-12-02): 46 run, 0 failures, 0 skipped. Moves to CLOSED when merged.
+- Closed: Merged to `main` in `4635fb0` (2026-12-02, merged locally by another session without a pull request, then pushed). `main` Backend CI run `46830178384`: unit 47 run, integration 22 run, 0 failures, **0 skipped**.
 - Follow-ups (not blocking): a PostgreSQL test that a rejected multi-line receipt rolls back its header, lines and movements; a rejected receipt still uses up a receipt number from the sequence; the 400 has no per-field `errors` map.
 
 BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale above. Online payment is not live yet (`BLK-003`: the live slice is cash on delivery), so they block enabling online payment, not the COD slice.
@@ -89,6 +91,7 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
 - Fix (branch `fix/TASK-023-postgresql-scenarios`, `fb915ad`, `0ee0899`): the signature and payload checks run outside any transaction, and the database work runs through `TransactionOperations`. On a unique-constraint failure that transaction rolls back; the delivery is acknowledged if the event or the transaction is then found committed, and any other integrity error is rethrown. The payment insert is flushed, so a duplicate transaction ID also fails inside the transaction.
 - Security review (security-reviewer, 2026-12-02): APPROVE WITH NOTES. The signature is still checked before any database access, and a rolled-back duplicate publishes nothing. Note 1 and note 2 are older defects, logged as `BUG-007` and `BUG-008`. Note 3 (flush the payment insert) and note 4 (assert one PAID transition and one audit entry) are done in `0ee0899`. Note 5 (the unsupported-provider error repeats the path value) is unchanged.
 - Fix verified by: `TEST-012`. The concurrent case failed in CI run `46804098700` (before the fix) and passed in run `46805025297` (`fb915ad`: 13 unit, 22 integration, 0 skipped). The unit test `test012_duplicateRejectedByTheUniqueConstraintIsAcknowledgedButOtherIntegrityErrorsAreNot` covers the acknowledge-or-rethrow decision; it uses mocks, so it cannot reproduce the rollback itself. Moves to CLOSED when merged.
+- Closed: Merged to `main` in `4635fb0` (2026-12-02, merged locally by another session without a pull request, then pushed). `main` Backend CI run `46830178384`: unit 47 run, integration 22 run, 0 failures, **0 skipped**.
 
 ### BUG-007: Two different captured payments for one order can both be recorded (suspected)
 - Severity: CRITICAL (payments). **SUSPECTED**: found by reading the code, not reproduced yet.
@@ -117,6 +120,7 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
 - Actual: both contained the homepage hero ("Flowers for the occasion."). `StorefrontApp` set its path to `/` whenever `window` was undefined and ignored `initialPath`, which the prerender passes.
 - Fix (branch `feat/TASK-026-storefront-landing`, `46031e0`): on the server the path comes from `initialPath`.
 - Fix verified by: `TEST-031`: 2 of 3 cases fail with the old line and all 3 pass with the fix; after `npm run build`, `/branches` holds the shop list and no hero. Moves to CLOSED when merged.
+- Closed: Merged to `main` in `4635fb0` (2026-12-02, merged locally by another session without a pull request, then pushed). `main` Frontend CI run `46830178322` passed.
 
 ## Template
 

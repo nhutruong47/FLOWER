@@ -102,7 +102,7 @@ Every new task must specify:
       Evidence: `TEST-030`, `TEST-031`, and browser checks in Chrome 158 and Edge 110 (no scroll timelines) at 1440 px and 390 px. Both widths had no horizontal overflow. The only console error was `/favicon.ico` 404, which predates this change.
     - [x] Build and tests (`frontend/`): `npm run typecheck` exit 0; `npm run build` exit 0; `npx vitest run` 21 run, 17 passed, 4 failed. The 4 failures are the same as before this change (google-ads ×3, live-delivery-order ×1, Node 26 on this machine).
     - [x] Frontend CI passes on the branch. Evidence: Frontend CI run `46822831318` and Backend CI run `46822831319` (2026-12-02, `f8867ea`): both succeeded.
-  - [ ] Owner reviews the copy and the look; merged through a pull request.
+  - [ ] Owner reviews the copy and the look; merged through a pull request. Merged into `main` in `4635fb0` on 2026-12-02 by another session, locally and without a pull request; `main` CI passed (Frontend run `46830178322`). The owner review is still open. On `main`, TASK-030's 3D motion (card tilt on hover, cards flipping in on a page change) overrides this task's flat card lift; the owner chooses which stays.
 - **Test cases:** `TEST-030`, `TEST-031`, `TEST-032`.
 - **Notes:**
   - The display font, Instrument Serif, has no Vietnamese glyphs: "Đ", "ư" and "ơ" fall back to another font. Shop names therefore use DM Sans. If `B7` makes Vietnamese a storefront language, the display font has to change.

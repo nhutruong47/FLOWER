@@ -2,6 +2,17 @@
 
 Newest entries first. Each entry gives the date, what was done (with task IDs), the evidence, and what's next.
 
+## 2026-12-02: Fix branches merged into main; PostgreSQL tests run on main
+
+- Another session merged `fix/BUG-004-backend-ci`, `chore/TASK-022-boundary-tests`, `fix/BUG-005-stock-overflow`, `fix/TASK-023-postgresql-scenarios` and `feat/TASK-026-storefront-landing` into `main` (`4635fb0`). The merges were made locally, without pull requests, and pushed.
+- Checked the merged state separately (Claude, worktree at `4635fb0`):
+  - Frontend: typecheck and build pass. `npx vitest run`: 28 run, 24 passed; the 4 failures are the same 4 as before (Node 26 on this machine).
+  - Backend: `mvnw -o -B test` 47 run, 0 failures.
+  - `main` CI: Frontend run `46830178322` and Backend run `46830178384` passed. Backend ran 47 unit and 22 integration tests: 0 failures, 0 skipped.
+- Closed `BUG-004`, `BUG-005`, `BUG-006` and `BUG-009`.
+- Found: TASK-030 (3D storefront motion, committed straight to `main`) overrides TASK-026's card hover. Coming back to the homepage now reloads its bouquets and resets the chosen shop, because the page area is remounted. The owner decides which motion stays.
+- Next: owner review of the landing page and the motion decision; `B24`; test strategy A11 to A13.
+
 ## 2026-12-02: Admin menu in Vietnamese (TASK-031)
 
 - The admin menu (6 steps, 15 pages), page titles and descriptions, role names, header controls, step bar and "Giao hàng trực tiếp" are now in Vietnamese and marked `lang="vi"`.
