@@ -76,9 +76,9 @@ export function createApiClient(config: ApiClientConfig = {}) {
     if (!response.ok) {
       const problem = (json as ProblemDetail) ?? {
         type: "https://flowerchain.com/problems/http-error",
-        title: "Yêu cầu không thành công",
+        title: response.statusText || "Request failed",
         status: response.status,
-        detail: "Máy chủ trả về lỗi.",
+        detail: "The server returned an error response.",
         timestamp: new Date().toISOString(),
       };
       throw new ApiProblemError(problem);
