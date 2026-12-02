@@ -29,6 +29,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -38,6 +39,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class OrderService implements OrderApi {
 
     private static final BigDecimal DEFAULT_DELIVERY_FEE = new BigDecimal("35000.00");
+    // A confirmed total is a plain amount that fits numeric(19, 2). Exponent forms such as "1e4000000" are
+    // refused before parsing: BigDecimal would build every digit and hold a CPU for seconds (BUG-014).
+    private static final Pattern PLAIN_AMOUNT = Pattern.compile("[0-9]{1,17}(\\.[0-9]{1,2})?");
 
     private final OrderRepository orderRepository;
     private final OrderLineRepository orderLineRepository;
@@ -253,12 +257,11 @@ public class OrderService implements OrderApi {
         BigDecimal totalAmount = itemsSubtotal.add(deliveryFee).subtract(discountAmount);
 
         if (confirmedTotalAmount != null && !confirmedTotalAmount.isBlank()) {
-            BigDecimal confirmed;
-            try {
-                confirmed = new BigDecimal(confirmedTotalAmount.trim()).setScale(2, RoundingMode.HALF_UP);
-            } catch (NumberFormatException e) {
+            String plainTotal = confirmedTotalAmount.trim();
+            if (!PLAIN_AMOUNT.matcher(plainTotal).matches()) {
                 throw FlowerChainException.badRequest("INVALID_CONFIRMED_TOTAL", "Invalid confirmedTotalAmount format.");
             }
+            BigDecimal confirmed = new BigDecimal(plainTotal).setScale(2, RoundingMode.HALF_UP);
             if (confirmed.compareTo(totalAmount) != 0) {
                 throw FlowerChainException.conflict(
                         "ORDER_PRICE_MISMATCH",
@@ -802,7 +805,14 @@ public class OrderService implements OrderApi {
                 throw FlowerChainException.badRequest(
                         "INVALID_ORDER_ITEM", "Each order item must specify a productId and a positive quantity.");
             }
-            map.merge(item.productId(), item.quantity(), Integer::sum);
+            // Lines for the same product are merged. Integer::sum would wrap round to a negative quantity,
+            // which the stock check skips (BUG-015); B23 sets no business maximum, so only overflow is refused.
+            try {
+                map.merge(item.productId(), item.quantity(), Math::addExact);
+            } catch (ArithmeticException tooLarge) {
+                throw FlowerChainException.badRequest(
+                        "INVALID_ORDER_ITEM", "The quantities for one product add up to more than can be ordered.");
+            }
         }
         return map;
     }
