@@ -58,6 +58,7 @@ Every new task must specify:
 | TASK-023 | One-double-click local run (`run-local.bat`) and README run/test guide, taken from the reference project before deleting it | Post-demo hardening | Orchestrator | CODE_REVIEW | DEC-027 |
 | TASK-024 | PostgreSQL test per baseline case, asserting the whole scenario (test strategy A3, A4, A11) | Post-demo hardening | qa-engineer | CODE_REVIEW | TASK-020, BUG-004 fix |
 | TASK-025 | Local sample data: branches, catalog, branch prices, stock and demo accounts (dev databases only) | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-023 |
+| TASK-026 | Storefront landing page: add the delivery steps and the live shop directory to the homepage (UI spec §2.1, screens 3 and 4) | Post-demo delivery | frontend-developer | IN_PROGRESS | TASK-015, TASK-019 |
 
 ## Details
 
