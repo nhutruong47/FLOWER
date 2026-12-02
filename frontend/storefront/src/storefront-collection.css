@@ -145,6 +145,7 @@
 .shop-product-save {
   position: absolute;
   inset: 0.65rem 0.65rem auto auto;
+  z-index: 3;
   display: grid;
   width: 44px;
   height: 44px;
@@ -255,10 +256,6 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .shop-product:hover {
-    transform: translateY(-2px);
-  }
-
   .shop-product:hover .shop-product-photo img {
     transform: scale(1.03);
   }
@@ -268,7 +265,7 @@
   }
 
   .shop-product-save:hover {
-    transform: translateY(-1px);
+    transform: scale(1.06);
   }
 
   .shop-product-save:hover:not([aria-pressed="true"]),
