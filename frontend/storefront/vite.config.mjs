@@ -36,7 +36,8 @@ export default defineConfig(({ mode }) => ({
   server: {
     port: 5173,
     proxy: {
-      "/api": "http://localhost:8080",
+      // Backend address for the dev server. run-local.bat overrides it because port 8080 can be taken (TASK-023).
+      "/api": process.env.FLOWERCHAIN_API_PROXY_TARGET ?? "http://localhost:8080",
     },
   },
 }));

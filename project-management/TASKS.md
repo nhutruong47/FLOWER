@@ -55,6 +55,7 @@ Every new task must specify:
 | TASK-019 | First live storefront checkout: COD delivery | Post-demo delivery | Frontend / Backend / QA | TESTING | Existing order and delivery APIs; REQ-018 |
 | TASK-020 | Test strategy draft: apply the seven ISTQB principles and record test-suite gaps | Post-demo hardening | qa-engineer | CODE_REVIEW | – |
 | TASK-022 | Quantity and stock boundary unit tests (`TEST-027`, `TEST-028`) | Post-demo hardening | qa-engineer | CODE_REVIEW | TASK-020 |
+| TASK-023 | One-double-click local run (`run-local.bat`) and README run/test guide, taken from the reference project before deleting it | Post-demo hardening | Orchestrator | CODE_REVIEW | DEC-027 |
 
 ## Details
 
@@ -262,3 +263,26 @@ Every new task must specify:
   - [x] AC1: Multi-stage non-root backend Dockerfile, Nginx frontend Dockerfile, `docker-compose.yml` (with PostgreSQL 16 healthcheck), and GitHub Actions workflows exist and match project conventions. Evidence: files verified and `git diff --check` clean.
   - [x] AC2: `docs/deployment/README.md` documents environment variables, secrets policy, build/test commands, and the go-live backup/restore checklist.
 - **Test Cases:** `git diff --check` (`PASS`), `test-protect-secrets.sh` (`27/27 PASS`).
+
+### TASK-023: One-double-click local run and README run guide
+- **Objective:** let the owner start the whole app on this Windows machine with one double-click, as the reference project `THAMKHAO/` (Software Engineer Academy, `run.bat`) did, then remove the reference folder.
+- **Scope:**
+  - Included: `run-local.bat` (PostgreSQL, backend, storefront and admin, then open the browser); a README section on running the app and the tests; a dev-server proxy target that can be overridden.
+  - Not included: demo seed data; fixing the 4 failing frontend unit tests (see Notes).
+- **Dependencies:** DEC-015 (no local Docker), DEC-027 (portable PostgreSQL).
+- **Files affected:** `run-local.bat` (new), `README.md`, `frontend/storefront/vite.config.mjs`, `frontend/admin/vite.config.ts`.
+- **Acceptance criteria**
+  - [x] One run starts everything and the apps reach the backend. Evidence (2026-12-02): `run-local.bat`:
+    - started the backend in 20 s, `/actuator/health` → `{"status":"UP"}`;
+    - storefront `:5173` → 200 and admin `:5174` → 200;
+    - `GET :5173/api/v1/storefront/branches` through the proxy → 200 `[]`;
+    - `GET :5174/api/v1/admin/branches` without a token → 401.
+  - [x] Works when port 8080 is taken. Port 8080 on this machine is held by `AgentService.exe` (a Windows service), so the backend defaults to 18080. `FC_BACKEND_PORT` changes it, and the script stops with a message if the port is busy.
+  - [x] No secrets printed or committed. The password comes from the user environment variable `SPRING_DATASOURCE_PASSWORD`.
+  - [x] The dev database is separate from older branch work: `flowerchain_dev` was created (owner `flowerchain`). Evidence: Flyway applied 10 migrations, `v202612020100`.
+  - [x] Frontend type check still passes after the proxy change. Evidence: `npm run typecheck` → exit 0.
+  - [x] The reference project is removed without losing anything. Evidence: its git repository (`nhutruong47/TAILIEU`) was clean with 0 unpushed commits. Its only local-only file, `data/academy.db` (learning progress, git-ignored), was copied to `C:\Users\truongthainhu\Downloads\TAILIEU-data-backup\academy.db` and compared byte for byte before `THAMKHAO/` was deleted at the owner's request.
+- **Test cases:** manual run above (documentation and tooling task).
+- **Notes:**
+  - `npx vitest run` fails 4 of 9 tests (`google-ads.test.ts` ×3, `live-delivery-order.test.tsx` ×1) on this machine, both with and without this change. Vitest does not read the Vite configs, so these failures already exist on `main`. Frontend CI (Node 22) passed on `31daf77`; this machine runs Node 26.
+  - The backend window runs `.\mvnw.cmd`, because `cmd` may not search the current folder (`NoDefaultCurrentDirectoryInExePath=1`).

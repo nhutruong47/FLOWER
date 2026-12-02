@@ -2,6 +2,25 @@
 
 Newest entries first. Each entry gives the date, what was done (with task IDs), the evidence, and what's next.
 
+## 2026-12-02: One-double-click local run; reference project removed (TASK-023)
+
+- Compared the reference project `THAMKHAO/` (Software Engineer Academy: Python, SQLite, plain JavaScript) with FlowerChain. FlowerChain is ahead in security, database rules, tests and documentation. The reference was ahead in two places:
+  - a one-double-click start (`run.bat`);
+  - a plain README section on how to run the app and the tests.
+- Took over both ideas:
+  - `run-local.bat` starts PostgreSQL, the backend (port 18080), the storefront and the admin app, then opens the browser;
+  - README sections "Run the app locally" and "Run the tests".
+- Its code was not copied, because the language and the business are different.
+- Evidence and notes are in TASK-023. The script worked end to end on this machine:
+  - the backend was healthy in 20 s;
+  - both apps answered 200;
+  - the API proxy worked.
+- Found while testing:
+  - port 8080 is held by `AgentService.exe`;
+  - 4 frontend unit tests fail locally on Node 26 (they also fail without this change).
+- Deleted `THAMKHAO/` at the owner's request. Its repository was clean and pushed; the learning-progress database was backed up outside the project.
+- Next: owner double-clicks `run-local.bat`; add demo data so the live storefront is not empty.
+
 ## 2026-12-02: PostgreSQL tests run in CI for the first time; stock overflow fixed (BUG-004, BUG-005)
 
 - Owner answered `B23`: (a) no limit beyond available stock. Owner chose to commit documentation to `main` and push the test branch (`dbd01bd` on `main`; `chore/TASK-022-boundary-tests` at `063680a`).
