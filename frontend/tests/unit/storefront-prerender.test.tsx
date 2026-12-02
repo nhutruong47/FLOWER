@@ -9,6 +9,11 @@ describe("TEST-031: each prerendered storefront page renders its own route", () 
     expect(markup).toContain("Flowers for");
     expect(markup).toContain("How delivery <em>works</em>");
     expect(markup).toContain("Our flower <em>shops</em>");
+    expect(markup).toContain("Bouquets in <em>stock now</em>");
+    expect(markup).toContain("Questions before you <em>order</em>");
+    expect(markup).toContain("data-testid=\"landing-closing\"");
+    // The hero enters from the prerendered page, before any script runs.
+    expect(markup).toMatch(/<section class="shop-hero"[^>]*data-enter=""/);
   });
 
   it("renders the shop directory, not the homepage, at /branches", () => {

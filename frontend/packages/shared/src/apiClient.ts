@@ -72,7 +72,9 @@ export function createApiClient(config: ApiClientConfig = {}) {
   }
 
   return {
-    get: <T>(path: string) => request<T>(path, { method: "GET" }),
+    // An optional signal lets a caller cancel a read whose answer is no longer wanted.
+    get: <T>(path: string, options: { signal?: AbortSignal } = {}) =>
+      request<T>(path, { method: "GET", signal: options.signal }),
     post: <T>(path: string, body?: unknown, idempotencyKey?: string) =>
       request<T>(
         path,

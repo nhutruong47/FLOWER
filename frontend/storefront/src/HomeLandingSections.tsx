@@ -1,8 +1,7 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { createApiClient, StateFeedbackBlock, type PublicBranchResponse } from "@flowerchain/shared";
+import type { CSSProperties, ReactNode } from "react";
+import { StateFeedbackBlock, type PublicBranchResponse } from "@flowerchain/shared";
+import { useLiveBranches, type Load, type LiveBranches } from "./liveStorefront";
 import "./storefront-landing.css";
-
-const publicApi = createApiClient({ sameOriginOnly: true });
 
 // Only facts that the live cash-on-delivery checkout already does (REQ-005, REQ-014, REQ-016, REQ-018).
 // No delivery times or fees are promised here: those are not decided yet.
@@ -38,41 +37,25 @@ export function DeliveryStepsSection({ action }: { action: ReactNode }) {
   );
 }
 
-type ShopsState =
-  | { status: "loading" }
-  | { status: "ready"; branches: PublicBranchResponse[] }
-  | { status: "error" };
-
-/** Shop directory. Loads the live public branch list unless fixed branches (demo mode) are given. */
+/**
+ * Shop directory. Shows fixed branches (demo mode), or a live list the page already loads (`source`),
+ * or loads the live public branch list itself.
+ */
 export function FlowerShopsSection({
   branches: fixedBranches,
+  source,
   variant = "home",
 }: {
   branches?: readonly PublicBranchResponse[];
+  source?: LiveBranches;
   variant?: "home" | "page";
 }) {
-  const [state, setState] = useState<ShopsState>({ status: "loading" });
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    if (fixedBranches) return;
-    let active = true;
-    publicApi.get<PublicBranchResponse[]>("/storefront/branches")
-      .then((branches) => {
-        if (active) setState({ status: "ready", branches: Array.isArray(branches) ? branches : [] });
-      })
-      .catch(() => {
-        if (active) setState({ status: "error" });
-      });
-    return () => {
-      active = false;
-    };
-  }, [fixedBranches, attempt]);
-
-  const shops: ShopsState = fixedBranches ? { status: "ready", branches: [...fixedBranches] } : state;
+  const own = useLiveBranches(!fixedBranches && !source);
+  const live = source ?? own;
+  const shops: Load<PublicBranchResponse[]> = fixedBranches ? { status: "ready", data: [...fixedBranches] } : live.state;
   const Title = variant === "page" ? "h1" : "h2";
   const ShopName = variant === "page" ? "h2" : "h3";
-  const cities = shops.status === "ready" ? new Set(shops.branches.map((branch) => branch.city)).size : 0;
+  const cities = shops.status === "ready" ? new Set(shops.data.map((branch) => branch.city)).size : 0;
 
   return (
     <section
@@ -86,9 +69,9 @@ export function FlowerShopsSection({
           <Title id="shop-locations-title">Our flower <em>shops</em></Title>
           <p>Find a FlowerChain shop near you.</p>
         </div>
-        {shops.status === "ready" && shops.branches.length > 0 && (
+        {shops.status === "ready" && shops.data.length > 0 && (
           <p className="shop-locations-count">
-            {shops.branches.length} {shops.branches.length === 1 ? "shop" : "shops"} in {cities} {cities === 1 ? "city" : "cities"}
+            {shops.data.length} {shops.data.length === 1 ? "shop" : "shops"} in {cities} {cities === 1 ? "city" : "cities"}
           </p>
         )}
       </div>
@@ -100,18 +83,15 @@ export function FlowerShopsSection({
           title="Shops unavailable"
           message="We could not load our shops. Please try again."
           actionLabel="Try again"
-          onAction={() => {
-            setState({ status: "loading" });
-            setAttempt((value) => value + 1);
-          }}
+          onAction={live.retry}
         />
       )}
-      {shops.status === "ready" && shops.branches.length === 0 && (
+      {shops.status === "ready" && shops.data.length === 0 && (
         <p className="shop-locations-note">Our shop list will appear here soon.</p>
       )}
-      {shops.status === "ready" && shops.branches.length > 0 && (
+      {shops.status === "ready" && shops.data.length > 0 && (
         <ul className="shop-locations-list">
-          {shops.branches.map((branch) => (
+          {shops.data.map((branch) => (
             <li key={branch.id} className="shop-locations-item" data-testid="landing-shop">
               <ShopName className="shop-locations-name">{branch.name}</ShopName>
               <p>{[branch.streetAddress, branch.district, branch.city].filter(Boolean).join(", ")}</p>
@@ -123,6 +103,59 @@ export function FlowerShopsSection({
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+// Answers state only what the live cash-on-delivery checkout does (REQ-004, REQ-014, REQ-018).
+const questions = [
+  ["How do I pay?", "In cash, when your flowers arrive. We don't take payment online."],
+  ["Which shop prepares my order?", "The nearest FlowerChain shop that has every item you chose in stock. You see its name before you place the order."],
+  ["Why can prices differ between shops?", "Each of our shops has its own prices. Your total uses the prices of the shop that prepares your order, and you confirm it before you order."],
+  ["Is there a delivery fee?", "Any delivery fee is shown with your total before you place the order."],
+  ["Do I need an account?", "Yes. You sign in or create an account before you get a delivery quote."],
+] as const;
+
+/** Every answer is shown open: nothing to expand, nothing that animates height. */
+export function OrderQuestionsSection() {
+  return (
+    <section className="shop-wrap shop-faq" aria-labelledby="shop-faq-title" data-testid="landing-faq">
+      <div className="shop-section-head">
+        <div>
+          <h2 id="shop-faq-title">Questions before you <em>order</em></h2>
+          <p>Paying, prices and the shop that prepares your flowers.</p>
+        </div>
+      </div>
+      <ul className="shop-faq-list">
+        {questions.map(([question, answer]) => (
+          <li key={question} className="shop-faq-item">
+            <h3>{question}</h3>
+            <p>{answer}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const statement = "Flowers from our own shops, paid for in cash at your door.".split(" ");
+
+/**
+ * The closing statement. Its words light up from muted to ink as the section scrolls through the
+ * screen (CSS scroll-driven animation, colour only). Without support, without CSS animation or with
+ * reduced motion, the statement simply stands in ink.
+ */
+export function ClosingSection({ action }: { action: ReactNode }) {
+  return (
+    <section className="shop-closing" aria-labelledby="shop-closing-title" data-moment="word-highlight" data-testid="landing-closing">
+      <div className="shop-wrap shop-closing-inner">
+        <h2 id="shop-closing-title" className="shop-closing-statement">
+          {statement.map((word, index) => (
+            <span key={index} style={{ "--i": index } as CSSProperties}>{word}{index < statement.length - 1 ? " " : ""}</span>
+          ))}
+        </h2>
+        <div className="shop-closing-action">{action}</div>
+      </div>
     </section>
   );
 }

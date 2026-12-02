@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type AnchorHTMLAttributes } from "react";
+import { useEffect, useMemo, useState, type AnchorHTMLAttributes, type ReactNode } from "react";
 import {
   Button,
   calculateDemoOrderQuote,
@@ -19,7 +19,9 @@ import {
   StorefrontProductResponse,
 } from "@flowerchain/shared";
 import { FloralHeroArtwork } from "./FloralHeroArtwork";
-import { DeliveryStepsSection, FlowerShopsSection } from "./HomeLandingSections";
+import { LiveCollectionSection, type OrderLinkRenderer } from "./HomeCollection";
+import { ClosingSection, DeliveryStepsSection, FlowerShopsSection, OrderQuestionsSection } from "./HomeLandingSections";
+import { useLiveBranches } from "./liveStorefront";
 import { LiveDeliveryOrder } from "./LiveDeliveryOrder";
 import { StorefrontAdsPreferences } from "./StorefrontAdsPreferences";
 import { copyGoogleAdsClickIds, isGoogleAdsConfigured, trackGoogleAdsCallClick } from "./googleAds";
@@ -83,6 +85,21 @@ function ShopLink({ path, onFollow, ...attributes }: Omit<AnchorHTMLAttributes<H
         onFollow(event.currentTarget);
       }}
     />
+  );
+}
+
+let heroHasEntered = false;
+
+/** The hero enters once a visit: on its first render, not again when the visitor comes back to the homepage. */
+function HomeHero({ children }: { children: ReactNode }) {
+  const [enter] = useState(() => !heroHasEntered);
+  useEffect(() => {
+    heroHasEntered = true;
+  }, []);
+  return (
+    <section className="shop-hero" aria-labelledby="shop-hero-title" data-enter={enter ? "" : undefined}>
+      {children}
+    </section>
   );
 }
 
@@ -343,6 +360,7 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
   const isLiveOrder = route === "order-delivery" || (!demoMode && (route === "cart" || route === "checkout"));
   const isPublicPage = getStorefrontSeo(pathname).path !== null;
   const links = demoMode ? demoStorefrontLinks : storefrontLinks;
+  const homeShops = useLiveBranches(route === "home" && !demoMode);
   const [selectedBranchId, setSelectedBranchId] = useState<string>(DEMO_BRANCHES[0].id);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -597,6 +615,12 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
     />
   );
 
+  const renderOrderLink: OrderLinkRenderer = ({ className, label, children }) => (
+    <ShopLink path="/order-delivery" className={className} aria-label={label} onFollow={() => setRoute("order-delivery")}>
+      {children}
+    </ShopLink>
+  );
+
   function renderProducts(products: StorefrontProductResponse[]) {
     return products.map((product) => (
       <ProductBouquetCard
@@ -721,15 +745,15 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
 
         {route === "home" && (
           <>
-            <section className="shop-hero" aria-labelledby="shop-hero-title" data-enter>
+            <HomeHero>
               <div className="shop-wrap shop-hero-inner">
                 <div className="shop-hero-copy">
-                  <p className="shop-hero-location">Ho Chi Minh City</p>
+                  <p className="shop-hero-location">Cash on delivery</p>
                   <h1 id="shop-hero-title">
                     <span className="shop-hero-line"><span>Flowers for</span></span>{" "}
                     <span className="shop-hero-line"><em>the occasion.</em></span>
                   </h1>
-                  <p className="shop-hero-description">Seasonal bouquets and arrangements in Ho Chi Minh City. Order for delivery and pay in cash when your flowers arrive.</p>
+                  <p className="shop-hero-description">Seasonal bouquets and arrangements from our own flower shops. Order for delivery and pay in cash when your flowers arrive.</p>
                   <div className="shop-hero-actions">
                     <ShopLink path="/order-delivery" className="fc-btn fc-btn-primary" onFollow={() => setRoute("order-delivery")}>
                       Order delivery <span aria-hidden="true">→</span>
@@ -741,18 +765,22 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                 </div>
                 <FloralHeroArtwork />
               </div>
-            </section>
+            </HomeHero>
 
-            <section className="shop-wrap shop-collection" aria-labelledby="shop-collection-title">
-              <div className="shop-section-head">
-                <div>
-                  <h2 id="shop-collection-title">The seasonal <em>collection</em></h2>
-                  <p>{demoMode ? "Choose a branch to see its prices and availability." : "Seasonal examples. Check live stock and prices before ordering."}</p>
+            {demoMode ? (
+              <section className="shop-wrap shop-collection" aria-labelledby="shop-collection-title">
+                <div className="shop-section-head">
+                  <div>
+                    <h2 id="shop-collection-title">The seasonal <em>collection</em></h2>
+                    <p>Choose a branch to see its prices and availability.</p>
+                  </div>
+                  {branchSelector}
                 </div>
-                {branchSelector}
-              </div>
-              <div className="shop-product-grid">{renderProducts(allBranchProducts)}</div>
-            </section>
+                <div className="shop-product-grid">{renderProducts(allBranchProducts)}</div>
+              </section>
+            ) : (
+              <LiveCollectionSection shops={homeShops} renderOrderLink={renderOrderLink} />
+            )}
 
             <DeliveryStepsSection
               action={
@@ -761,7 +789,9 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                 </ShopLink>
               }
             />
-            <FlowerShopsSection branches={demoMode ? DEMO_BRANCHES : undefined} />
+            <FlowerShopsSection branches={demoMode ? DEMO_BRANCHES : undefined} source={demoMode ? undefined : homeShops} />
+            <OrderQuestionsSection />
+            <ClosingSection action={renderOrderLink({ className: "fc-btn fc-btn-primary", children: <>Order delivery <span aria-hidden="true">→</span></> })} />
           </>
         )}
 
@@ -1648,7 +1678,7 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
           <div className="shop-footer-inner">
             <div className="shop-footer-brand">
               <StorefrontWordmark onClick={() => setRoute("home")} />
-              <p>Seasonal flowers in Ho Chi Minh City.</p>
+              <p>Seasonal flowers from our own shops.</p>
             </div>
             <nav className="shop-footer-links" aria-label="Storefront footer">
               {links.map(([target, label]) => (

@@ -8,6 +8,8 @@ import { AdminApp } from "../../admin/src/AdminApp";
 describe("FlowerChain UI Acceptance Criteria (UI-AC-01 to UI-AC-11)", () => {
   afterEach(() => window.history.replaceState(null, "", "/"));
   it("UI-AC-02 & TEST-019: Storefront updates branch prices and stock immediately when switching branches", () => {
+    // Demo data: outside demo mode the homepage shows live bouquets (TEST-032).
+    window.history.replaceState(null, "", "/?demo=1");
     render(<StorefrontApp />);
 
     // Default branch is District 1 Flagship Atelier (RRB-01 is 450,000 VND, 12 available)
