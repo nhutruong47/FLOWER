@@ -47,6 +47,6 @@ jobs:
             exit 1
           fi
           if grep -lE 'skipped="[1-9]' target/failsafe-reports/TEST-*.xml > skipped-its.txt; then
-            echo "::error title=Integration tests were skipped::$(cat skipped-its.txt | annotate)$(grep -hiE 'docker|testcontainers' maven-verify.log | tail -n 15 | annotate)"
+            echo "::error title=Integration tests were skipped::$(cat skipped-its.txt | annotate)$( { grep -h 'Testcontainers version' maven-verify.log; grep -h -A 12 'Could not find a valid Docker environment' maven-verify.log; } | tail -n 20 | annotate)"
             exit 1
           fi
