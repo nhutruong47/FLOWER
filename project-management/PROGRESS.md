@@ -2,6 +2,21 @@
 
 Newest entries first. Each entry gives the date, what was done (with task IDs), the evidence, and what's next.
 
+## 2026-12-02: Project clean-up (owner choices 1A, 2A, 3C, 4A)
+
+- Removed `.agents/` and `skills-lock.json` from the repository: 1,819 files, about 46 MB.
+  - They were byte-identical copies of the `hallmark` and `design-taste-frontend` skills in `.claude/skills/` (`diff -rq`: 0 differences).
+  - Claude Code reads `.claude/skills/`, and the design-taste Stop hook finds `gate.mjs` there first.
+  - To update either skill later, reinstall it with `npx skills`.
+- Deleted local branches `feat/TASK-017-payment-webhooks` (`2cbac75`) and `fix/TASK-018-backend-defects` (`8629943`); both are contained in the pushed `fix/TASK-014-backend-build`.
+- Deleted branch `chore/phase-1-foundation` (`d4210eb`, already merged into `main`) locally and on GitHub.
+- Removed the finished worktrees `.claude/worktrees/bug-004`, `task-022` and `task-023`, about 285 MB. Each one was clean and in sync with its pushed branch; the branches remain.
+  - `task-021` is kept: it has uncommitted reconciliation work.
+- Restored `.claude/hooks/scripts/protect-secrets.sh`, whose first line had two stray leading spaces. Self-test: 27 passed, 0 failed.
+- Dropped the old local database `flowerchain`. Only `flowerchain_dev` remains, and it is used by `run-local.bat`. The user variable `SPRING_DATASOURCE_URL` and `pgpass.conf` now point to `flowerchain_dev`; a login check succeeded.
+- Left `.claude/settings.json` uncommitted at the owner's request (option 3C). It holds local permission changes.
+- Kept `fix/TASK-014-backend-build` until TASK-021 has moved its work (Spring Boot 4.2, payments) onto `main`.
+
 ## 2026-12-02: One PostgreSQL test per baseline case; concurrent webhook bug fixed (TASK-024, BUG-006)
 
 - Corrected the test register first: 9 cases had been marked `PASSING` because a shared test method passed, although the method asserted only part of each scenario. They went back to `AUTOMATED`, and the register rule now says a pass proves only what it asserts.
