@@ -56,7 +56,24 @@ Double-click `run-local.bat` in the repository root. It:
 | Backend port | `18080`, because another program uses 8080 on some machines | `FC_BACKEND_PORT` |
 
 - **Stop:** close the three FlowerChain windows. Stop PostgreSQL with `run-local.bat stop`.
-- **The database starts empty:** the live storefront shows no branches or products until data is added. `http://localhost:5173/?demo=1` shows the demo pages.
+- **Sample data:** the script loads [backend/dev-data/sample-data.sql](backend/dev-data/sample-data.sql) into the dev database. It is safe to run again, and it is loaded only into a database whose name ends in `_dev`; set `FC_SKIP_SAMPLE_DATA=1` to skip it. The data:
+  - 4 branches: Quận 1, Quận 3 and Thủ Đức in TP. Hồ Chí Minh, and Hoàn Kiếm in Hà Nội;
+  - 4 categories and 8 products;
+  - different prices per branch;
+  - opening stock, recorded through goods receipts.
+
+  Every name, price and quantity is invented. The file is not a Flyway migration and is not packaged in the application jar.
+- **Demo accounts:** dev databases only. The password for every demo account is `FlowerDemo#2026`.
+
+  | Account | Use it in | Role |
+  |---|---|---|
+  | `owner@flowerchain.local` | Admin (`:5174`) | System owner, sees all branches |
+  | `quanly.q1@flowerchain.local` | Admin | Branch manager, Quận 1 only |
+  | `quanly.hn@flowerchain.local` | Admin | Branch manager, Hoàn Kiếm only |
+  | `giaohang.q1@flowerchain.local` | Admin | Delivery staff, Quận 1 |
+  | `khach@flowerchain.local` | Storefront (`:5173`) | Customer |
+
+  For a test delivery order in Quận 1, use latitude `10.773` and longitude `106.7005`. `http://localhost:5173/?demo=1` shows the static demo pages.
 - **After switching branches**, Flyway may refuse to start if the dev database holds migrations that the branch does not have. The dev database holds only test data, so recreate it: drop and create `flowerchain_dev` (owner `flowerchain`) with `psql -U postgres`.
 
 ## Run the tests

@@ -56,6 +56,7 @@ Every new task must specify:
 | TASK-020 | Test strategy draft: apply the seven ISTQB principles and record test-suite gaps | Post-demo hardening | qa-engineer | CODE_REVIEW | – |
 | TASK-022 | Quantity and stock boundary unit tests (`TEST-027`, `TEST-028`) | Post-demo hardening | qa-engineer | CODE_REVIEW | TASK-020 |
 | TASK-023 | One-double-click local run (`run-local.bat`) and README run/test guide, taken from the reference project before deleting it | Post-demo hardening | Orchestrator | CODE_REVIEW | DEC-027 |
+| TASK-025 | Local sample data: branches, catalog, branch prices, stock and demo accounts (dev databases only) | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-023 |
 
 ## Details
 
@@ -286,3 +287,28 @@ Every new task must specify:
 - **Notes:**
   - `npx vitest run` fails 4 of 9 tests (`google-ads.test.ts` ×3, `live-delivery-order.test.tsx` ×1) on this machine, both with and without this change. Vitest does not read the Vite configs, so these failures already exist on `main`. Frontend CI (Node 22) passed on `31daf77`; this machine runs Node 26.
   - The backend window runs `.\mvnw.cmd`, because `cmd` may not search the current folder (`NoDefaultCurrentDirectoryInExePath=1`).
+
+### TASK-025: Local sample data
+- **Objective:** the live storefront and admin app show real-looking data on a developer machine instead of empty lists.
+- **Scope:**
+  - Included:
+    - `backend/dev-data/sample-data.sql`: 4 branches, 4 categories, 8 products, 31 branch prices with deliberate gaps, opening stock through 4 goods receipts with 27 lines and 27 `GOODS_RECEIPT` movements, 4 staff accounts, 1 customer with an address;
+    - loading it from `run-local.bat`;
+    - 4 sample product images under `frontend/storefront/public/images/sample/`, copied from `frontend/packages/shared/src/assets/catalog/`;
+    - README.
+  - Not included: any Flyway migration (the data must never reach shared, staging or production databases).
+- **Dependencies:** TASK-023.
+- **Files affected:** `backend/dev-data/sample-data.sql` (new), `frontend/storefront/public/images/sample/*.webp` (new), `run-local.bat`, `README.md`.
+- **Acceptance criteria**
+  - [x] Dev databases only. The script loads the file only when the database name ends in `_dev` (`FC_SKIP_SAMPLE_DATA=1` skips it). The file sits outside `src/main/resources`, so the jar does not contain it.
+  - [x] Safe to run again. Evidence: loaded twice into `flowerchain_dev` with no errors and no duplicates. Counts: 4 branches, 4 staff, 4 roles, 3 assignments, 1 customer, 8 products, 31 prices, 27 inventory rows, 27 movements, 4 receipts, 27 receipt lines.
+  - [x] Stock changes are audited (REQ-008). Every seeded stock row has a goods receipt line and a `GOODS_RECEIPT` inventory movement; stock is only seeded where no inventory row exists yet.
+  - [x] Works end to end from an empty database. Evidence (2026-12-02), using `run-local.bat`:
+    - backend healthy in 22 s, then 27 movements seeded;
+    - storefront: 4 branches, 8 in-stock products at Quận 1 with VND prices, product image 200 `image/webp`;
+    - `owner@…` sees 4 branches and `quanly.q1@…` sees only `HCM-Q1` (REQ-011);
+    - customer `khach@…` got a quote at FlowerChain Quận 1 (935000.00) and placed COD order `ORD-2001` (201, CONFIRMED); Quận 1 rose stock went 20 → 18.
+- **Test cases:** manual end-to-end run above (development tooling task).
+- **Notes:**
+  - All names, addresses, prices and quantities are invented sample data, not business decisions. The quote included the 35000.00 placeholder delivery fee that is still waiting for B15a/B15b.
+  - The demo password `FlowerDemo#2026` is documented on purpose and works only in local dev databases.

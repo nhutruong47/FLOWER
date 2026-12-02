@@ -2,6 +2,8 @@
 rem FlowerChain: run the whole app locally with one double-click (TASK-023).
 rem   run-local.bat        start PostgreSQL, the backend and both frontend apps, then open the browser
 rem   run-local.bat stop   stop the local PostgreSQL server (close the other windows to stop the apps)
+rem Sample data (backend\dev-data\sample-data.sql) is loaded only into a database whose name ends in
+rem "_dev". Set FC_SKIP_SAMPLE_DATA=1 to skip it.
 rem No Docker and no admin rights needed (DEC-015, DEC-027). Secrets come from user environment
 rem variables and are never printed.
 setlocal
@@ -64,14 +66,27 @@ goto :wait
 
 :ready
 echo Backend da san sang: http://localhost:%FC_BACKEND_PORT%/actuator/health
+call :seed
 :open
 start "" http://localhost:5173
 start "" http://localhost:5174
 echo.
 echo Cua hang (storefront): http://localhost:5173   (che do demo: http://localhost:5173/?demo=1)
 echo Quan tri (admin):      http://localhost:5174
+echo Tai khoan mau (mat khau FlowerDemo#2026): owner@flowerchain.local, quanly.q1@flowerchain.local,
+echo   quanly.hn@flowerchain.local, giaohang.q1@flowerchain.local (quan tri); khach@flowerchain.local (khach hang)
 echo Dung: dong 3 cua so FlowerChain; tat PostgreSQL bang "run-local.bat stop".
 endlocal
+exit /b 0
+
+:seed
+if defined FC_SKIP_SAMPLE_DATA exit /b 0
+if /i not "%FC_DB:~-4%"=="_dev" (echo Bo qua du lieu mau: database "%FC_DB%" khong ket thuc bang _dev. & exit /b 0)
+echo Nap du lieu mau (chi cho database dev, chay lai nhieu lan van an toan)...
+set "PGPASSWORD=%SPRING_DATASOURCE_PASSWORD%"
+"%PG_BIN%\psql.exe" -h localhost -U %SPRING_DATASOURCE_USERNAME% -d %FC_DB% -v ON_ERROR_STOP=1 -q -f "backend\dev-data\sample-data.sql" >nul
+if errorlevel 1 echo CANH BAO: nap du lieu mau that bai. Xem thong bao loi o tren.
+set "PGPASSWORD="
 exit /b 0
 
 :fail

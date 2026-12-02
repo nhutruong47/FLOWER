@@ -2,6 +2,20 @@
 
 Newest entries first. Each entry gives the date, what was done (with task IDs), the evidence, and what's next.
 
+## 2026-12-02: Local sample data (TASK-025)
+
+- Added `backend/dev-data/sample-data.sql`:
+  - 4 branches (3 in TP. Hồ Chí Minh, 1 in Hà Nội);
+  - 8 products in 4 categories, with per-branch prices;
+  - opening stock recorded through goods receipts and inventory movements;
+  - demo staff and customer accounts (password `FlowerDemo#2026`).
+- `run-local.bat` loads the file only into `*_dev` databases. The file can be loaded more than once and is never packaged in the jar.
+- Verified from an empty database with `run-local.bat`:
+  - storefront lists 8 in-stock products with photos;
+  - branch scoping holds (the Quận 1 manager sees only Quận 1);
+  - a demo customer placed COD order `ORD-2001` and stock went 20 → 18.
+- Next: the owner tries the shop and the admin app with the demo accounts.
+
 ## 2026-12-02: One-double-click local run; reference project removed (TASK-023)
 
 - Compared the reference project `THAMKHAO/` (Software Engineer Academy: Python, SQLite, plain JavaScript) with FlowerChain. FlowerChain is ahead in security, database rules, tests and documentation. The reference was ahead in two places:
