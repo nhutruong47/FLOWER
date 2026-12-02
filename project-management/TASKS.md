@@ -62,6 +62,7 @@ Every new task must specify:
 | TASK-027 | `run-local.bat` runs from one window with step-by-step progress, and opens one guide tab instead of 4 windows and 2 tabs | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-023, TASK-025 |
 | TASK-028 | Admin sidebar as a numbered step-by-step route (6 steps) instead of 15 separate tabs, with previous/next buttons | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-027 |
 | TASK-029 | 3D transitions in the admin app: pages swing in by direction, steps fold open, step numbers flip | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-028 |
+| TASK-030 | 3D motion in the storefront: pages swing in by direction, product cards flip up, cards tilt on hover | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-029 |
 
 ## Details
 
@@ -447,3 +448,29 @@ Every new task must specify:
   - [x] Reduced motion turns every new animation off (explicit rules plus the global token rule).
   - [x] `npm run typecheck` passes with 0 errors. The admin build passes.
 - **Test cases:** `frontend/tests/unit/admin-step-navigation.test.tsx` → 4 tests; with `ui-acceptance.test.tsx`, 9 passed.
+
+### TASK-030: 3D motion in the storefront
+- **Objective:** bring the 3D transitions of TASK-029 to the customer storefront, as the owner asked ("làm hiệu ứng 3D cho cửa hàng luôn").
+- **Scope:**
+  - Included, CSS only (no new dependency), in a new file `storefront-motion-3d.css`:
+    - on a page change the page area swings in with depth, from the right for a later page, from the left for an earlier page or the browser Back button;
+    - product cards flip up one after another;
+    - with a mouse, a product card tilts back on hover;
+    - everything is off under `prefers-reduced-motion`, and no shadows are added (the flat paper design is kept).
+  - Not included: the hero entrance and other homepage motion, which TASK-026 owns on `feat/TASK-026-storefront-landing`.
+- **Dependencies:** TASK-029.
+- **Files affected:**
+  - `frontend/storefront/src/StorefrontApp.tsx`: direction state, a page order list, a keyed stage around the page content;
+  - `frontend/storefront/src/storefront-motion-3d.css` (new);
+  - `frontend/tests/unit/storefront-motion-3d.test.tsx` (new).
+- **Acceptance criteria**
+  - [x] No animation on the first render, so prerendered pages hydrate still. Evidence: the test checks `data-direction="none"`, and the prerendered HTML contains `class="shop-page-stage" data-direction="none"`.
+  - [x] Direction is right for nav links (forward and back) and for the browser Back button (back). Evidence: 3 new tests passed.
+  - [x] The live order pages (`/order-delivery`, `/bag`, `/checkout`) share one stage key, so the customer's sign-in and bag are not reset when moving between them.
+  - [x] No lingering transform. Animations use fill-mode `backwards` and end at `none`, so the hover tilt works after the flip-in, and depth uses `perspective()` inside the transforms.
+  - [x] Seen in a real browser. Evidence: Edge frames show the cards flipping up in turn after "Shop bouquets", and a tilted card on hover (computed `matrix3d`, about 8°).
+  - [x] `npm run typecheck` passes with 0 errors. The storefront build and prerender pass (8 public pages + 404). 12 UI tests passed: storefront 3D, admin steps, UI acceptance.
+- **Test cases:** `frontend/tests/unit/storefront-motion-3d.test.tsx` (3 tests).
+- **Notes:**
+  - Merging with `feat/TASK-026-storefront-landing` will need a small conflict fix in `StorefrontApp.tsx`: the stage wrapper sits at the start and end of `<main>`.
+  - Found while testing: the 4 failing frontend unit tests (`google-ads` ×3, `live-delivery-order` ×1) fail with `localStorage.getItem`/`clear` undefined. Node 26 defines its own global `localStorage`, which replaces jsdom's. CI uses Node 22, where they pass.

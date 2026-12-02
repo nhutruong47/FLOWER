@@ -36,6 +36,7 @@ import {
 import "./storefront.css";
 import "./storefront-collection.css";
 import "./storefront-footer.css";
+import "./storefront-motion-3d.css";
 
 interface CartLine {
   productId: string;
@@ -59,6 +60,17 @@ const demoStorefrontLinks = [
 ] as const satisfies readonly (readonly [StorefrontRoute, string])[];
 
 const demoOnlyRoutes: ReadonlySet<StorefrontRoute> = new Set(["payment-status", "order-detail", "orders", "account"]);
+
+// Order of pages along a visit, used only to choose the direction of the 3D page transition (TASK-030):
+// moving to a later page swings in from the right, an earlier one from the left.
+const pageOrder: readonly StorefrontRoute[] = [
+  "home", "catalog", "product-detail", "branches", "promotions", "support", "wishlist",
+  "cart", "checkout", "order-delivery", "payment-status", "order-detail", "orders", "account", "not-found",
+];
+
+function pageDepth(route: StorefrontRoute) {
+  return pageOrder.indexOf(route);
+}
 
 function FlowerMark() {
   return (
@@ -334,6 +346,9 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
   );
   const [demoMode, setDemoMode] = useState(() => typeof window === "undefined"
       ? demo : import.meta.env.DEV && new URLSearchParams(window.location.search).get("demo") === "1");
+  // Direction of the last page change, used by the 3D page transition (TASK-030). "none" = first render,
+  // so server-rendered pages hydrate without animating.
+  const [pageDirection, setPageDirection] = useState<"none" | "forward" | "back">("none");
   const location = getStorefrontLocation(pathname);
   const route = !demoMode && demoOnlyRoutes.has(location.route) ? "order-delivery" : location.route;
   const { sku } = location;
@@ -399,6 +414,7 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
 
   useEffect(() => {
     function syncLocation() {
+      setPageDirection("back");
       setPathname(readStorefrontPath(window.location.pathname));
       setDemoMode(import.meta.env.DEV && new URLSearchParams(window.location.search).get("demo") === "1");
       setProblemError(null);
@@ -426,6 +442,7 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
       if (demoMode) destination.searchParams.set("demo", "1");
       if (demoLink) destination.searchParams.set("preview", demoLink);
       window.history.pushState(null, "", destination);
+      setPageDirection(pageDepth(nextRoute) >= pageDepth(route) ? "forward" : "back");
       setPathname(nextPath);
     }
   }
@@ -696,6 +713,10 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
       </header>
 
       <main id="shop-content" tabIndex={-1} className={route === "home" ? "shop-main" : "shop-main shop-wrap shop-inner-page"}>
+        {/* Remounted on each page change so the 3D entrance runs (TASK-030). The live order pages share one key so
+            the customer's sign-in and bag survive moving between them. */}
+        <div className="shop-page-stage" key={isLiveOrder ? "live-order" : pathname} data-direction={pageDirection}
+          data-testid="shop-page-stage">
         {isLiveOrder && <LiveDeliveryOrder />}
         {!isLiveOrder && route !== "home" && route !== "catalog" && route !== "not-found" && (
           <div className="shop-inner-branch">{branchSelector}</div>
@@ -1628,6 +1649,7 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
             </div>
           </div>
         )}
+        </div>
       </main>
 
       <footer className="shop-footer">

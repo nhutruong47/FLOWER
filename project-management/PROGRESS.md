@@ -2,6 +2,17 @@
 
 Newest entries first. Each entry gives the date, what was done (with task IDs), the evidence, and what's next.
 
+## 2026-12-02: 3D motion in the storefront (TASK-030)
+
+- The storefront now has the same kind of 3D motion as the admin app:
+  - pages swing in with depth by direction, including for the browser Back button;
+  - product cards flip up in turn;
+  - cards tilt back on hover.
+- CSS only, in its own file, off under reduced motion, no shadows. The first render does not animate, so prerendered pages hydrate still.
+- Evidence: 12 UI tests passed (3 new); typecheck passed; storefront build and prerender passed; Edge frames show the flip-in and the hover tilt.
+- Root cause of the 4 local frontend test failures found: Node 26's global `localStorage` replaces jsdom's. CI uses Node 22.
+- Next: merging with TASK-026 (homepage) needs a small conflict fix in `StorefrontApp.tsx`.
+
 ## 2026-12-02: Landing page follow-up: live bouquets, questions, motion (TASK-026)
 
 - Owner asked for a standard landing page, solid animation, and a check that database data reaches the page.
