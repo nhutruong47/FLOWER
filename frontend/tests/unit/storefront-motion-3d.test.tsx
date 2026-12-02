@@ -24,16 +24,16 @@ describe("Storefront 3D page transition (TASK-030)", () => {
   it("swings forward to a later page and back to an earlier one", () => {
     render(<StorefrontApp />);
 
-    fireEvent.click(navLink("Flower care"));
+    fireEvent.click(navLink("Chăm sóc hoa"));
     expect(stage()).toHaveAttribute("data-direction", "forward");
 
-    fireEvent.click(navLink("Shop bouquets"));
+    fireEvent.click(navLink("Danh mục hoa"));
     expect(stage()).toHaveAttribute("data-direction", "back");
   });
 
   it("treats the browser back button as going back", () => {
     render(<StorefrontApp />);
-    fireEvent.click(navLink("Our branches"));
+    fireEvent.click(navLink("Chi nhánh"));
     expect(stage()).toHaveAttribute("data-direction", "forward");
 
     act(() => {

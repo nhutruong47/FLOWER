@@ -168,7 +168,7 @@ describe("TEST-030: storefront landing page", () => {
     stubBranchApi(() => json(liveShops));
     render(<StorefrontApp />);
 
-    fireEvent.click(screen.getAllByRole("link", { name: "Shop bouquets" })[0]);
+    fireEvent.click(screen.getAllByRole("link", { name: "Danh mục hoa" })[0]);
     expect(screen.queryByTestId("landing-delivery-steps")).not.toBeInTheDocument();
     fireEvent.click(screen.getAllByRole("link", { name: "FlowerChain home" })[0]);
 

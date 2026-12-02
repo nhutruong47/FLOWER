@@ -82,14 +82,37 @@ function orderProblem(error: unknown): { message: string; action: "sign-in" | "r
   return { message: "We could not verify whether the shop received your order. Retry the same order without changing its details.", action: "retry" };
 }
 
-export function LiveDeliveryOrder() {
+import type { LiveCartItem } from "./liveCartAndAuth";
+
+export function LiveDeliveryOrder({
+  initialCart,
+  sharedSession,
+  onSessionChange,
+  onOrderPlaced,
+}: {
+  initialCart?: readonly LiveCartItem[];
+  sharedSession?: CustomerAuthResponse | null;
+  onSessionChange?: (session: CustomerAuthResponse | null) => void;
+  onOrderPlaced?: () => void;
+} = {}) {
   const [shops, setShops] = useState<Catalog<PublicBranchResponse[]>>(null);
   const [branchId, setBranchId] = useState("");
   const [products, setProducts] = useState<Catalog<StorefrontProductResponse[]>>(null);
   const [shopReload, setShopReload] = useState(0);
   const [productReload, setProductReload] = useState(0);
-  const [quantities, setQuantities] = useState<Record<string, string>>({});
-  const [session, setSession] = useState<CustomerAuthResponse | null>(null);
+  const [quantities, setQuantities] = useState<Record<string, string>>(() => {
+    const initial: Record<string, string> = {};
+    for (const item of initialCart ?? []) {
+      if (item.quantity > 0) initial[item.productId] = String(item.quantity);
+    }
+    return initial;
+  });
+  const [internalSession, setInternalSession] = useState<CustomerAuthResponse | null>(null);
+  const session = sharedSession !== undefined ? sharedSession : internalSession;
+  const setSession = (next: CustomerAuthResponse | null) => {
+    setInternalSession(next);
+    onSessionChange?.(next);
+  };
   const [register, setRegister] = useState(false);
   const [busy, setBusy] = useState<"auth" | "quote" | "order" | null>(null);
   const [authMessage, setAuthMessage] = useState("");
@@ -248,6 +271,7 @@ export function LiveDeliveryOrder() {
       setRetry(null);
       setQuantities({});
       latestAttempt.current = null;
+      onOrderPlaced?.();
     } catch (error) {
       if (!latestAttempt.current) {
         setMessage("Your browser could not prepare the order securely. No order was sent.");

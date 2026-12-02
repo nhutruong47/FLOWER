@@ -22,7 +22,15 @@ import { FloralHeroArtwork } from "./FloralHeroArtwork";
 import { LiveCollectionSection, type OrderLinkRenderer } from "./HomeCollection";
 import { ClosingSection, DeliveryStepsSection, FlowerShopsSection, OrderQuestionsSection } from "./HomeLandingSections";
 import { useLiveBranches } from "./liveStorefront";
+import { useCustomerSession, useLiveCart } from "./liveCartAndAuth";
 import { LiveDeliveryOrder } from "./LiveDeliveryOrder";
+import {
+  LiveAccountPage,
+  LiveCartDrawer,
+  LiveCatalogPage,
+  LiveOrdersPage,
+  LiveProductDetailPage,
+} from "./LiveStorefrontPages";
 import { StorefrontAdsPreferences } from "./StorefrontAdsPreferences";
 import { copyGoogleAdsClickIds, isGoogleAdsConfigured, trackGoogleAdsCallClick } from "./googleAds";
 import { updateStorefrontDocument } from "./storefrontDocument";
@@ -49,20 +57,26 @@ interface CartLine {
 }
 
 const storefrontLinks = [
+  ["catalog", "Danh mục hoa"],
+  ["branches", "Chi nhánh"],
+  ["order-delivery", "Đặt giao hoa"],
+  ["orders", "Đơn hàng"],
+  ["account", "Tài khoản"],
+  ["promotions", "Mùa hoa"],
+  ["support", "Chăm sóc hoa"],
+] as const satisfies readonly (readonly [StorefrontRoute, string])[];
+
+const demoStorefrontLinks = [
   ["catalog", "Shop bouquets"],
   ["branches", "Our branches"],
   ["promotions", "Seasonal notes"],
   ["support", "Flower care"],
   ["order-delivery", "Order delivery"],
-] as const satisfies readonly (readonly [StorefrontRoute, string])[];
-
-const demoStorefrontLinks = [
-  ...storefrontLinks,
   ["orders", "My orders"],
   ["account", "Account"],
 ] as const satisfies readonly (readonly [StorefrontRoute, string])[];
 
-const demoOnlyRoutes: ReadonlySet<StorefrontRoute> = new Set(["payment-status", "order-detail", "orders", "account"]);
+const demoOnlyRoutes: ReadonlySet<StorefrontRoute> = new Set(["payment-status", "order-detail"]);
 
 // Order of pages along a visit, used only to choose the direction of the 3D page transition (TASK-030):
 // moving to a later page swings in from the right, an earlier one from the left.
@@ -375,7 +389,11 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
   const isLiveOrder = route === "order-delivery" || (!demoMode && (route === "cart" || route === "checkout"));
   const isPublicPage = getStorefrontSeo(pathname).path !== null;
   const links = demoMode ? demoStorefrontLinks : storefrontLinks;
-  const homeShops = useLiveBranches(route === "home" && !demoMode);
+  const homeShops = useLiveBranches(!demoMode && (route === "home" || route === "catalog" || route === "product-detail"));
+  const liveCart = useLiveCart();
+  const { session: customerSession, setSession: setCustomerSession } = useCustomerSession();
+  const [liveBranchId, setLiveBranchId] = useState<string | null>(null);
+  const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
   const [selectedBranchId, setSelectedBranchId] = useState<string>(DEMO_BRANCHES[0].id);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -660,7 +678,7 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
         <div className="shop-wrap shop-header-inner">
           <StorefrontWordmark onClick={() => setRoute("home")} />
           <nav className="shop-desktop-nav" aria-label="Storefront navigation">
-            {storefrontLinks.slice(0, 3).map(([target, label]) => (
+            {links.slice(0, demoMode ? 3 : 5).map(([target, label]) => (
               <ShopLink
                 key={target}
                 path={pathForStorefrontRoute(target)}
@@ -730,10 +748,24 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
               className="shop-bag-button"
               type="button"
               data-testid="open-bag-btn"
-              onClick={() => setRoute(demoMode ? "cart" : "order-delivery")}
+              onClick={() => {
+                if (demoMode) {
+                  setRoute("cart");
+                } else if (liveCart.totalCount > 0) {
+                  setCartDrawerOpen(true);
+                } else {
+                  setRoute("order-delivery");
+                }
+              }}
             >
               <span className="shop-bag-icon" aria-hidden="true" />
-              {demoMode ? <>Bag <span className="shop-bag-count" aria-live="polite">{totalBagCount}</span></> : "Order delivery"}
+              {demoMode ? (
+                <>Bag <span className="shop-bag-count" aria-live="polite">{totalBagCount}</span></>
+              ) : liveCart.totalCount > 0 ? (
+                <>Giỏ hàng <span className="shop-bag-count" aria-live="polite">{liveCart.totalCount}</span></>
+              ) : (
+                "Đặt giao hoa"
+              )}
             </button>
           </div>
         </div>
@@ -744,8 +776,15 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
             the customer's sign-in and bag survive moving between them. */}
         <div className="shop-page-stage" key={isLiveOrder ? "live-order" : pathname} data-direction={pageDirection}
           data-testid="shop-page-stage">
-        {isLiveOrder && <LiveDeliveryOrder />}
-        {!isLiveOrder && route !== "home" && route !== "catalog" && route !== "not-found" && (demoMode || route !== "branches") && (
+        {isLiveOrder && (
+          <LiveDeliveryOrder
+            initialCart={liveCart.items}
+            sharedSession={customerSession}
+            onSessionChange={setCustomerSession}
+            onOrderPlaced={liveCart.clear}
+          />
+        )}
+        {!isLiveOrder && demoMode && route !== "home" && route !== "catalog" && route !== "not-found" && (
           <div className="shop-inner-branch">{branchSelector}</div>
         )}
         {problemError && (
@@ -817,7 +856,17 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
         )}
 
         {/* 2. CATALOG & SEARCH */}
-        {route === "catalog" && (
+        {route === "catalog" && !demoMode && (
+          <LiveCatalogPage
+            shops={homeShops}
+            selectedBranchId={liveBranchId}
+            onSelectBranch={setLiveBranchId}
+            onOpenProduct={(targetSku) => setRoute("product-detail", targetSku)}
+            cart={liveCart}
+            onOpenCart={() => setCartDrawerOpen(true)}
+          />
+        )}
+        {route === "catalog" && demoMode && (
           <section className="shop-catalog" aria-labelledby="shop-catalog-title">
             <div className="shop-catalog-head">
               <div>
@@ -887,7 +936,18 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
         )}
 
         {/* 3. PRODUCT DETAIL & CROSS-BRANCH MATRIX */}
-        {route === "product-detail" && (
+        {route === "product-detail" && !demoMode && sku && (
+          <LiveProductDetailPage
+            sku={sku}
+            shops={homeShops}
+            selectedBranchId={liveBranchId}
+            onSelectBranch={setLiveBranchId}
+            onBackToCatalog={() => setRoute("catalog")}
+            cart={liveCart}
+            onGoToCheckout={() => setRoute("order-delivery")}
+          />
+        )}
+        {route === "product-detail" && demoMode && (
           <div>
             {!activeProduct ? (
               <StateFeedbackBlock
@@ -1545,7 +1605,14 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
         )}
 
         {/* 9. ORDER HISTORY */}
-        {route === "orders" && (
+        {route === "orders" && !demoMode && (
+          <LiveOrdersPage
+            session={customerSession}
+            onSessionChange={setCustomerSession}
+            onGoOrderDelivery={() => setRoute("order-delivery")}
+          />
+        )}
+        {route === "orders" && demoMode && (
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-lg)" }}>
             <h1 style={{ fontSize: "var(--text-3xl)" }}>My order history (BRULE-027)</h1>
             <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-md)" }}>
@@ -1597,7 +1664,14 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
         )}
 
         {/* 10. CUSTOMER ACCOUNT */}
-        {route === "account" && (
+        {route === "account" && !demoMode && (
+          <LiveAccountPage
+            session={customerSession}
+            onSessionChange={setCustomerSession}
+            onOpenOrders={() => setRoute("orders")}
+          />
+        )}
+        {route === "account" && demoMode && (
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-lg)" }}>
             <h1 style={{ fontSize: "var(--text-3xl)" }}>Customer profile & addresses</h1>
             <div
@@ -1728,6 +1802,14 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
           </div>
         </div>
       </footer>
+      {!demoMode && (
+        <LiveCartDrawer
+          open={cartDrawerOpen}
+          onClose={() => setCartDrawerOpen(false)}
+          cart={liveCart}
+          onCheckout={() => setRoute("order-delivery")}
+        />
+      )}
     </div>
   );
 }

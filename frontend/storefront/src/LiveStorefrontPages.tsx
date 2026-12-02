@@ -1,0 +1,917 @@
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  ApiProblemError,
+  Button,
+  createApiClient,
+  formatVnd,
+  FormField,
+  OrderSnapshotReceiptTable,
+  OrderStatusTimeline,
+  StateFeedbackBlock,
+  type CustomerAuthResponse,
+  type OrderDetailResponse,
+  type PageResponse,
+  type StorefrontProductResponse,
+} from "@flowerchain/shared";
+import {
+  fetchCrossBranchOffers,
+  storefrontPublicApi,
+  useLiveBranchProducts,
+  useLiveCategories,
+  type CrossBranchOffer,
+  type LiveBranches,
+} from "./liveStorefront";
+import type { LiveCartController } from "./liveCartAndAuth";
+import "./live-storefront-pages.css";
+
+const ORDER_STATUS_VI: Record<string, string> = {
+  CREATED: "Mới tạo",
+  PENDING_PAYMENT: "Chờ thanh toán",
+  PAID: "Đã thanh toán",
+  CONFIRMED: "Đã xác nhận",
+  PREPARING: "Đang cắm hoa",
+  READY_FOR_DISPATCH: "Sẵn sàng giao",
+  OUT_FOR_DELIVERY: "Đang giao hàng",
+  DELIVERED: "Đã giao thành công",
+  CANCELLED: "Đã hủy",
+};
+
+const UNIT_LABEL_VI: Record<string, string> = {
+  BOUQUET: "Bó hoa",
+  BASKET: "Giỏ hoa",
+  BOX: "Hộp hoa",
+  STAND: "Kệ hoa",
+  POT: "Chậu hoa",
+  VASE: "Bình hoa",
+};
+
+type SortOrder = "default" | "price-asc" | "price-desc";
+
+interface NotificationItem {
+  id: string;
+  title?: string;
+  message?: string;
+  body?: string;
+  channel?: string;
+  createdAt?: string;
+}
+
+export function LiveCatalogPage({
+  shops,
+  selectedBranchId,
+  onSelectBranch,
+  onOpenProduct,
+  cart,
+  onOpenCart,
+}: {
+  shops: LiveBranches;
+  selectedBranchId: string | null;
+  onSelectBranch: (branchId: string) => void;
+  onOpenProduct: (sku: string) => void;
+  cart: LiveCartController;
+  onOpenCart: () => void;
+}) {
+  const branches = shops.state.status === "ready" ? shops.state.data : [];
+  const activeBranch = branches.find((b) => b.id === selectedBranchId) ?? branches[0] ?? null;
+  const categories = useLiveCategories(true);
+  const products = useLiveBranchProducts(activeBranch?.id ?? null, 100);
+
+  const [selectedCategoryId, setSelectedCategoryId] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [inStockOnly, setInStockOnly] = useState(false);
+  const [sortOrder, setSortOrder] = useState<SortOrder>("default");
+  const [justAddedSku, setJustAddedSku] = useState<string | null>(null);
+
+  const filteredProducts = useMemo(() => {
+    if (products.state.status !== "ready") return [];
+    const q = searchQuery.trim().toLowerCase();
+    const list = products.state.data.items.filter((item) => {
+      if (selectedCategoryId && item.categoryId !== selectedCategoryId) return false;
+      if (inStockOnly && !item.inStock) return false;
+      if (q) {
+        const hay = `${item.name} ${item.sku} ${item.description ?? ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+    if (sortOrder === "price-asc") {
+      return [...list].sort((a, b) => Number(a.unitPrice) - Number(b.unitPrice));
+    }
+    if (sortOrder === "price-desc") {
+      return [...list].sort((a, b) => Number(b.unitPrice) - Number(a.unitPrice));
+    }
+    return [...list].sort((a, b) => Number(b.inStock) - Number(a.inStock));
+  }, [products.state, selectedCategoryId, searchQuery, inStockOnly, sortOrder]);
+
+  function handleAdd(product: StorefrontProductResponse) {
+    cart.addItem(product, 1);
+    setJustAddedSku(product.sku);
+    window.setTimeout(() => {
+      setJustAddedSku((curr) => (curr === product.sku ? null : curr));
+    }, 1400);
+  }
+
+  return (
+    <section className="shop-catalog" aria-labelledby="live-catalog-title" data-testid="live-catalog-page">
+      <div className="shop-catalog-head">
+        <div>
+          <h1 id="live-catalog-title">Danh mục <em>hoa tươi</em></h1>
+          <p>
+            {activeBranch
+              ? `Giá bán và tồn kho thực tế tại ${activeBranch.name} (${activeBranch.district}, ${activeBranch.city}).`
+              : "Đang tải danh sách chi nhánh và sản phẩm thực tế..."}
+          </p>
+        </div>
+        <div className="shop-catalog-fields">
+          <div className="shop-catalog-search">
+            <FormField id="live-catalog-search" label="Tìm theo tên hoa hoặc mã SKU">
+              <input
+                id="live-catalog-search"
+                className="fc-input"
+                type="search"
+                placeholder="VD: Hồng đỏ, Lan hồ điệp, FC-BOX..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </FormField>
+          </div>
+          {branches.length > 0 && (
+            <div className="shop-branch-select">
+              <label htmlFor="live-catalog-branch">Chi nhánh đang xem</label>
+              <select
+                id="live-catalog-branch"
+                data-testid="live-catalog-branch-select"
+                value={activeBranch?.id ?? ""}
+                onChange={(e) => onSelectBranch(e.target.value)}
+              >
+                {branches.map((branch) => (
+                  <option key={branch.id} value={branch.id}>
+                    {branch.name} ({branch.district})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="shop-catalog-toolbar">
+        <div className="shop-catalog-filters" role="group" aria-label="Lọc theo danh mục hoa">
+          <Button
+            variant={selectedCategoryId === "" ? "primary" : "secondary"}
+            aria-pressed={selectedCategoryId === ""}
+            onClick={() => setSelectedCategoryId("")}
+          >
+            Tất cả
+          </Button>
+          {categories.state.status === "ready" &&
+            categories.state.data.map((cat) => (
+              <Button
+                key={cat.id}
+                variant={selectedCategoryId === cat.id ? "primary" : "secondary"}
+                aria-pressed={selectedCategoryId === cat.id}
+                onClick={() => setSelectedCategoryId(cat.id)}
+              >
+                {cat.name}
+              </Button>
+            ))}
+        </div>
+        <p role="status" className="shop-catalog-count">
+          {filteredProducts.length} sản phẩm
+        </p>
+      </div>
+
+      <div className="live-catalog-controls">
+        <div className="live-catalog-toggles">
+          <label className="live-checkbox">
+            <input
+              type="checkbox"
+              checked={inStockOnly}
+              onChange={(e) => setInStockOnly(e.target.checked)}
+            />
+            <span>Chỉ hiện sản phẩm còn hàng tại chi nhánh này</span>
+          </label>
+        </div>
+        <label className="live-sort-select">
+          <span>Sắp xếp:</span>
+          <select value={sortOrder} onChange={(e) => setSortOrder(e.target.value as SortOrder)}>
+            <option value="default">Mặc định (Còn hàng trước)</option>
+            <option value="price-asc">Giá: Thấp đến cao</option>
+            <option value="price-desc">Giá: Cao đến thấp</option>
+          </select>
+        </label>
+      </div>
+
+      {shops.state.status === "error" ? (
+        <StateFeedbackBlock
+          state="error"
+          title="Không thể tải danh sách chi nhánh"
+          message="Vui lòng kiểm tra kết nối máy chủ backend (run-local.bat) và thử lại."
+          actionLabel="Thử lại"
+          onAction={shops.retry}
+        />
+      ) : products.state.status === "error" ? (
+        <StateFeedbackBlock
+          state="error"
+          title="Không thể tải danh sách sản phẩm"
+          message="Đã có lỗi khi tải sản phẩm của chi nhánh này."
+          actionLabel="Thử lại"
+          onAction={products.retry}
+        />
+      ) : shops.state.status === "loading" || products.state.status === "loading" ? (
+        <p role="status">Đang tải danh sách hoa tươi...</p>
+      ) : filteredProducts.length === 0 ? (
+        <StateFeedbackBlock
+          state="empty"
+          title="Không tìm thấy mẫu hoa phù hợp"
+          message="Hãy thử xóa bộ lọc hoặc chuyển sang chi nhánh khác để xem thêm sản phẩm."
+          actionLabel="Đặt lại bộ lọc"
+          onAction={() => {
+            setSearchQuery("");
+            setSelectedCategoryId("");
+            setInStockOnly(false);
+          }}
+        />
+      ) : (
+        <div className="shop-product-grid" data-testid="live-catalog-grid">
+          {filteredProducts.map((product) => (
+            <article key={product.productId} className="shop-product" data-testid={`live-catalog-card-${product.sku}`}>
+              <a
+                className="shop-product-photo"
+                href={`/bouquets/${encodeURIComponent(product.sku.toLowerCase())}`}
+                aria-label={`Xem chi tiết ${product.name}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onOpenProduct(product.sku);
+                }}
+              >
+                {product.imageUrl && (
+                  <img src={product.imageUrl} alt={product.name} loading="lazy" decoding="async" />
+                )}
+              </a>
+              <div className="shop-product-info">
+                <span className="live-card-sku">
+                  {product.sku} · {product.unitLabel ? (UNIT_LABEL_VI[product.unitLabel] ?? product.unitLabel) : "Sản phẩm"}
+                </span>
+                <h2 className="shop-product-title">
+                  <a
+                    href={`/bouquets/${encodeURIComponent(product.sku.toLowerCase())}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onOpenProduct(product.sku);
+                    }}
+                  >
+                    {product.name}
+                  </a>
+                </h2>
+                {product.description && <p className="shop-product-description">{product.description}</p>}
+                <span className="shop-product-stock" data-available={product.inStock}>
+                  {product.inStock ? `Còn ${product.availableStock} tại chi nhánh này` : "Tạm hết hàng tại đây"}
+                </span>
+                <div className="shop-product-purchase">
+                  <span className="shop-product-price tabular-nums">{formatVnd(product.unitPrice)}</span>
+                </div>
+                <div className="live-card-actions">
+                  <Button
+                    variant="secondary"
+                    onClick={() => onOpenProduct(product.sku)}
+                  >
+                    Chi tiết
+                  </Button>
+                  {product.inStock ? (
+                    <Button
+                      variant="primary"
+                      onClick={() => handleAdd(product)}
+                    >
+                      {justAddedSku === product.sku ? "Đã thêm ✓" : "Thêm vào giỏ"}
+                    </Button>
+                  ) : (
+                    <Button variant="secondary" onClick={() => onOpenProduct(product.sku)}>
+                      Xem chi nhánh khác
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+
+      {cart.totalCount > 0 && (
+        <div style={{ marginTop: "2rem", display: "flex", justifyContent: "flex-end" }}>
+          <Button variant="primary" onClick={onOpenCart}>
+            Mở giỏ hàng ({cart.totalCount} món · {formatVnd(String(cart.subtotal))}) →
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function LiveProductDetailPage({
+  sku,
+  shops,
+  selectedBranchId,
+  onSelectBranch,
+  onBackToCatalog,
+  cart,
+  onGoToCheckout,
+}: {
+  sku: string;
+  shops: LiveBranches;
+  selectedBranchId: string | null;
+  onSelectBranch: (branchId: string) => void;
+  onBackToCatalog: () => void;
+  cart: LiveCartController;
+  onGoToCheckout: () => void;
+}) {
+  const branches = shops.state.status === "ready" ? shops.state.data : [];
+  const activeBranch = branches.find((b) => b.id === selectedBranchId) ?? branches[0] ?? null;
+  const [offers, setOffers] = useState<CrossBranchOffer[] | null>(null);
+  const [quantity, setQuantity] = useState(1);
+  const [addedNotice, setAddedNotice] = useState(false);
+
+  useEffect(() => {
+    if (branches.length === 0) return;
+    const controller = new AbortController();
+    setOffers(null);
+    fetchCrossBranchOffers(branches, sku, controller.signal).then((result) => {
+      if (!controller.signal.aborted) setOffers(result);
+    });
+    return () => controller.abort();
+  }, [branches, sku]);
+
+  const currentOffer = offers?.find((o) => o.branch.id === activeBranch?.id) ?? null;
+  const fallbackOffer = offers?.find((o) => o.product !== null) ?? null;
+  const displayProduct = currentOffer?.product ?? fallbackOffer?.product ?? null;
+  const maxQty = Math.max(1, currentOffer?.product?.availableStock ?? 1);
+
+  useEffect(() => {
+    setQuantity((q) => Math.min(Math.max(1, q), maxQty));
+  }, [maxQty, activeBranch?.id]);
+
+  if (shops.state.status === "loading" || offers === null) {
+    return <p role="status">Đang tải thông tin sản phẩm và tồn kho đa chi nhánh...</p>;
+  }
+
+  if (!displayProduct) {
+    return (
+      <StateFeedbackBlock
+        state="empty"
+        title="Không tìm thấy sản phẩm"
+        message={`Mã sản phẩm ${sku} hiện không có trong danh mục đang bán.`}
+        actionLabel="Quay lại danh mục"
+        onAction={onBackToCatalog}
+      />
+    );
+  }
+
+  const inStockHere = Boolean(currentOffer?.product?.inStock);
+
+  return (
+    <section data-testid="live-product-detail">
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "1rem" }}>
+        <Button variant="secondary" onClick={onBackToCatalog}>
+          ← Quay lại danh mục hoa
+        </Button>
+        {branches.length > 0 && (
+          <div className="shop-branch-select">
+            <label htmlFor="detail-branch-select">Xem giá tại chi nhánh</label>
+            <select
+              id="detail-branch-select"
+              value={activeBranch?.id ?? ""}
+              onChange={(e) => onSelectBranch(e.target.value)}
+            >
+              {branches.map((branch) => (
+                <option key={branch.id} value={branch.id}>
+                  {branch.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+      </div>
+
+      <div className="live-detail-layout">
+        <div className="live-detail-photo">
+          {displayProduct.imageUrl && (
+            <img src={displayProduct.imageUrl} alt={displayProduct.name} />
+          )}
+        </div>
+
+        <div className="live-detail-panel">
+          <span className="live-card-sku">
+            SKU: {displayProduct.sku} · {displayProduct.unitLabel ? (UNIT_LABEL_VI[displayProduct.unitLabel] ?? displayProduct.unitLabel) : "Sản phẩm"}
+          </span>
+          <h1>{displayProduct.name}</h1>
+          <p>{displayProduct.description}</p>
+
+          <div className="live-detail-price-box">
+            {currentOffer?.product ? (
+              <>
+                <span className="live-detail-price">{formatVnd(currentOffer.product.unitPrice)}</span>
+                <span className="shop-product-stock" data-available={inStockHere}>
+                  {inStockHere
+                    ? `Còn ${currentOffer.product.availableStock} sản phẩm tại ${activeBranch?.name}`
+                    : `Tạm hết hàng tại ${activeBranch?.name}`}
+                </span>
+              </>
+            ) : (
+              <p>Sản phẩm này chưa mở bán tại {activeBranch?.name}. Hãy xem bảng chi nhánh bên dưới.</p>
+            )}
+
+            {inStockHere && currentOffer?.product && (
+              <div className="live-qty-row">
+                <div className="live-qty-stepper" aria-label="Chọn số lượng">
+                  <button
+                    type="button"
+                    aria-label="Giảm số lượng"
+                    disabled={quantity <= 1}
+                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                  >
+                    −
+                  </button>
+                  <span>{quantity}</span>
+                  <button
+                    type="button"
+                    aria-label="Tăng số lượng"
+                    disabled={quantity >= maxQty}
+                    onClick={() => setQuantity((q) => Math.min(maxQty, q + 1))}
+                  >
+                    +
+                  </button>
+                </div>
+
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    cart.addItem(currentOffer.product!, quantity);
+                    setAddedNotice(true);
+                    window.setTimeout(() => setAddedNotice(false), 1800);
+                  }}
+                >
+                  {addedNotice ? "Đã thêm vào giỏ ✓" : "Thêm vào giỏ hàng"}
+                </Button>
+
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    cart.addItem(currentOffer.product!, quantity);
+                    onGoToCheckout();
+                  }}
+                >
+                  Đặt giao ngay →
+                </Button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="live-branch-matrix">
+        <h2>Giá bán &amp; tồn kho tại các chi nhánh</h2>
+        <p>Mỗi chi nhánh có giá bán và tồn kho độc lập. Hệ thống giao hàng sẽ ưu tiên chi nhánh gần địa chỉ nhận nhất có đủ hàng.</p>
+        <table className="live-branch-table">
+          <thead>
+            <tr>
+              <th>Chi nhánh</th>
+              <th>Địa chỉ</th>
+              <th>Giá bán</th>
+              <th>Tồn kho</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {offers.map(({ branch, product }) => (
+              <tr key={branch.id}>
+                <td>
+                  <strong>{branch.name}</strong>
+                  {branch.id === activeBranch?.id && <span className="live-status-pill" style={{ marginLeft: "0.5rem" }}>Đang xem</span>}
+                </td>
+                <td>{[branch.streetAddress, branch.district, branch.city].filter(Boolean).join(", ")}</td>
+                <td className="tabular-nums">{product ? formatVnd(product.unitPrice) : "Không bán"}</td>
+                <td>
+                  {product
+                    ? product.inStock
+                      ? `Còn ${product.availableStock}`
+                      : "Hết hàng"
+                    : "—"}
+                </td>
+                <td>
+                  {branch.id !== activeBranch?.id && product && (
+                    <Button variant="secondary" onClick={() => onSelectBranch(branch.id)}>
+                      Chọn chi nhánh này
+                    </Button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+export function LiveCartDrawer({
+  open,
+  onClose,
+  cart,
+  onCheckout,
+}: {
+  open: boolean;
+  onClose: () => void;
+  cart: LiveCartController;
+  onCheckout: () => void;
+}) {
+  if (!open) return null;
+
+  return (
+    <div
+      className="cart-drawer-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Giỏ hàng"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="cart-drawer">
+        <div className="cart-drawer-head">
+          <h2>Giỏ hàng ({cart.totalCount})</h2>
+          <Button variant="secondary" onClick={onClose}>
+            Đóng
+          </Button>
+        </div>
+
+        <div className="cart-drawer-body">
+          {cart.items.length === 0 ? (
+            <StateFeedbackBlock
+              state="empty"
+              title="Giỏ hàng đang trống"
+              message="Hãy chọn thêm mẫu hoa từ danh mục để bắt đầu đặt giao hàng."
+              actionLabel="Tiếp tục xem hoa"
+              onAction={onClose}
+            />
+          ) : (
+            cart.items.map((item) => (
+              <div key={item.productId} className="cart-drawer-item">
+                {item.imageUrl ? (
+                  <img className="cart-drawer-thumb" src={item.imageUrl} alt={item.name} />
+                ) : (
+                  <div className="cart-drawer-thumb" />
+                )}
+                <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
+                  <strong>{item.name}</strong>
+                  <span className="live-card-sku">{item.sku}</span>
+                  <span className="tabular-nums">{formatVnd(item.unitPrice)}</span>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem" }}>
+                    <div className="live-qty-stepper">
+                      <button
+                        type="button"
+                        aria-label={`Giảm ${item.name}`}
+                        onClick={() => cart.setQuantity(item.productId, item.quantity - 1)}
+                      >
+                        −
+                      </button>
+                      <span>{item.quantity}</span>
+                      <button
+                        type="button"
+                        aria-label={`Tăng ${item.name}`}
+                        disabled={item.quantity >= Math.max(1, item.availableStock)}
+                        onClick={() => cart.setQuantity(item.productId, item.quantity + 1)}
+                      >
+                        +
+                      </button>
+                    </div>
+                    <Button variant="secondary" onClick={() => cart.removeItem(item.productId)}>
+                      Xóa
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {cart.items.length > 0 && (
+          <div className="cart-drawer-foot">
+            <div className="cart-drawer-total">
+              <span>Tạm tính</span>
+              <span className="tabular-nums">{formatVnd(String(cart.subtotal))}</span>
+            </div>
+            <p style={{ fontSize: "0.85rem", color: "var(--color-ink-muted)", margin: 0 }}>
+              Phí giao hàng và chi nhánh giao gần nhất sẽ được tính chính xác ở bước báo giá trước khi đặt.
+            </p>
+            <Button
+              variant="primary"
+              onClick={() => {
+                onClose();
+                onCheckout();
+              }}
+            >
+              Tiến hành đặt giao hàng (COD) →
+            </Button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function LiveCustomerAuthForm({
+  onAuthenticated,
+}: {
+  onAuthenticated: (session: CustomerAuthResponse) => void;
+}) {
+  const [isRegister, setIsRegister] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const email = String(form.get("email") ?? "").trim();
+    const password = String(form.get("password") ?? "");
+    const fullName = String(form.get("fullName") ?? "").trim();
+    const phone = String(form.get("phone") ?? "").trim();
+
+    setBusy(true);
+    setError("");
+    try {
+      const response = isRegister
+        ? await storefrontPublicApi.post<CustomerAuthResponse>("/storefront/auth/register", {
+            email,
+            password,
+            fullName,
+            phone: phone || undefined,
+          })
+        : await storefrontPublicApi.post<CustomerAuthResponse>("/storefront/auth/login", {
+            email,
+            password,
+          });
+      onAuthenticated(response);
+    } catch (err) {
+      if (err instanceof ApiProblemError) {
+        setError(err.problem.detail || err.problem.title || "Đăng nhập không thành công.");
+      } else {
+        setError("Không thể kết nối máy chủ. Hãy kiểm tra backend đang chạy.");
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="live-panel-card" onSubmit={handleSubmit} data-testid="live-customer-auth-form">
+      <h2>{isRegister ? "Đăng ký tài khoản khách hàng" : "Đăng nhập khách hàng"}</h2>
+      <p style={{ fontSize: "0.9rem", color: "var(--color-ink-muted)", margin: 0 }}>
+        Tài khoản mẫu local: <code>khach@flowerchain.local</code> / <code>FlowerDemo#2026</code>
+      </p>
+      {error && <p role="alert" style={{ color: "var(--color-danger, #b42318)", margin: 0 }}>{error}</p>}
+      <FormField id="auth-email" label="Email">
+        <input id="auth-email" name="email" type="email" required className="fc-input" placeholder="khach@flowerchain.local" />
+      </FormField>
+      <FormField id="auth-password" label="Mật khẩu">
+        <input id="auth-password" name="password" type="password" required minLength={8} className="fc-input" />
+      </FormField>
+      {isRegister && (
+        <>
+          <FormField id="auth-fullname" label="Họ và tên">
+            <input id="auth-fullname" name="fullName" type="text" required minLength={2} className="fc-input" />
+          </FormField>
+          <FormField id="auth-phone" label="Số điện thoại">
+            <input id="auth-phone" name="phone" type="tel" className="fc-input" placeholder="0900 000 999" />
+          </FormField>
+        </>
+      )}
+      <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+        <Button type="submit" variant="primary" disabled={busy}>
+          {busy ? "Đang xử lý..." : isRegister ? "Tạo tài khoản" : "Đăng nhập"}
+        </Button>
+        <Button type="button" variant="secondary" onClick={() => { setIsRegister((v) => !v); setError(""); }}>
+          {isRegister ? "Đã có tài khoản? Đăng nhập" : "Chưa có tài khoản? Đăng ký"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+export function LiveAccountPage({
+  session,
+  onSessionChange,
+  onOpenOrders,
+}: {
+  session: CustomerAuthResponse | null;
+  onSessionChange: (session: CustomerAuthResponse | null) => void;
+  onOpenOrders: () => void;
+}) {
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [loadingNoti, setLoadingNoti] = useState(false);
+
+  useEffect(() => {
+    if (!session) {
+      setNotifications([]);
+      return;
+    }
+    const api = createApiClient({ sameOriginOnly: true, getAccessToken: () => session.accessToken });
+    setLoadingNoti(true);
+    api.get<PageResponse<NotificationItem> | NotificationItem[]>("/storefront/notifications?page=0&size=20")
+      .then((res) => {
+        const list = Array.isArray(res) ? res : Array.isArray(res?.items) ? res.items : [];
+        setNotifications(list);
+      })
+      .catch(() => setNotifications([]))
+      .finally(() => setLoadingNoti(false));
+  }, [session]);
+
+  if (!session) {
+    return (
+      <section style={{ maxWidth: 520, margin: "0 auto" }}>
+        <h1>Tài khoản của tôi</h1>
+        <LiveCustomerAuthForm onAuthenticated={onSessionChange} />
+      </section>
+    );
+  }
+
+  return (
+    <section data-testid="live-account-page">
+      <h1>Tài khoản của tôi</h1>
+      <div className="live-account-grid">
+        <div className="live-panel-card">
+          <h2>Thông tin cá nhân</h2>
+          <p><strong>Họ tên:</strong> {session.customer.fullName}</p>
+          <p><strong>Email:</strong> {session.customer.email}</p>
+          <p><strong>Số điện thoại:</strong> {session.customer.phone ?? "Chưa cập nhật"}</p>
+          <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+            <Button variant="primary" onClick={onOpenOrders}>Xem đơn hàng của tôi</Button>
+            <Button variant="secondary" onClick={() => onSessionChange(null)}>Đăng xuất</Button>
+          </div>
+        </div>
+
+        <div className="live-panel-card">
+          <h2>Thông báo mới nhất</h2>
+          {loadingNoti ? (
+            <p>Đang tải thông báo...</p>
+          ) : notifications.length === 0 ? (
+            <p style={{ color: "var(--color-ink-muted)" }}>Chưa có thông báo đơn hàng nào.</p>
+          ) : (
+            <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+              {notifications.map((noti) => (
+                <li key={noti.id} style={{ borderBottom: "1px solid var(--color-rule)", paddingBottom: "0.6rem" }}>
+                  <strong>{noti.title ?? noti.channel ?? "Thông báo"}</strong>
+                  <p style={{ margin: "0.25rem 0 0", fontSize: "0.9rem" }}>{noti.message ?? noti.body ?? ""}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function LiveOrdersPage({
+  session,
+  onSessionChange,
+  onGoOrderDelivery,
+}: {
+  session: CustomerAuthResponse | null;
+  onSessionChange: (session: CustomerAuthResponse | null) => void;
+  onGoOrderDelivery: () => void;
+}) {
+  const [orders, setOrders] = useState<OrderDetailResponse[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [selectedOrder, setSelectedOrder] = useState<OrderDetailResponse | null>(null);
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    if (!session) {
+      setOrders([]);
+      setSelectedOrder(null);
+      return;
+    }
+    const api = createApiClient({ sameOriginOnly: true, getAccessToken: () => session.accessToken });
+    setLoading(true);
+    setError("");
+    api.get<PageResponse<OrderDetailResponse>>("/storefront/orders?page=0&size=20")
+      .then((page) => {
+        setOrders(Array.isArray(page.items) ? page.items : []);
+      })
+      .catch(() => setError("Không thể tải danh sách đơn hàng. Vui lòng thử lại."))
+      .finally(() => setLoading(false));
+  }, [session, reloadKey]);
+
+  async function handleCancelOrder(orderId: string) {
+    if (!session) return;
+    const api = createApiClient({ sameOriginOnly: true, getAccessToken: () => session.accessToken });
+    setCancellingId(orderId);
+    try {
+      const updated = await api.post<OrderDetailResponse>(`/storefront/orders/${encodeURIComponent(orderId)}/cancel`, {
+        reason: "Khách hàng yêu cầu hủy trên storefront",
+      });
+      setSelectedOrder(updated);
+      setReloadKey((k) => k + 1);
+    } catch (err) {
+      setError(err instanceof ApiProblemError ? err.problem.detail || "Không thể hủy đơn này." : "Không thể hủy đơn hàng.");
+    } finally {
+      setCancellingId(null);
+    }
+  }
+
+  if (!session) {
+    return (
+      <section style={{ maxWidth: 520, margin: "0 auto" }}>
+        <h1>Đơn hàng của tôi</h1>
+        <p>Đăng nhập để xem lịch sử đơn hàng và theo dõi tiến độ giao hoa.</p>
+        <LiveCustomerAuthForm onAuthenticated={onSessionChange} />
+      </section>
+    );
+  }
+
+  if (selectedOrder) {
+    const canCancel = selectedOrder.status === "PENDING_PAYMENT" || selectedOrder.status === "CONFIRMED";
+    return (
+      <section data-testid="live-order-detail">
+        <Button variant="secondary" onClick={() => setSelectedOrder(null)}>
+          ← Quay lại danh sách đơn hàng
+        </Button>
+        <h1 style={{ marginTop: "1rem" }}>Đơn hàng {selectedOrder.orderNumber}</h1>
+        <p>
+          Trạng thái: <span className="live-status-pill">{ORDER_STATUS_VI[selectedOrder.status] ?? selectedOrder.status}</span>
+        </p>
+        <OrderStatusTimeline status={selectedOrder.status} fulfilmentType={selectedOrder.fulfilmentType} />
+        <div style={{ marginTop: "1.5rem" }}>
+          <OrderSnapshotReceiptTable
+            orderNumber={selectedOrder.orderNumber}
+            processingBranchName={selectedOrder.processingBranchId}
+            fulfilmentType={selectedOrder.fulfilmentType}
+            lines={selectedOrder.lines}
+            itemsSubtotal={selectedOrder.itemsSubtotal}
+            deliveryFee={selectedOrder.deliveryFee}
+            totalAmount={selectedOrder.totalAmount}
+          />
+        </div>
+        {canCancel && (
+          <div style={{ marginTop: "1.5rem" }}>
+            <Button
+              variant="secondary"
+              disabled={cancellingId === selectedOrder.id}
+              onClick={() => handleCancelOrder(selectedOrder.id)}
+            >
+              {cancellingId === selectedOrder.id ? "Đang hủy..." : "Hủy đơn hàng này"}
+            </Button>
+          </div>
+        )}
+      </section>
+    );
+  }
+
+  return (
+    <section data-testid="live-orders-page">
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "1rem" }}>
+        <div>
+          <h1>Đơn hàng của tôi</h1>
+          <p>Xin chào {session.customer.fullName} — danh sách các đơn đặt hoa gần đây.</p>
+        </div>
+        <Button variant="primary" onClick={onGoOrderDelivery}>Đặt giao hoa mới</Button>
+      </div>
+
+      {error && <p role="alert" style={{ color: "var(--color-danger, #b42318)" }}>{error}</p>}
+
+      {loading ? (
+        <p role="status">Đang tải danh sách đơn hàng...</p>
+      ) : orders.length === 0 ? (
+        <StateFeedbackBlock
+          state="empty"
+          title="Bạn chưa có đơn hàng nào"
+          message="Hãy chọn mẫu hoa yêu thích và đặt giao hàng tận nơi thanh toán khi nhận (COD)."
+          actionLabel="Đặt giao hoa ngay"
+          onAction={onGoOrderDelivery}
+        />
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: "1rem", marginTop: "1.25rem" }}>
+          {orders.map((order) => (
+            <article key={order.id} className="live-order-card">
+              <div>
+                <strong>{order.orderNumber}</strong>
+                <div style={{ fontSize: "0.9rem", color: "var(--color-ink-muted)", marginTop: "0.25rem" }}>
+                  {order.recipientName} · {order.deliveryStreetAddress}, {order.deliveryDistrict}
+                </div>
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: "1rem", flexWrap: "wrap" }}>
+                <span className="live-status-pill">{ORDER_STATUS_VI[order.status] ?? order.status}</span>
+                <strong className="tabular-nums">{formatVnd(order.totalAmount)}</strong>
+                <Button variant="secondary" onClick={() => setSelectedOrder(order)}>
+                  Xem chi tiết
+                </Button>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}

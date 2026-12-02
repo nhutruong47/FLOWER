@@ -81,7 +81,12 @@ export function getStorefrontLocation(pathname: string): StorefrontLocation {
   const route = routesByPath.get(path);
   if (route) return { route };
   const product = productsByPath.get(path);
-  return product ? { route: "product-detail", sku: product.sku } : { route: "not-found" };
+  if (product) return { route: "product-detail", sku: product.sku };
+  const liveProductMatch = /^\/bouquets\/([a-z0-9][a-z0-9._-]{0,63})$/i.exec(path);
+  if (liveProductMatch) {
+    return { route: "product-detail", sku: decodeURIComponent(liveProductMatch[1]).toUpperCase() };
+  }
+  return { route: "not-found" };
 }
 
 export function getStorefrontSeo(pathname: string): { title: string; description: string; path: string | null } {
