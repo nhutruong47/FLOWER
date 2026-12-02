@@ -42,7 +42,7 @@ export function StorefrontAdsPreferences({ publicPage }: { publicPage: boolean }
           setOpen((current) => !current);
         }}
       >
-        Advertising preferences
+        Tùy chọn quảng cáo
       </button>
       <section
         className="shop-ads-panel"
@@ -50,14 +50,14 @@ export function StorefrontAdsPreferences({ publicPage }: { publicPage: boolean }
         aria-labelledby={`${panelId}-heading`}
         hidden={!open}
       >
-        <h2 id={`${panelId}-heading`}>Advertising measurement</h2>
-        <p>Allow Google Ads to measure which adverts lead to actions such as calls. You can change your choice here at any time.</p>
+        <h2 id={`${panelId}-heading`}>Đo lường quảng cáo</h2>
+        <p>Cho phép Google Ads đo lường quảng cáo nào dẫn tới các thao tác như gọi điện. Bạn có thể đổi lựa chọn tại đây bất cứ lúc nào.</p>
         <div className="shop-ads-actions">
           {consent !== "granted" && (
-            <Button onClick={() => choose("granted")}>Allow measurement</Button>
+            <Button onClick={() => choose("granted")}>Cho phép đo lường</Button>
           )}
           <Button variant="secondary" onClick={() => choose("denied")}>
-            {consent === "granted" ? "Turn off measurement" : "Keep disabled"}
+            {consent === "granted" ? "Tắt đo lường" : "Không cho phép"}
           </Button>
         </div>
       </section>

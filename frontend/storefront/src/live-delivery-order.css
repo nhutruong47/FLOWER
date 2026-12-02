@@ -63,3 +63,7 @@
 .live-delivery-error {
   color: var(--color-danger-ink);
 }
+
+.live-delivery-error-code {
+  font-size: var(--text-xs);
+}

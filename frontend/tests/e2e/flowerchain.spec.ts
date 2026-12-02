@@ -35,11 +35,11 @@ test.describe("FlowerChain browser demo journeys", () => {
 
     // Verify webhook non-trust screen (REQ-009) and simulate verified server webhook
     await expect(page.getByTestId("payment-webhook-verification-box")).toContainText(
-      "Awaiting server payment verification"
+      "Đang chờ máy chủ xác nhận thanh toán"
     );
     await page.getByTestId("simulate-verified-webhook-btn").click();
     await expect(page.getByTestId("payment-webhook-verification-box")).toContainText(
-      "Payment verified by server webhook"
+      "Máy chủ đã xác nhận thanh toán"
     );
   });
 
