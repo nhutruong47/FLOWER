@@ -6,7 +6,7 @@ const roseArtworkUrl = `${import.meta.env.BASE_URL}images/hero-roses.webp`;
 
 export function FloralHeroArtwork() {
   return (
-    <figure className="floral-hero-artwork" data-moment="picture-develops">
+    <figure className="floral-hero-artwork">
       <div className="floral-hero-bloom">
         <img
           src={roseArtworkUrl}

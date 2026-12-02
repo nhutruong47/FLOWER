@@ -397,23 +397,26 @@
   text-underline-offset: 0.24em;
 }
 
+/* Hero entrance: once a visit (HomeHero sets data-enter only on the first render), about 1.1 s in all,
+   transform and opacity only. The headline lines rise out of their masks 80ms apart; the label comes
+   with the first line; the description and the actions fade up 12px, starting as the last line is half
+   way up. CSS alone runs it, so the prerendered page enters before any script loads. Without animation
+   support or with reduced motion the hero simply stands. */
 @media (prefers-reduced-motion: no-preference) {
   .shop-hero[data-enter] .shop-hero-line > * {
-    animation: shop-headline-entrance 720ms var(--ease-out) backwards;
+    animation: shop-headline-entrance 700ms var(--ease-out) backwards;
   }
 
   .shop-hero[data-enter] .shop-hero-line + .shop-hero-line > * {
-    animation-delay: 100ms;
+    animation-delay: 80ms;
   }
 
-  .shop-hero-location,
-  .shop-hero-description,
-  .shop-hero-actions {
-    animation: shop-copy-entrance 560ms var(--ease-out) backwards;
+  .shop-hero[data-enter] :is(.shop-hero-location, .shop-hero-description, .shop-hero-actions) {
+    animation: shop-copy-entrance 520ms var(--ease-out) backwards;
   }
 
-  .shop-hero-description { animation-delay: 280ms; }
-  .shop-hero-actions { animation-delay: 360ms; }
+  .shop-hero[data-enter] .shop-hero-description { animation-delay: 430ms; }
+  .shop-hero[data-enter] .shop-hero-actions { animation-delay: 490ms; }
 }
 
 @keyframes shop-headline-entrance {
@@ -422,6 +425,15 @@
 
 @keyframes shop-copy-entrance {
   from { opacity: 0; transform: translateY(12px); }
+}
+
+/* Button press: sinks 1px below rest and scales .985 (hover steps it up 1px in the shared styles).
+   Under reduced motion the button does not move. */
+@media (prefers-reduced-motion: no-preference) {
+  .flower-shop .fc-btn:active:not(:disabled) {
+    transform: translateY(1px) scale(0.985);
+    transition-duration: 90ms;
+  }
 }
 
 .shop-inner-page h1 {
