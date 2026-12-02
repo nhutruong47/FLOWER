@@ -2,6 +2,20 @@
 
 Newest entries first. Each entry gives the date, what was done (with task IDs), the evidence, and what's next.
 
+## 2026-12-02: Project run from scratch; unconfirmed city removed from SEO text (TASK-032 follow-up)
+
+- The owner asked to run the project from the beginning, so it was started from a clean state:
+  - `run-local.bat stop` stopped an old backend from 11:35 and PostgreSQL;
+  - `flowerchain_dev` was dropped and recreated empty;
+  - `run-local.bat` was launched the same way a double-click does.
+- Evidence (15:19–15:20):
+  - Flyway applied 10 migrations and the backend was healthy in 23 s;
+  - the sample data loaded: 4 branches, 16 products, 63 prices, 59 stock rows with 59 `GOODS_RECEIPT` movements, 4 staff, 1 customer;
+  - storefront and admin answered 200;
+  - the API proxy returned the Vietnamese branch names;
+  - the storefront HTML has `lang="vi"`.
+- Fixed: the storefront SEO title and descriptions said "tại TP. Hồ Chí Minh" (carried over from the English "Ho Chi Minh City"). The shops are in more than one city, and the owner has not confirmed the cities, which is the same reason TASK-026 removed the claim from the hero. The texts are now neutral. Evidence: 46/46 unit tests pass with webstorage off, and the storefront build and prerender pass.
+
 ## 2026-12-02: Whole user interface in Vietnamese (TASK-032)
 
 - The owner answered B7a with "DỊCH TOÀN BỘ". The admin app and the storefront are now fully in Vietnamese: pages, states, errors, SEO, and `lang="vi"`.

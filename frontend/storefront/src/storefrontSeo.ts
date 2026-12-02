@@ -27,16 +27,16 @@ const routesByPath = new Map<string, StaticRoute>(
 // Page titles and descriptions are Vietnamese (TASK-032); the URL paths above stay as they are.
 const publicPages = {
   home: {
-    title: "FlowerChain | Hoa tươi theo mùa tại TP. Hồ Chí Minh",
-    description: "Đặt bó hoa và bình hoa theo mùa, giao tận nơi hoặc nhận tại các chi nhánh FlowerChain ở TP. Hồ Chí Minh.",
+    title: "FlowerChain | Hoa tươi theo mùa, giao tận nơi",
+    description: "Đặt bó hoa và bình hoa theo mùa, giao tận nơi hoặc nhận tại các chi nhánh FlowerChain.",
   },
   catalog: {
     title: "Bó hoa & bình hoa theo mùa | FlowerChain",
-    description: "Xem bó hoa theo mùa, bình hoa gốm và lan chậu. So sánh giá và số hàng còn lại tại các chi nhánh FlowerChain ở TP. Hồ Chí Minh.",
+    description: "Xem bó hoa theo mùa, bình hoa gốm và lan chậu. So sánh giá và số hàng còn lại tại các chi nhánh FlowerChain.",
   },
   branches: {
-    title: "Cửa hàng hoa tại TP. Hồ Chí Minh | FlowerChain",
-    description: "Tìm cửa hàng FlowerChain ở Quận 1, Bình Thạnh và Thảo Điền. Xem giờ mở cửa, địa chỉ và cách nhận hoa tại cửa hàng.",
+    title: "Hệ thống cửa hàng hoa | FlowerChain",
+    description: "Tìm cửa hàng FlowerChain gần bạn. Xem giờ mở cửa, địa chỉ và cách nhận hoa tại cửa hàng.",
   },
   support: {
     title: "Chăm sóc hoa & hỗ trợ khách hàng | FlowerChain",

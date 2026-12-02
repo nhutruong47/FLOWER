@@ -41,13 +41,13 @@ describe("TASK-032: prerendered storefront pages are Vietnamese", () => {
 
   it("gives Vietnamese titles and structured data on the same URL paths", () => {
     const home = renderStorefrontPage("/", "https://shop.example/");
-    expect(home.metadata.title).toBe("FlowerChain | Hoa tươi theo mùa tại TP. Hồ Chí Minh");
+    expect(home.metadata.title).toBe("FlowerChain | Hoa tươi theo mùa, giao tận nơi");
     expect(home.structuredData).toMatchObject({ "@graph": expect.arrayContaining([expect.objectContaining({ inLanguage: "vi" })]) });
 
     const product = renderStorefrontPage("/bouquets/rrb-01", "https://shop.example/");
     expect(product.metadata).toMatchObject({ title: "Bó hồng đỏ Đà Lạt | FlowerChain", path: "/bouquets/rrb-01" });
     expect(product.canonical).toBe("https://shop.example/bouquets/rrb-01");
     expect(JSON.stringify(product.structuredData)).toContain('"name":"Danh mục hoa"');
-    expect(renderStorefrontPage("/branches").metadata.title).toBe("Cửa hàng hoa tại TP. Hồ Chí Minh | FlowerChain");
+    expect(renderStorefrontPage("/branches").metadata.title).toBe("Hệ thống cửa hàng hoa | FlowerChain");
   });
 });
