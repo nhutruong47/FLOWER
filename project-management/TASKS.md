@@ -66,6 +66,7 @@ Every new task must specify:
 | TASK-031 | Admin menu, page titles and role names in Vietnamese | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-028, B7 (partly answered) |
 | TASK-032 | Whole user interface in Vietnamese: glossary, shared formats and labels, admin app, storefront (incl. SEO) | Post-demo hardening | Orchestrator + 3 frontend-developer agents | CODE_REVIEW | TASK-031, B7a |
 | TASK-033 | Storefront font that covers Vietnamese: self-hosted Be Vietnam Pro | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-032, B7d |
+| TASK-034 | Storefront checkout structure: cart → account → delivery → quote check, with an order summary | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-032 |
 
 ## Details
 
@@ -557,3 +558,21 @@ Every new task must specify:
   - [x] Headings render in Be Vietnam Pro at weight 500 in a real browser. Evidence: Edge, computed `font-family` "Be Vietnam Pro", loaded faces 400/500/600/700, screenshots of the home page and catalog with uniform diacritics.
   - [x] `npm run typecheck` reports 0 errors. `NODE_OPTIONS=--no-experimental-webstorage npx vitest run` → 46 passed. The storefront build and prerender pass, and `dist/index.html` preloads the two subsets.
 - **Test cases:** build and visual check (font asset change).
+
+### TASK-034: Storefront checkout structure (cart, steps and order summary)
+- **Objective:** fix the owner's report that the storefront "has the wrong structure" (2026-12-02: "giao diện đang sai cấu trúc"). The bag and checkout (`/bag`, `/checkout`, `/order-delivery`) showed every product of the shop as a bare quantity box, without photos, so it did not read as a cart.
+- **Scope:**
+  - **Page structure:** a four-step bar (Giỏ hàng → Tài khoản → Giao hàng → Xác nhận) and numbered sections. On wide screens the steps sit on the left and a sticky "Tóm tắt đơn hàng" summary on the right; on one column the summary follows the cart and keeps only the totals.
+  - **Cart:** only the chosen flowers, each with a photo, the price at the shop being viewed, −/+ and a typed quantity, "Xóa" and a line total. Rows that cannot be ordered at that shop (not sold, sold out, more than the stock) are marked and block the quote. The other flowers sit under "Thêm mẫu hoa khác" with a photo and a "Thêm" button.
+  - **One shared bag:** the page now edits the storefront bag (`useLiveCart`), so the header count, the bag drawer and the checkout always agree. Changing the shop no longer empties the bag; it re-checks prices and stock.
+  - **Header:** the bag button always reads "Giỏ hàng n" (it said "Đặt giao hoa" when empty, which repeated the menu link).
+  - **Unchanged:** sign-in, quote, idempotent COD placement and retry logic; the amount to pay is still the server's quote.
+- **Dependencies:** TASK-032.
+- **Files affected:** `frontend/storefront/src/LiveDeliveryOrder.tsx`, `frontend/storefront/src/live-delivery-order.css`, `frontend/storefront/src/liveCartAndAuth.ts` (`setQuantity` takes the viewed shop's stock), `frontend/storefront/src/StorefrontApp.tsx`, `frontend/tests/unit/live-delivery-order.test.tsx`, `frontend/tests/e2e/live-cod.spec.ts`.
+- **Acceptance criteria**
+  - [x] The checkout lists only the flowers in the bag, with photos; other flowers are added with "Thêm". Evidence: Edge screenshots at 1366 px and 390 px, no horizontal overflow, no console errors.
+  - [x] The step bar follows progress (cart → account → delivery → quote check) and the summary shows the quote's subtotal, delivery fee and total. Evidence: live run against the dev backend, steps `done, done, done, current`, summary 450.000 ₫ + 35.000 ₫ = 485.000 ₫.
+  - [x] A real order goes through end to end: catalog "Thêm vào giỏ" → bag drawer "Đặt hàng" → checkout → sign-in → quote → COD order `ORD-2004`; the bag returns to 0.
+  - [x] `npm run typecheck` reports 0 errors; `NODE_OPTIONS=--no-experimental-webstorage npx vitest run` → 46 passed; `npm run build` passes (8 pages prerendered); Playwright with Edge → 3 passed (TEST-024 and TEST-026 updated for the add button and the summary).
+- **Test cases:** TEST-024 (unit), TEST-026 (E2E), plus the visual check above.
+

@@ -62,7 +62,8 @@ test("TEST-026: live COD checkout receipt and staff cash-due detail agree", asyn
   await expect(page.locator("html")).toHaveAttribute("lang", "vi");
   await expect(page.getByRole("heading", { name: "Đặt giao hoa tận nơi" })).toBeVisible();
   await expect(page.getByTestId("simulate-verified-webhook-btn")).toHaveCount(0);
-  await page.getByLabel("Số lượng Test live bouquet").fill("1");
+  await page.getByRole("button", { name: "Thêm Test live bouquet vào giỏ" }).click();
+  await expect(page.getByLabel("Số lượng Test live bouquet", { exact: true })).toHaveValue("1");
   await page.getByLabel("Email", { exact: true }).fill(customer.email);
   await page.getByLabel("Mật khẩu", { exact: true }).fill("test-only-password");
   await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
@@ -73,7 +74,7 @@ test("TEST-026: live COD checkout receipt and staff cash-due detail agree", asyn
   for (const [name, value] of Object.entries(fields)) await page.getByLabel(name, { exact: true }).fill(value);
   await page.getByRole("button", { name: "Lấy báo giá giao hàng" }).click();
   await expect(page.getByRole("heading", { name: "Kiểm tra báo giá" })).toBeVisible();
-  await expect(page.getByText("235.000 ₫", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Kiểm tra báo giá" }).getByText("235.000 ₫", { exact: true })).toBeVisible();
   await page.getByRole("checkbox", { name: /Tôi xác nhận tổng tiền/ }).check();
   await page.getByRole("button", { name: "Đặt hàng, thanh toán khi nhận" }).click();
   await expect(page.getByRole("heading", { name: "Đã nhận đơn" })).toBeVisible();

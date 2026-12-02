@@ -1,5 +1,5 @@
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 import { StorefrontApp } from "../../storefront/src/StorefrontApp";
@@ -72,7 +72,10 @@ it("TEST-024: confirms a live COD quote and safely retries the same attempted or
 
     await screen.findByText(/Còn 2 tại chi nhánh này/);
     expect(screen.getByText("LIVE-01 · 450.000 ₫")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Số lượng Live garden bouquet"), { target: { value: "1" } });
+    // TASK-034: the cart lists only chosen flowers; the others are added from the list below it.
+    fireEvent.click(screen.getByRole("button", { name: "Thêm Live garden bouquet vào giỏ" }));
+    expect((screen.getByLabelText("Số lượng Live garden bouquet") as HTMLInputElement).value).toBe("1");
+    expect(screen.queryByRole("button", { name: "Thêm Live garden bouquet vào giỏ" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Tạo tài khoản" }));
     const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
     fill("Email", "customer@example.test");
@@ -103,7 +106,9 @@ it("TEST-024: confirms a live COD quote and safely retries the same attempted or
     await screen.findByRole("heading", { name: "Kiểm tra báo giá" });
     expect(screen.getByText("Chi nhánh xử lý: Assigned live shop")).toBeInTheDocument();
     // formatVnd joins the amount and "₫" with a no-break space; the default text matcher reads it as a space.
-    expect(screen.getByText("530.000 ₫", { exact: true })).toBeInTheDocument();
+    // The order summary shows the same total, so look inside the quote check.
+    expect(within(screen.getByRole("region", { name: "Kiểm tra báo giá" })).getByText("530.000 ₫", { exact: true }))
+      .toBeInTheDocument();
     expect(submit()).toBeDisabled();
     fireEvent.click(confirm());
     fireEvent.click(submit());

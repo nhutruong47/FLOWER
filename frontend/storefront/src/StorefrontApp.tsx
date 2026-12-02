@@ -773,10 +773,9 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
               <span className="shop-bag-icon" aria-hidden="true" />
               {demoMode ? (
                 <>Giỏ hàng <span className="shop-bag-count" aria-live="polite">{totalBagCount}</span></>
-              ) : liveCart.totalCount > 0 ? (
-                <>Giỏ hàng <span className="shop-bag-count" aria-live="polite">{liveCart.totalCount}</span></>
               ) : (
-                "Đặt giao hoa"
+                // Always "Giỏ hàng n" (TASK-034): "Đặt giao hoa" is already a menu link, so the bag no longer repeats it.
+                <>Giỏ hàng <span className="shop-bag-count" aria-live="polite">{liveCart.totalCount}</span></>
               )}
             </button>
           </div>
@@ -790,7 +789,7 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
           data-testid="shop-page-stage">
         {isLiveOrder && (
           <LiveDeliveryOrder
-            initialCart={liveCart.items}
+            cart={liveCart}
             sharedSession={customerSession}
             onSessionChange={setCustomerSession}
             onOrderPlaced={liveCart.clear}

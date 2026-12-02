@@ -5,6 +5,7 @@ import {
   type OrderQuoteRequest, type OrderQuoteResponse, type PageResponse, type PlaceOrderRequest,
   type PublicBranchResponse, type StorefrontProductResponse,
 } from "@flowerchain/shared";
+import type { LiveCartController } from "./liveCartAndAuth";
 import "./live-delivery-order.css";
 
 const storefront = "/storefront";
@@ -92,31 +93,40 @@ function problemReference(error: unknown): string {
   return `Mã lỗi: ${code}${requestId ? `. Mã tham chiếu: ${requestId}` : ""}`;
 }
 
-import type { LiveCartItem } from "./liveCartAndAuth";
+/** Product photo beside a cart or "add" row. The name is printed next to it, so the image is decorative (alt=""). */
+function Thumb({ src }: { src?: string | null }) {
+  return src
+    ? <img className="live-cart-thumb" src={src} alt="" loading="lazy" decoding="async" width={64} height={80} />
+    : <span className="live-cart-thumb" aria-hidden="true" />;
+}
 
+const orderSteps = ["Giỏ hàng", "Tài khoản", "Giao hàng", "Xác nhận"] as const;
+
+/**
+ * Live delivery checkout (TASK-034): 1 cart → 2 account → 3 delivery details → 4 quote check, with an order summary
+ * beside the steps. The cart is the storefront's shared bag (useLiveCart), so the header count, the bag drawer and
+ * this page always show the same items. Prices and stock shown are those of the shop being viewed; the quote then
+ * names the shop that will process the order.
+ */
 export function LiveDeliveryOrder({
-  initialCart,
+  cart,
   sharedSession,
   onSessionChange,
   onOrderPlaced,
 }: {
-  initialCart?: readonly LiveCartItem[];
+  cart: LiveCartController;
   sharedSession?: CustomerAuthResponse | null;
   onSessionChange?: (session: CustomerAuthResponse | null) => void;
   onOrderPlaced?: () => void;
-} = {}) {
+}) {
   const [shops, setShops] = useState<Catalog<PublicBranchResponse[]>>(null);
   const [branchId, setBranchId] = useState("");
   const [products, setProducts] = useState<Catalog<StorefrontProductResponse[]>>(null);
   const [shopReload, setShopReload] = useState(0);
   const [productReload, setProductReload] = useState(0);
-  const [quantities, setQuantities] = useState<Record<string, string>>(() => {
-    const initial: Record<string, string> = {};
-    for (const item of initialCart ?? []) {
-      if (item.quantity > 0) initial[item.productId] = String(item.quantity);
-    }
-    return initial;
-  });
+  // Quantity text typed but not yet settled (empty, 0 or too many), keyed by product. Valid numbers go to the cart at once.
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [moreOpen, setMoreOpen] = useState(() => cart.items.length === 0);
   const [internalSession, setInternalSession] = useState<CustomerAuthResponse | null>(null);
   const session = sharedSession !== undefined ? sharedSession : internalSession;
   const setSession = (next: CustomerAuthResponse | null) => {
@@ -163,21 +173,66 @@ export function LiveDeliveryOrder({
   useEffect(() => { reviewHeading.current?.focus(); }, [review]);
   useEffect(() => { receiptHeading.current?.focus(); }, [receipt]);
 
-  const items = (products?.data ?? []).flatMap<OrderItemInput>((product) => {
-    const quantity = Number(quantities[product.productId]);
-    return product.inStock && Number.isInteger(quantity) && quantity > 0 && quantity <= product.availableStock
-      ? [{ productId: product.productId, quantity }]
-      : [];
+  const catalogReady = !!products && !products.error;
+  const branchProducts = new Map((products?.data ?? []).map((product) => [product.productId, product]));
+  const lines = cart.items.map((item) => {
+    const product = branchProducts.get(item.productId);
+    const text = drafts[item.productId] ?? String(item.quantity);
+    const quantity = Number(text);
+    let problem = "";
+    if (catalogReady) {
+      if (!product) problem = "Chi nhánh đang chọn không bán mẫu hoa này. Hãy đổi chi nhánh hoặc xóa khỏi giỏ.";
+      else if (!product.inStock) problem = "Mẫu hoa này đã hết tại chi nhánh đang chọn.";
+      else if (text.trim() === "" || !Number.isInteger(quantity) || quantity < 1) problem = "Nhập số lượng là số nguyên, từ 1 trở lên.";
+      else if (quantity > product.availableStock) problem = `Chi nhánh này chỉ còn ${product.availableStock}.`;
+    }
+    return { item, product, text, quantity, problem };
   });
-  const invalidQuantity = Object.entries(quantities).some(([id, quantity]) =>
-    quantity !== "" && Number(quantity) !== 0 && !items.some(({ productId }) => productId === id));
+  const invalidQuantity = catalogReady && lines.some(({ problem }) => problem !== "");
+  const items: OrderItemInput[] = catalogReady && !invalidQuantity
+    ? lines.map(({ item, quantity }) => ({ productId: item.productId, quantity }))
+    : [];
+  // Shown only as an estimate from the viewed shop's prices; the amount to pay is the server's quote.
+  const estimate = lines.reduce((sum, { product, quantity }) => sum + (product ? Number(product.unitPrice) * quantity : 0), 0);
+  const addable = (products?.data ?? []).filter(({ productId }) => !cart.items.some((item) => item.productId === productId));
   const locked = busy !== null || retry !== null;
+  const stepDone = [items.length > 0, session !== null, review !== null];
+  const firstOpenStep = stepDone.indexOf(false);
+  const currentStep = firstOpenStep === -1 ? orderSteps.length - 1 : firstOpenStep;
 
   function clearReview() {
     setReview(null);
     setConfirmed(false);
     setMessage("");
     setMessageCode("");
+  }
+
+  function forgetDraft(productId: string) {
+    setDrafts((current) => {
+      const next = { ...current };
+      delete next[productId];
+      return next;
+    });
+  }
+
+  function typeQuantity(productId: string, text: string, stock: number | undefined) {
+    setDrafts((current) => ({ ...current, [productId]: text }));
+    const quantity = Number(text);
+    if (text.trim() !== "" && Number.isInteger(quantity) && quantity > 0) cart.setQuantity(productId, quantity, stock);
+    clearReview();
+  }
+
+  /** On leaving the field: a typed 0 removes the flower, anything else shows the quantity the bag kept. */
+  function settleQuantity(productId: string) {
+    const text = drafts[productId];
+    if (text !== undefined && text.trim() !== "" && Number(text) === 0) cart.removeItem(productId);
+    forgetDraft(productId);
+  }
+
+  function stepQuantity(productId: string, quantity: number, stock: number | undefined) {
+    forgetDraft(productId);
+    cart.setQuantity(productId, quantity, stock);
+    clearReview();
   }
 
   async function authenticate(event: FormEvent<HTMLFormElement>) {
@@ -284,7 +339,7 @@ export function LiveDeliveryOrder({
         || !order.currencyCode || !isAmount(order.totalAmount) || !Array.isArray(order.lines)) throw new Error("Invalid order response");
       setReceipt(order);
       setRetry(null);
-      setQuantities({});
+      setDrafts({});
       latestAttempt.current = null;
       onOrderPlaced?.();
     } catch (error) {
@@ -332,55 +387,141 @@ export function LiveDeliveryOrder({
 
   return (
     <div className="live-delivery">
-      <header>
+      <header className="live-delivery-head">
         <p className="shop-hero-location">Thanh toán khi nhận hàng</p>
         <h1>Đặt giao hoa tận nơi</h1>
-        <p>Chọn hoa từ hàng hiện có của chi nhánh, rồi nhập vị trí giao hàng. Bạn trả tiền mặt khi nhận hoa.</p>
+        <p>Kiểm tra giỏ hàng, đăng nhập, nhập nơi giao rồi xác nhận báo giá. Bạn trả tiền mặt khi nhận hoa.</p>
       </header>
 
-      <section className="live-delivery-panel" aria-labelledby="live-catalog-title" aria-busy={!shops || (!!branchId && !products)}>
-        <h2 id="live-catalog-title">Chọn hoa</h2>
+      <ol className="live-delivery-steps" aria-label="Các bước đặt hàng">
+        {orderSteps.map((name, index) => <li key={name} aria-current={index === currentStep ? "step" : undefined}
+          data-state={index === currentStep ? "current" : stepDone[index] ? "done" : "todo"}>
+          <span className="live-delivery-step-number" aria-hidden="true">{index + 1}</span>
+          <span>{name}</span>
+        </li>)}
+      </ol>
+
+      <div className="live-delivery-layout">
+      <section className="live-delivery-panel live-delivery-cart" aria-labelledby="live-catalog-title"
+        aria-busy={!shops || (!!branchId && !products)}>
+        <div className="live-delivery-panel-head">
+          <h2 id="live-catalog-title"><span className="live-delivery-num" aria-hidden="true">1</span>Giỏ hàng của bạn</h2>
+          {shops && shops.data.length > 0 && <div className="live-delivery-shop">
+            <FormField id="live-browsing-shop" label="Giá theo chi nhánh">
+              <select id="live-browsing-shop" className="fc-input" value={branchId} disabled={locked} onChange={(event) => {
+                setBranchId(event.target.value);
+                setProducts(null);
+                setDrafts({});
+                clearReview();
+              }}>
+                {shops.data.map((shop) => <option key={shop.id} value={shop.id}>{shop.name}</option>)}
+              </select>
+            </FormField>
+          </div>}
+        </div>
         {!shops && <p role="status">Đang tải danh sách chi nhánh…</p>}
         {shops?.error && <StateFeedbackBlock state="error" title="Chưa tải được chi nhánh" message={shops.error}
           actionLabel="Tải lại chi nhánh" onAction={() => { setShops(null); setShopReload((value) => value + 1); }} />}
         {shops && !shops.error && !shops.data.length && <p>Hiện chưa có chi nhánh nào nhận đặt hàng.</p>}
         {shops && shops.data.length > 0 && <>
-          <FormField id="live-browsing-shop" label="Chi nhánh đang xem">
-            <select id="live-browsing-shop" className="fc-input" value={branchId} disabled={locked} onChange={(event) => {
-              setBranchId(event.target.value);
-              setProducts(null);
-              setQuantities({});
-              clearReview();
-            }}>
-              {shops.data.map((shop) => <option key={shop.id} value={shop.id}>{shop.name}</option>)}
-            </select>
-          </FormField>
-          <p>Đổi chi nhánh sẽ xóa các mẫu hoa bạn đã chọn. Khi báo giá, đơn có thể do một chi nhánh khác xử lý.</p>
+          <p className="live-delivery-note">
+            Giá và số hàng còn theo chi nhánh đang chọn. Khi báo giá, đơn có thể do một chi nhánh khác giao tới bạn.
+          </p>
           {!products && <p role="status">Đang tải số hàng hiện có…</p>}
           {products?.error && <StateFeedbackBlock state="error" title="Chưa tải được danh sách hoa" message={products.error}
             actionLabel="Tải lại" onAction={() => { setProducts(null); setProductReload((value) => value + 1); }} />}
+
+          {cart.items.length === 0
+            ? <p className="live-cart-empty">Giỏ hàng đang trống. Chọn mẫu hoa ở danh sách bên dưới để thêm vào giỏ.</p>
+            : <ul className="live-cart-lines">
+              {lines.map(({ item, product, text, quantity, problem }) => {
+                const inputId = `live-qty-${item.productId}`;
+                const stock = product?.availableStock;
+                return <li key={item.productId} className="live-cart-line" data-problem={problem ? "true" : undefined}>
+                  <Thumb src={product?.imageUrl ?? item.imageUrl} />
+                  <div className="live-cart-line-info">
+                    <strong>{item.name}</strong>
+                    <p>{item.sku} · {formatVnd(product?.unitPrice ?? item.unitPrice)}</p>
+                    {product?.inStock && <p className="live-cart-line-stock">Còn {product.availableStock} tại chi nhánh này</p>}
+                    {problem && <p className="live-cart-line-problem">{problem}</p>}
+                  </div>
+                  <div className="live-cart-line-qty">
+                    <label htmlFor={inputId} className="shop-visually-hidden">Số lượng {item.name}</label>
+                    <div className="live-qty-stepper live-qty-stepper--input">
+                      <button type="button" aria-label={`Bớt một ${item.name}`} disabled={locked || item.quantity <= 1}
+                        onClick={() => stepQuantity(item.productId, item.quantity - 1, stock)}>−</button>
+                      <input id={inputId} type="number" inputMode="numeric" min={1} step={1} max={stock} value={text}
+                        disabled={locked} onChange={(event) => typeQuantity(item.productId, event.target.value, stock)}
+                        onBlur={() => settleQuantity(item.productId)} />
+                      <button type="button" aria-label={`Thêm một ${item.name}`}
+                        disabled={locked || !product?.inStock || item.quantity >= (stock ?? 0)}
+                        onClick={() => stepQuantity(item.productId, item.quantity + 1, stock)}>+</button>
+                    </div>
+                    <button type="button" className="live-cart-remove" disabled={locked} aria-label={`Xóa ${item.name} khỏi giỏ`}
+                      onClick={() => { forgetDraft(item.productId); cart.removeItem(item.productId); clearReview(); }}>Xóa</button>
+                  </div>
+                  <p className="live-cart-line-total">{product && !problem ? formatVnd(Number(product.unitPrice) * quantity) : ""}</p>
+                </li>;
+              })}
+            </ul>}
+          {invalidQuantity && <p role="alert" className="live-cart-alert">
+            Vui lòng sửa các dòng được đánh dấu trong giỏ hàng trước khi lấy báo giá.
+          </p>}
+
           {products && !products.error && !products.data.some(({ inStock }) => inStock) && <p>Chi nhánh này hiện không còn mẫu hoa nào.</p>}
-          {products && products.data.length > 0 && <ul className="live-delivery-products">
-            {products.data.map((product) => <li key={product.productId}>
-              <div>
-                <strong>{product.name}</strong>
-                <p>{product.sku} · {formatVnd(product.unitPrice)}</p>
-                <p>{product.inStock ? `Còn ${product.availableStock} tại chi nhánh này` : "Hết hàng tại chi nhánh này"}</p>
-              </div>
-              <FormField id={`live-qty-${product.productId}`} label={`Số lượng ${product.name}`}>
-                <input id={`live-qty-${product.productId}`} className="fc-input" type="number" min="0" step="1" max={product.availableStock}
-                  disabled={locked || !product.inStock} value={quantities[product.productId] ?? "0"}
-                  onChange={(event) => { setQuantities({ ...quantities, [product.productId]: event.target.value }); clearReview(); }} />
-              </FormField>
-            </li>)}
-          </ul>}
-          {invalidQuantity && <p role="alert">Vui lòng nhập số lượng là số nguyên, không vượt quá số hàng còn của từng mẫu hoa.</p>}
-          {!items.length && products?.data.some(({ inStock }) => inStock) && <p>Nhập số lượng lớn hơn 0 để thêm mẫu hoa vào đơn.</p>}
+          {addable.length > 0 && <details className="live-delivery-more" open={moreOpen}
+            onToggle={(event) => setMoreOpen(event.currentTarget.open)}>
+            <summary>{cart.items.length ? "Thêm mẫu hoa khác" : "Chọn mẫu hoa"} ({addable.length})</summary>
+            <ul className="live-add-list">
+              {addable.map((product) => <li key={product.productId} className="live-add-item">
+                <Thumb src={product.imageUrl} />
+                <div className="live-cart-line-info">
+                  <strong>{product.name}</strong>
+                  <p>{product.sku} · {formatVnd(product.unitPrice)}</p>
+                  <p className="live-cart-line-stock">
+                    {product.inStock ? `Còn ${product.availableStock} tại chi nhánh này` : "Hết hàng tại chi nhánh này"}
+                  </p>
+                </div>
+                <Button variant="secondary" disabled={locked || !product.inStock} aria-label={`Thêm ${product.name} vào giỏ`}
+                  onClick={() => { cart.addItem(product, 1); clearReview(); }}>
+                  {product.inStock ? "Thêm" : "Hết hàng"}
+                </Button>
+              </li>)}
+            </ul>
+          </details>}
         </>}
       </section>
 
-      <section className="live-delivery-panel" aria-labelledby="live-account-title">
-        <h2 id="live-account-title">Tài khoản của bạn</h2>
+      <aside className="live-delivery-panel live-delivery-summary" aria-labelledby="live-summary-title">
+        <h2 id="live-summary-title">Tóm tắt đơn hàng</h2>
+        {cart.items.length === 0
+          ? <p className="live-delivery-note">Chưa có mẫu hoa nào trong giỏ.</p>
+          : <ul className="live-summary-lines">
+            {lines.map(({ item, product, quantity }) => <li key={item.productId}>
+              <Thumb src={product?.imageUrl ?? item.imageUrl} />
+              <span>{item.name}</span>
+              <span className="live-summary-qty">× {Number.isInteger(quantity) && quantity > 0 ? quantity : item.quantity}</span>
+            </li>)}
+          </ul>}
+        <dl className="live-summary-totals">
+          <div>
+            <dt>Tạm tính</dt>
+            <dd>{review ? formatVnd(review.quote.itemsSubtotal) : items.length ? formatVnd(estimate) : "Chưa có"}</dd>
+          </div>
+          <div>
+            <dt>Phí giao hàng</dt>
+            <dd>{review ? formatVnd(review.quote.deliveryFee) : "Tính khi báo giá"}</dd>
+          </div>
+          <div className="live-summary-total">
+            <dt>Tổng cộng</dt>
+            <dd>{review ? formatVnd(review.quote.totalAmount) : "Tính khi báo giá"}</dd>
+          </div>
+        </dl>
+        <p className="live-delivery-note">Thanh toán bằng tiền mặt khi nhận hoa.</p>
+      </aside>
+
+      <section className="live-delivery-panel live-delivery-account" aria-labelledby="live-account-title">
+        <h2 id="live-account-title"><span className="live-delivery-num" aria-hidden="true">2</span>Tài khoản của bạn</h2>
         {authMessage && <p role="alert">{authMessage}</p>}
         {session ? <>
           <p>Đang đăng nhập: {session.customer.fullName}</p>
@@ -416,8 +557,8 @@ export function LiveDeliveryOrder({
         </form>}
       </section>
 
-      <section className="live-delivery-panel" aria-labelledby="live-address-title">
-        <h2 id="live-address-title">Thông tin giao hàng</h2>
+      <section className="live-delivery-panel live-delivery-address" aria-labelledby="live-address-title">
+        <h2 id="live-address-title"><span className="live-delivery-num" aria-hidden="true">3</span>Thông tin giao hàng</h2>
         {!session && <p>Vui lòng đăng nhập để kiểm tra khả năng giao hàng và lấy báo giá.</p>}
         <form method="post" onChange={clearReview} onSubmit={requestQuote} aria-busy={busy === "quote"}>
           <fieldset className="live-delivery-form" aria-label="Người nhận và địa chỉ" disabled={locked}>
@@ -447,8 +588,11 @@ export function LiveDeliveryOrder({
         </div>}
       </section>
 
-      {review && <section className="live-delivery-panel" aria-labelledby="live-review-title" aria-busy={busy === "order"}>
-        <h2 id="live-review-title" ref={reviewHeading} tabIndex={-1}>Kiểm tra báo giá</h2>
+      {review && <section className="live-delivery-panel live-delivery-review" aria-labelledby="live-review-title"
+        aria-busy={busy === "order"}>
+        <h2 id="live-review-title" ref={reviewHeading} tabIndex={-1}>
+          <span className="live-delivery-num" aria-hidden="true">4</span>Kiểm tra báo giá
+        </h2>
         <p>Chi nhánh xử lý: {review.quote.processingBranchName}</p>
         {review.quote.priceChangedFromBrowsingBranch && <p>Giá ở chi nhánh này khác với chi nhánh bạn đang xem. Vui lòng xem lại tổng tiền mới bên dưới.</p>}
         <ul>{review.quote.lines.map((line) => <li key={line.productId}>
@@ -466,6 +610,7 @@ export function LiveDeliveryOrder({
           {retry ? "Thử lại đúng đơn này" : "Đặt hàng, thanh toán khi nhận"}
         </Button>
       </section>}
+      </div>
     </div>
   );
 }

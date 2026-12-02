@@ -49,7 +49,8 @@ export interface LiveCartController {
   totalCount: number;
   subtotal: number;
   addItem: (product: StorefrontProductResponse, quantity?: number) => void;
-  setQuantity: (productId: string, quantity: number) => void;
+  /** availableStock, when given, is the stock at the shop the customer is looking at now; it replaces the stored one. */
+  setQuantity: (productId: string, quantity: number, availableStock?: number) => void;
   removeItem: (productId: string) => void;
   clear: () => void;
 }
@@ -95,16 +96,16 @@ export function useLiveCart(): LiveCartController {
     });
   }, []);
 
-  const setQuantity = useCallback((productId: string, quantity: number) => {
+  const setQuantity = useCallback((productId: string, quantity: number, availableStock?: number) => {
     setItems((prev) => {
       if (quantity <= 0) {
         return prev.filter((line) => line.productId !== productId);
       }
-      return prev.map((line) =>
-        line.productId === productId
-          ? { ...line, quantity: Math.min(Math.max(1, line.availableStock || 99), Math.floor(quantity)) }
-          : line,
-      );
+      return prev.map((line) => {
+        if (line.productId !== productId) return line;
+        const stock = availableStock ?? line.availableStock;
+        return { ...line, availableStock: stock, quantity: Math.min(Math.max(1, stock || 99), Math.floor(quantity)) };
+      });
     });
   }, []);
 
