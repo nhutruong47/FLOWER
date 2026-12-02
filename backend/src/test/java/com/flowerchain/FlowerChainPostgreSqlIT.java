@@ -496,6 +496,93 @@ class FlowerChainPostgreSqlIT {
         assertPaidExactlyOnce(order.id());
     }
 
+    @Test
+    void test012_bug007_twoConcurrentDifferentCapturesForOneOrderRecordOnlyOnePayment() throws Exception {
+        receive(branchA.id(), 2);
+        OrderDetailDto order = placePickupOrder(customerAAuth, branchA.id(), "ONLINE_GATEWAY", 2, "1000000.00");
+        String payloadA = webhookPayload("evt_bug007_a_" + order.id(), "txn_bug007_a_" + order.id(), order.id());
+        String payloadB = webhookPayload("evt_bug007_b_" + order.id(), "txn_bug007_b_" + order.id(), order.id());
+        String sigA = paymentService.computeHmacSignature(payloadA);
+        String sigB = paymentService.computeHmacSignature(payloadB);
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        try {
+            Future<String> fA = pool.submit(() -> {
+                ready.countDown();
+                start.await();
+                var res = postWebhook(sigA, payloadA).andReturn().getResponse();
+                return res.getStatus() + " " + res.getContentAsString();
+            });
+            Future<String> fB = pool.submit(() -> {
+                ready.countDown();
+                start.await();
+                var res = postWebhook(sigB, payloadB).andReturn().getResponse();
+                return res.getStatus() + " " + res.getContentAsString();
+            });
+            assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+            List<String> outcomes = List.of(fA.get(30, TimeUnit.SECONDS), fB.get(30, TimeUnit.SECONDS));
+            assertThat(outcomes).allMatch(o -> o.startsWith("200 "));
+            assertThat(outcomes).filteredOn(o -> o.contains("\"PROCESSED\"")).hasSize(1);
+            assertThat(outcomes).filteredOn(o -> o.contains("\"IGNORED_STALE\"")).hasSize(1);
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertThat(countFor("payments", order.id())).isEqualTo(1);
+        assertThat(countFor("payment_webhook_events", order.id())).isEqualTo(2);
+        assertPaidExactlyOnce(order.id());
+    }
+
+    @Test
+    void test012_bug008_laterCapturedWebhookForFailedTransactionTransitionsPaymentAndPaysOrder() throws Exception {
+        receive(branchA.id(), 2);
+        OrderDetailDto order = placePickupOrder(customerAAuth, branchA.id(), "ONLINE_GATEWAY", 2, "1000000.00");
+        String txId = "txn_bug008_" + order.id();
+        String failedPayload = webhookPayload("evt_bug008_fail_" + order.id(), txId, order.id())
+                .replace("\"CAPTURED\"", "\"FAILED\"");
+        String capturedPayload = webhookPayload("evt_bug008_cap_" + order.id(), txId, order.id());
+
+        postWebhook(paymentService.computeHmacSignature(failedPayload), failedPayload)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.outcome").value("PROCESSED"));
+        assertThat(jdbcTemplate.queryForObject("SELECT payment_status FROM orders WHERE id = ?", String.class, order.id()))
+                .isEqualTo("UNPAID");
+
+        postWebhook(paymentService.computeHmacSignature(capturedPayload), capturedPayload)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.outcome").value("PROCESSED"));
+
+        assertThat(countFor("payments", order.id())).isEqualTo(1);
+        assertThat(countFor("payment_webhook_events", order.id())).isEqualTo(2);
+        assertThat(jdbcTemplate.queryForObject("SELECT status FROM payments WHERE order_id = ?", String.class, order.id()))
+                .isEqualTo("CAPTURED");
+        assertPaidExactlyOnce(order.id());
+    }
+
+    @Test
+    void test028_bug005_overflowingGoodsReceiptRollsBackAndLeavesStockUnchanged() {
+        receive(branchA.id(), 5);
+        long receiptsBefore = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM goods_receipts WHERE branch_id = ?", Long.class, branchA.id());
+        long movementsBefore = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM inventory_movements WHERE branch_id = ?", Long.class, branchA.id());
+
+        assertThatThrownBy(() -> receive(branchA.id(), Integer.MAX_VALUE))
+                .isInstanceOf(FlowerChainException.class)
+                .satisfies(ex -> assertThat(((FlowerChainException) ex).getErrorCode()).isEqualTo("QUANTITY_TOO_LARGE"));
+
+        assertThat(inventoryService.getAvailableStock(branchA.id(), product.id())).isEqualTo(5);
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM goods_receipts WHERE branch_id = ?", Long.class, branchA.id()))
+                .isEqualTo(receiptsBefore);
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM inventory_movements WHERE branch_id = ?", Long.class, branchA.id()))
+                .isEqualTo(movementsBefore);
+    }
+
     /** The order became PAID through exactly one status transition and one audit entry. */
     private void assertPaidExactlyOnce(UUID orderId) {
         assertThat(jdbcTemplate.queryForObject(

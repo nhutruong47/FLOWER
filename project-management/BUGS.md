@@ -13,8 +13,8 @@
 | BUG-004 | Backend CI never ran the PostgreSQL integration tests | HIGH | Claude (QA), TASK-020 (2026-12-02) | `DEC-015`, TASK-018 | CLOSED |
 | BUG-005 | A very large received quantity overflows the stock counter and returns 500 | LOW | Claude (QA), TASK-022 (2026-12-02) | `REQ-007`, `FR-015`, `FR-018`, `B23`, TASK-022 | CLOSED |
 | BUG-006 | Concurrent duplicate payment webhooks get HTTP 500 | CRITICAL | Claude (QA), TASK-024 (2026-12-02) | `REQ-010`, `FR-026`, TASK-024 | CLOSED |
-| BUG-007 | Two different captured payments for one order can both be recorded (suspected) | CRITICAL | security-reviewer, BUG-006 review (2026-12-02) | `REQ-010`, `FR-025`, `FR-026` | OPEN |
-| BUG-008 | A later webhook for an already recorded transaction is acknowledged and dropped | CRITICAL | security-reviewer, BUG-006 review (2026-12-02) | `REQ-010`, `FR-026` | OPEN |
+| BUG-007 | Two different captured payments for one order can both be recorded (suspected) | CRITICAL | security-reviewer, BUG-006 review (2026-12-02) | `REQ-010`, `FR-025`, `FR-026` | VERIFYING |
+| BUG-008 | A later webhook for an already recorded transaction is acknowledged and dropped | CRITICAL | security-reviewer, BUG-006 review (2026-12-02) | `REQ-010`, `FR-026` | VERIFYING |
 | BUG-009 | Every prerendered storefront page contained the homepage | MEDIUM | Claude, TASK-026 (2026-12-02) | `FR-009`, `NFR-002`, TASK-026 | CLOSED |
 
 Entries BUG-001 to BUG-003 were logged on 2026-12-02 (TASK-020) from the TASK-018 records in TASKS.md and PROGRESS.md. Their steps are reconstructed from those records, and their severities were assigned by QA and have not been reviewed yet.

@@ -137,16 +137,10 @@ public class PaymentService implements PaymentApi {
 
     private WebhookAckDto recordVerifiedWebhook(
             String provider, String eventId, String transactionId, WebhookPayloadJson payload) {
-        // REQ-010: Idempotent event deduplication check
+        // REQ-010: Idempotent event deduplication check (same provider + eventId)
         Optional<PaymentWebhookEventEntity> existingEvent =
                 webhookEventRepository.findByProviderAndProviderEventId(provider, eventId);
         if (existingEvent.isPresent()) {
-            return new WebhookAckDto(eventId, "ALREADY_PROCESSED_IDEMPOTENT");
-        }
-
-        Optional<PaymentEntity> existingTx =
-                paymentRepository.findByProviderAndProviderTransactionId(provider, transactionId);
-        if (existingTx.isPresent()) {
             return new WebhookAckDto(eventId, "ALREADY_PROCESSED_IDEMPOTENT");
         }
 
@@ -157,7 +151,14 @@ public class PaymentService implements PaymentApi {
             throw FlowerChainException.badRequest("INVALID_WEBHOOK_AMOUNT", "Invalid webhook amount format.");
         }
 
-        OrderForPaymentDto order = orderApi.getOrderForPaymentOrThrow(payload.orderId());
+        String status = payload.status().trim().toUpperCase(Locale.ROOT);
+        if (!"CAPTURED".equals(status) && !"FAILED".equals(status)) {
+            throw FlowerChainException.badRequest(
+                    "INVALID_WEBHOOK_STATUS", "Webhook status must be CAPTURED or FAILED.");
+        }
+
+        // BUG-007: Serialize concurrent payment webhooks for the same order with a row lock before checking PAID.
+        OrderForPaymentDto order = orderApi.lockOrderForPaymentOrThrow(payload.orderId());
         if (order.totalAmount().setScale(2, RoundingMode.HALF_UP).compareTo(webhookAmount) != 0) {
             throw FlowerChainException.badRequest(
                     "WEBHOOK_AMOUNT_MISMATCH",
@@ -165,19 +166,19 @@ public class PaymentService implements PaymentApi {
                             + " does not match order total " + order.totalAmount().toPlainString() + ".");
         }
 
-        String status = payload.status().trim().toUpperCase(Locale.ROOT);
-        if (!"CAPTURED".equals(status) && !"FAILED".equals(status)) {
-            throw FlowerChainException.badRequest(
-                    "INVALID_WEBHOOK_STATUS", "Webhook status must be CAPTURED or FAILED.");
-        }
+        // BUG-008: Check if this transaction already exists under an earlier event (e.g. FAILED -> CAPTURED).
+        Optional<PaymentEntity> existingTx =
+                paymentRepository.findByProviderAndProviderTransactionId(provider, transactionId);
 
         Instant now = Instant.now(clock);
-        String outcome = "PROCESSED";
-        if ("PAID".equals(order.paymentStatus()) || "CANCELLED".equals(order.status())) {
-            outcome = "IGNORED_STALE";
-        }
+        boolean orderAlreadySettled = "PAID".equals(order.paymentStatus()) || "CANCELLED".equals(order.status());
+        boolean txAllowsTransition = existingTx
+                .map(tx -> "FAILED".equals(tx.getStatus()) && "CAPTURED".equals(status))
+                .orElse(true);
 
-        // A concurrent duplicate fails here on the unique constraint and is acknowledged by processWebhook.
+        String outcome = (orderAlreadySettled || !txAllowsTransition) ? "IGNORED_STALE" : "PROCESSED";
+
+        // Always record the verified webhook event (even when IGNORED_STALE so duplicate captures / stale events are auditable).
         webhookEventRepository.saveAndFlush(new PaymentWebhookEventEntity(
                 UUID.randomUUID(),
                 provider,
@@ -192,24 +193,32 @@ public class PaymentService implements PaymentApi {
             return new WebhookAckDto(eventId, "IGNORED_STALE");
         }
 
-        UUID paymentId = UUID.randomUUID();
-        Instant capturedAt = "CAPTURED".equals(status) ? now : null;
+        UUID paymentId;
         String currency = payload.currencyCode() != null && !payload.currencyCode().isBlank()
                 ? payload.currencyCode().trim().toUpperCase(Locale.ROOT)
                 : order.currencyCode();
 
-        // Flushed so that a duplicate transaction ID fails here and is acknowledged by processWebhook (BUG-006).
-        paymentRepository.saveAndFlush(new PaymentEntity(
-                paymentId,
-                order.orderId(),
-                provider,
-                "ONLINE_GATEWAY",
-                transactionId,
-                status,
-                webhookAmount,
-                currency,
-                capturedAt,
-                now));
+        if (existingTx.isPresent()) {
+            PaymentEntity tx = existingTx.get();
+            tx.markCaptured(now);
+            paymentRepository.saveAndFlush(tx);
+            paymentId = tx.getId();
+        } else {
+            paymentId = UUID.randomUUID();
+            Instant capturedAt = "CAPTURED".equals(status) ? now : null;
+            // Flushed so that a concurrent duplicate transaction ID fails inside this transaction (BUG-006).
+            paymentRepository.saveAndFlush(new PaymentEntity(
+                    paymentId,
+                    order.orderId(),
+                    provider,
+                    "ONLINE_GATEWAY",
+                    transactionId,
+                    status,
+                    webhookAmount,
+                    currency,
+                    capturedAt,
+                    now));
+        }
 
         if ("CAPTURED".equals(status)) {
             orderApi.markOrderPaidByVerifiedWebhook(order.orderId(), paymentId, transactionId);
