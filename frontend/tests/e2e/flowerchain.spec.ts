@@ -6,14 +6,14 @@ test.describe("FlowerChain browser demo journeys", () => {
   }) => {
     await page.goto("/?demo=1");
 
-    // Verify District 1 price for RRB-01 is 450,000 VND
-    await expect(page.getByTestId("product-price-RRB-01")).toContainText("450,000 VND");
+    // Verify District 1 price for RRB-01 is 450.000 ₫
+    await expect(page.getByTestId("product-price-RRB-01")).toContainText("450.000 ₫");
 
-    // Switch browsing branch to Binh Thanh -> price updates to 470,000 VND (TEST-019)
+    // Switch browsing branch to Binh Thanh -> price updates to 470.000 ₫ (TEST-019)
     await page
       .getByTestId("branch-selector-select")
       .selectOption("aaaaaaaa-bbbb-cccc-dddd-eeeeeeee0002");
-    await expect(page.getByTestId("product-price-RRB-01")).toContainText("470,000 VND");
+    await expect(page.getByTestId("product-price-RRB-01")).toContainText("470.000 ₫");
 
     // Switch back to District 1 and open bag -> checkout
     await page
@@ -25,7 +25,7 @@ test.describe("FlowerChain browser demo journeys", () => {
     // Select delivery destination near Binh Thanh -> system auto-allocates Binh Thanh and requires price confirmation
     await page.getByTestId("delivery-zone-preset-select").selectOption("NEAR_BT");
     await expect(page.getByTestId("allocated-processing-branch")).toContainText(
-      "Binh Thanh Botanical Garden Shop"
+      "FlowerChain Bình Thạnh"
     );
     await expect(page.getByTestId("place-order-submit-btn")).toBeDisabled();
 
@@ -50,7 +50,7 @@ test.describe("FlowerChain browser demo journeys", () => {
 
     await page.getByTestId("staff-persona-select").selectOption("BRANCH_A_MANAGER");
     await expect(page.getByTestId("locked-branch-scope-badge")).toContainText(
-      "District 1 Flagship Atelier"
+      "FlowerChain Quận 1"
     );
 
     await page.getByTestId("simulate-cross-branch-attempt-btn").click();
