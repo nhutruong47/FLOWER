@@ -46,17 +46,22 @@
 
 .live-card-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
   margin-top: 0.75rem;
 }
 
+/* Vietnamese labels are longer ("Xem chi nhánh khác"): a button moves to the next line instead of breaking. */
+.live-card-actions .fc-btn {
+  white-space: nowrap;
+}
+
+/* Sentence case, untracked: Vietnamese is never set in capitals (vietnamese-glossary.md §1). */
 .live-card-sku {
-  font-size: 0.75rem;
-  letter-spacing: 0.04em;
+  font-size: 0.8125rem;
   color: var(--color-ink-muted);
-  text-transform: uppercase;
 }
 
 .live-detail-layout {
@@ -165,8 +170,6 @@
 
 .live-branch-table th {
   font-size: 0.8125rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--color-ink-muted);
 }
 

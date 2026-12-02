@@ -37,10 +37,17 @@
   --color-focus: #9a3b52;
   --tint-moss: #eee1db;
   --tint-clay: #f4e4d2;
-  --font-display: "Instrument Serif", Georgia, serif;
+  /* Headings are Vietnamese (TASK-032), so they use the body family, DM Sans, instead of Instrument Serif,
+     which is kept only for the Latin "FlowerChain" wordmark. Shared h1–h3 rules read these variables too.
+     Known gap: public/fonts/dm-sans.woff2 is a Latin subset. Letters such as ă, đ, ơ, ư and ạ–ỹ (and "₫") are
+     not in it and come from the next font in the stack (Segoe UI on Windows, SF on Apple, Roboto on Android),
+     in headings and body text alike, until a Vietnamese-capable font file is approved. Weight 400 keeps those
+     letters close in stroke weight to DM Sans, because Segoe UI has no 500. */
+  --font-display: "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --font-body: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-brand: "Instrument Serif", Georgia, serif;
   --display-weight: 400;
-  --tracking-display: -0.025em;
+  --tracking-display: -0.02em;
   --shop-paper-shadow: #2e1b1e21;
   --shop-gutter: clamp(1rem, 4.4vw, 4.5rem);
   --shop-width: 1440px;
@@ -52,6 +59,14 @@
   background: var(--color-paper);
   color: var(--color-ink-2);
   font-family: var(--font-body);
+}
+
+/* An accented phrase in a heading changes colour, not slant: DM Sans is loaded without an italic, and a
+   synthesised slant would distort the Vietnamese diacritics. */
+.flower-shop :is(h1, h2, h3) em {
+  color: var(--color-accent);
+  font-style: normal;
+  font-weight: inherit;
 }
 
 .shop-wrap {
@@ -119,7 +134,7 @@
   align-items: center;
   gap: 0.55rem;
   min-height: 44px;
-  font-family: var(--font-display);
+  font-family: var(--font-brand);
   font-size: 2.25rem;
   letter-spacing: -0.045em;
   line-height: 1;
@@ -310,10 +325,8 @@
   gap: 0.7rem;
   margin: 0 0 clamp(1.1rem, 2.8vw, 2.25rem);
   color: var(--color-accent);
-  font-size: 0.78rem;
+  font-size: 0.9rem;
   font-weight: 600;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
 }
 
 .shop-hero-location::before {
@@ -323,18 +336,21 @@
 }
 
 .shop-hero h1 {
-  margin-inline-start: -0.045em;
+  margin-inline-start: -0.04em;
   color: var(--color-ink);
-  font-size: clamp(4rem, 8.1vw, 8rem);
-  line-height: 0.93;
-  letter-spacing: -0.045em;
+  font-size: clamp(3rem, 6.2vw, 6.25rem);
+  line-height: 1.02;
+  letter-spacing: -0.04em;
 }
 
+/* Each line rises out of its own mask. The mask reaches 0.2em above and below the line box (and gives the
+   space back with negative margins), so Vietnamese marks above capitals and dots below the line are not
+   clipped. */
 .shop-hero-line {
   display: block;
   overflow: clip;
-  padding: 0.04em 0.08em 0.12em 0.045em;
-  margin-block: -0.04em -0.12em;
+  padding: 0.2em 0.08em 0.2em 0.04em;
+  margin-block: -0.2em;
 }
 
 .shop-hero-line > * {
@@ -437,8 +453,9 @@
 }
 
 .shop-inner-page h1 {
-  font-size: clamp(2.7rem, 5.1vw, 5.2rem);
-  line-height: 0.97;
+  font-size: clamp(2.1rem, 3.9vw, 4rem);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
 }
 
 .shop-inner-page {
@@ -570,7 +587,7 @@
   }
 
   .shop-hero h1 {
-    font-size: clamp(3.55rem, 13.3vw, 6.75rem);
+    font-size: clamp(2.6rem, 11vw, 5rem);
   }
 
   .shop-hero-description {
@@ -597,7 +614,7 @@
   }
 
   .shop-hero h1 {
-    font-size: clamp(4.5rem, 11vw, 6.2rem);
+    font-size: clamp(3.5rem, 8.6vw, 4.75rem);
   }
 }
 
