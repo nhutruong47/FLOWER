@@ -549,7 +549,7 @@ Every new task must specify:
   - **Font files:** 12 WOFF2 files (weights 400, 500, 600 and 700 × latin, latin-ext and vietnamese subsets, about 190 KB in total). They were taken from the Google Fonts CSS API and are now self-hosted in `frontend/storefront/public/fonts/be-vietnam-pro/` with the font's `OFL.txt`. Pages do not call Google Fonts at runtime.
   - **CSS:** `@font-face` rules with `unicode-range` and `font-display: swap`. `--font-body` and `--font-display` now point to Be Vietnam Pro, and the heading weight goes back to 500.
   - **Preload:** the 400 latin and 400 vietnamese subsets.
-  - **Not included:** the admin app (it uses the system UI font, which already covers Vietnamese), URL paths (B7e: keep English), and deleting the now-unused `public/fonts/dm-sans.woff2` (left in place pending the owner's approval to delete it).
+  - **Not included:** the admin app (it uses the system UI font, which already covers Vietnamese), URL paths (B7e: keep English), and the old `public/fonts/dm-sans.woff2`, which was later deleted with the owner's approval ("A", 2026-12-02) because nothing used it.
 - **Dependencies:** TASK-032; B7d.
 - **Files affected:** `frontend/storefront/public/fonts/be-vietnam-pro/*` (new), `frontend/storefront/src/storefront.css`, `frontend/storefront/src/storefront-landing.css` (comment), `frontend/storefront/index.html`.
 - **Acceptance criteria**
