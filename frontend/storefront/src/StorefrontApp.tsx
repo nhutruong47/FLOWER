@@ -19,7 +19,7 @@ import {
   StorefrontProductResponse,
 } from "@flowerchain/shared";
 import { FloralHeroArtwork } from "./FloralHeroArtwork";
-import { LiveCollectionSection, type OrderLinkRenderer } from "./HomeCollection";
+import { LiveCollectionSection, useHomeCollection, type OrderLinkRenderer } from "./HomeCollection";
 import { ClosingSection, DeliveryStepsSection, FlowerShopsSection, OrderQuestionsSection } from "./HomeLandingSections";
 import { useLiveBranches } from "./liveStorefront";
 import { useCustomerSession, useLiveCart } from "./liveCartAndAuth";
@@ -394,6 +394,7 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
   const { session: customerSession, setSession: setCustomerSession } = useCustomerSession();
   const [liveBranchId, setLiveBranchId] = useState<string | null>(null);
   const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
+  const homeCollection = useHomeCollection(homeShops, route === "home" && !demoMode);
   const [selectedBranchId, setSelectedBranchId] = useState<string>(DEMO_BRANCHES[0].id);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -839,7 +840,7 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                 <div className="shop-product-grid">{renderProducts(allBranchProducts)}</div>
               </section>
             ) : (
-              <LiveCollectionSection shops={homeShops} renderOrderLink={renderOrderLink} />
+              <LiveCollectionSection collection={homeCollection} renderOrderLink={renderOrderLink} />
             )}
 
             <DeliveryStepsSection

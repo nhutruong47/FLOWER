@@ -194,8 +194,14 @@
   line-height: 1.5;
 }
 
-.shop-product.shop-product--placeholder:hover {
+/* Loading placeholders are not cards: no hover lift or tilt, and no flip-in on a page change
+   (storefront-motion-3d.css, TASK-030). These selectors outrank that file's, which loads later (BUG-010). */
+.flower-shop .shop-product.shop-product--placeholder:hover {
   transform: none;
+}
+
+.shop-page-stage[data-direction] .shop-product-grid > .shop-product--placeholder {
+  animation: none;
 }
 
 .shop-product--placeholder .shop-product-info {

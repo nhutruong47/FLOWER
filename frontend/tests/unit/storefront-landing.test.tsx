@@ -237,6 +237,26 @@ describe("TEST-032: homepage bouquets come from the live API, and a late answer 
     expect(within(collection).getByText("1 of 1 bouquet at FlowerChain Hoàn Kiếm")).toBeInTheDocument();
   });
 
+  it("keeps the chosen shop when the visitor comes back to the homepage, showing its bouquets at once while they refresh", async () => {
+    // BUG-010: the page area is remounted on every page change (TASK-030), which reset the shop and reloaded the grid.
+    const { productCalls } = stubStorefrontApi([() => json(liveShops)], (branchId) =>
+      json(productPage(branchId === q1.id ? q1Products : hkProducts)));
+    render(<StorefrontApp />);
+
+    fireEvent.change(await screen.findByTestId("home-shop-select"), { target: { value: hk.id } });
+    expect(await screen.findByText("Giỏ hồng và ly")).toBeInTheDocument();
+    const callsBefore = productCalls.length;
+
+    fireEvent.click(screen.getAllByRole("link", { name: "Danh mục hoa" })[0]);
+    fireEvent.click(screen.getAllByRole("link", { name: "FlowerChain home" })[0]);
+
+    // At once, without waiting for the network: the same shop and its last known bouquets.
+    expect(screen.getByTestId("home-shop-select")).toHaveValue(hk.id);
+    expect(screen.getByText("Giỏ hồng và ly")).toBeInTheDocument();
+    // The stock is then refreshed for that shop (the live catalog page makes its own product requests too).
+    await waitFor(() => expect(productCalls.slice(callsBefore).some((call) => call.branchId === hk.id)).toBe(true));
+  });
+
   it("shows an error with a working retry when the bouquets cannot load, and says when a shop has none in stock", async () => {
     let attempt = 0;
     stubStorefrontApi([() => json(liveShops)], (branchId) => {

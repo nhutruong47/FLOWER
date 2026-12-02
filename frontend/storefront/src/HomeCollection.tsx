@@ -1,18 +1,37 @@
 import { useState, type ReactNode } from "react";
-import { formatVnd, StateFeedbackBlock, type StorefrontProductResponse } from "@flowerchain/shared";
-import { useLiveBranchProducts, type LiveBranches } from "./liveStorefront";
+import { formatVnd, StateFeedbackBlock, type PublicBranchResponse, type StorefrontProductResponse } from "@flowerchain/shared";
+import { useLiveBranchProducts, type LiveBranches, type LiveProducts } from "./liveStorefront";
 
 const SHOWN = 4;
 const PAGE_SIZE = 24;
 
 export type OrderLinkRenderer = (link: { className?: string; label?: string; children: ReactNode }) => ReactNode;
 
-/** Homepage screen 2: bouquets in stock now at one shop, with that shop's prices, from the live API. */
-export function LiveCollectionSection({ shops, renderOrderLink }: { shops: LiveBranches; renderOrderLink: OrderLinkRenderer }) {
+export interface HomeCollection {
+  shops: LiveBranches;
+  branches: PublicBranchResponse[];
+  branch: PublicBranchResponse | null;
+  choose: (branchId: string) => void;
+  products: LiveProducts;
+}
+
+/**
+ * The homepage bouquets: the chosen shop and its products. Called by the app, not by the section, because
+ * the page area is remounted on every page change (TASK-030): kept here, the chosen shop and the last
+ * answer survive a visit to another page (BUG-010). Products load only while `enabled`; coming back shows
+ * the last answer for the shop at once and refreshes it.
+ */
+export function useHomeCollection(shops: LiveBranches, enabled: boolean): HomeCollection {
   const [chosenId, setChosenId] = useState<string | null>(null);
   const branches = shops.state.status === "ready" ? shops.state.data : [];
   const branch = branches.find((item) => item.id === chosenId) ?? branches[0] ?? null;
-  const products = useLiveBranchProducts(branch?.id ?? null, PAGE_SIZE);
+  const products = useLiveBranchProducts(enabled ? branch?.id ?? null : null, PAGE_SIZE);
+  return { shops, branches, branch, choose: setChosenId, products };
+}
+
+/** Homepage screen 2: bouquets in stock now at one shop, with that shop's prices, from the live API. */
+export function LiveCollectionSection({ collection, renderOrderLink }: { collection: HomeCollection; renderOrderLink: OrderLinkRenderer }) {
+  const { shops, branches, branch, products } = collection;
   const loading = shops.state.status === "loading" || (branch !== null && products.state.status === "loading");
 
   let body: ReactNode;
@@ -73,7 +92,7 @@ export function LiveCollectionSection({ shops, renderOrderLink }: { shops: LiveB
         {branches.length > 0 && (
           <div className="shop-branch-select">
             <label htmlFor="home-browsing-shop">Browsing shop</label>
-            <select id="home-browsing-shop" data-testid="home-shop-select" value={branch?.id ?? ""} onChange={(event) => setChosenId(event.target.value)}>
+            <select id="home-browsing-shop" data-testid="home-shop-select" value={branch?.id ?? ""} onChange={(event) => collection.choose(event.target.value)}>
               {branches.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
           </div>
