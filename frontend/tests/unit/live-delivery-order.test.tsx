@@ -106,8 +106,8 @@ it("TEST-024: confirms a live COD quote and safely retries the same attempted or
     await screen.findByRole("heading", { name: "Kiểm tra báo giá" });
     expect(screen.getByText("Chi nhánh xử lý: Assigned live shop")).toBeInTheDocument();
     // formatVnd joins the amount and "₫" with a no-break space; the default text matcher reads it as a space.
-    // The order summary shows the same total, so look inside the quote check.
-    expect(within(screen.getByRole("region", { name: "Kiểm tra báo giá" })).getByText("530.000 ₫", { exact: true }))
+    // The total is shown in the order box beside the forms (TASK-034).
+    expect(within(screen.getByRole("complementary", { name: "Đơn hàng" })).getByText("530.000 ₫", { exact: true }))
       .toBeInTheDocument();
     expect(submit()).toBeDisabled();
     fireEvent.click(confirm());

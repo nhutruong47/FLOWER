@@ -66,7 +66,7 @@ Every new task must specify:
 | TASK-031 | Admin menu, page titles and role names in Vietnamese | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-028, B7 (partly answered) |
 | TASK-032 | Whole user interface in Vietnamese: glossary, shared formats and labels, admin app, storefront (incl. SEO) | Post-demo hardening | Orchestrator + 3 frontend-developer agents | CODE_REVIEW | TASK-031, B7a |
 | TASK-033 | Storefront font that covers Vietnamese: self-hosted Be Vietnam Pro | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-032, B7d |
-| TASK-034 | Storefront checkout structure: cart → account → delivery → quote check, with an order summary | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-032 |
+| TASK-034 | Storefront checkout structure: cart, account and delivery beside an order box (no stage bar) | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-032 |
 
 ## Details
 
@@ -562,7 +562,7 @@ Every new task must specify:
 ### TASK-034: Storefront checkout structure (cart, steps and order summary)
 - **Objective:** fix the owner's report that the storefront "has the wrong structure" (2026-12-02: "giao diện đang sai cấu trúc"). The bag and checkout (`/bag`, `/checkout`, `/order-delivery`) showed every product of the shop as a bare quantity box, without photos, so it did not read as a cart.
 - **Scope:**
-  - **Page structure:** a four-step bar (Giỏ hàng → Tài khoản → Giao hàng → Xác nhận) and numbered sections. On wide screens the steps sit on the left and a sticky "Tóm tắt đơn hàng" summary on the right; on one column the summary follows the cart and keeps only the totals.
+  - **Page structure:** an ordinary shop checkout, without a stage bar or numbered sections (the owner rejected the staged layout on 2026-12-02: "sai cách trình bày, không để web theo từng giai đoạn kiểu vậy"). On wide screens the cart, the account and the delivery details sit on the left, and a sticky "Đơn hàng" box on the right holds the lines, subtotal, delivery fee, total, the "Lấy báo giá giao hàng" button and, once quoted, the processing shop, the confirmation box and "Đặt hàng, thanh toán khi nhận". On one column the order box comes last.
   - **Cart:** only the chosen flowers, each with a photo, the price at the shop being viewed, −/+ and a typed quantity, "Xóa" and a line total. Rows that cannot be ordered at that shop (not sold, sold out, more than the stock) are marked and block the quote. The other flowers sit under "Thêm mẫu hoa khác" with a photo and a "Thêm" button.
   - **One shared bag:** the page now edits the storefront bag (`useLiveCart`), so the header count, the bag drawer and the checkout always agree. Changing the shop no longer empties the bag; it re-checks prices and stock.
   - **Header:** the bag button always reads "Giỏ hàng n" (it said "Đặt giao hoa" when empty, which repeated the menu link).
@@ -571,7 +571,7 @@ Every new task must specify:
 - **Files affected:** `frontend/storefront/src/LiveDeliveryOrder.tsx`, `frontend/storefront/src/live-delivery-order.css`, `frontend/storefront/src/liveCartAndAuth.ts` (`setQuantity` takes the viewed shop's stock), `frontend/storefront/src/StorefrontApp.tsx`, `frontend/tests/unit/live-delivery-order.test.tsx`, `frontend/tests/e2e/live-cod.spec.ts`.
 - **Acceptance criteria**
   - [x] The checkout lists only the flowers in the bag, with photos; other flowers are added with "Thêm". Evidence: Edge screenshots at 1366 px and 390 px, no horizontal overflow, no console errors.
-  - [x] The step bar follows progress (cart → account → delivery → quote check) and the summary shows the quote's subtotal, delivery fee and total. Evidence: live run against the dev backend, steps `done, done, done, current`, summary 450.000 ₫ + 35.000 ₫ = 485.000 ₫.
+  - [x] No stage bar or step numbers; the order box shows the quote's subtotal, delivery fee and total and holds the quote and order buttons. Evidence: live run against the dev backend (1.320.000 ₫ + 35.000 ₫ = 1.355.000 ₫ shown in the order box), Edge screenshots at 1366 px and 390 px.
   - [x] A real order goes through end to end: catalog "Thêm vào giỏ" → bag drawer "Đặt hàng" → checkout → sign-in → quote → COD order `ORD-2004`; the bag returns to 0.
   - [x] `npm run typecheck` reports 0 errors; `NODE_OPTIONS=--no-experimental-webstorage npx vitest run` → 46 passed; `npm run build` passes (8 pages prerendered); Playwright with Edge → 3 passed (TEST-024 and TEST-026 updated for the add button and the summary).
 - **Test cases:** TEST-024 (unit), TEST-026 (E2E), plus the visual check above.

@@ -1,7 +1,7 @@
 /*
- * Live delivery checkout (TASK-034): a step bar, then the steps on the left (1 cart, 2 account, 3 delivery,
- * 4 quote check) and the order summary on the right. On narrow screens everything stacks and the summary
- * follows the cart, showing only the totals.
+ * Live delivery checkout (TASK-034), laid out like an ordinary shop checkout: the cart, the account and the
+ * delivery details on the left, and the order box on the right (sticky) with the totals and the buttons. On one
+ * column the order box comes last, after the delivery details.
  */
 .live-delivery {
   display: grid;
@@ -25,58 +25,7 @@
   color: var(--color-muted);
 }
 
-/* Step bar */
-.live-delivery-steps {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-xs);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.live-delivery-steps li {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding-top: 0.75rem;
-  border-top: 2px solid var(--color-rule);
-  color: var(--color-muted);
-  font-size: 0.95rem;
-}
-
-.live-delivery-steps li[data-state="done"] {
-  border-top-color: var(--color-accent);
-  color: var(--color-ink);
-}
-
-.live-delivery-steps li[data-state="current"] {
-  border-top-color: var(--color-accent);
-  color: var(--color-ink);
-  font-weight: 600;
-}
-
-.live-delivery-step-number {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  border: 1px solid var(--color-rule-2);
-  border-radius: 999px;
-  font-size: 0.85rem;
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-}
-
-.live-delivery-steps li[data-state="done"] .live-delivery-step-number,
-.live-delivery-steps li[data-state="current"] .live-delivery-step-number {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
-  color: var(--color-accent-ink);
-}
-
-/* Steps on the left, summary on the right */
+/* Cart, account and delivery on the left; the order box on the right */
 .live-delivery-layout {
   display: grid;
   gap: var(--space-lg);
@@ -92,25 +41,8 @@
 }
 
 .live-delivery-panel h2 {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
   margin: 0 0 var(--space-sm);
   font-size: var(--text-xl);
-}
-
-.live-delivery-num {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 999px;
-  background: var(--color-paper-2);
-  color: var(--color-accent);
-  font-size: 0.95rem;
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
 }
 
 .live-delivery-panel p {
@@ -307,7 +239,14 @@
   grid-template-columns: 40px minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.75rem;
+  color: var(--color-ink);
   font-size: 0.95rem;
+}
+
+.live-summary-name {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .live-summary-lines .live-cart-thumb {
@@ -317,7 +256,39 @@
 
 .live-summary-qty {
   color: var(--color-muted);
+  font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
+}
+
+.live-summary-amount {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.live-delivery-summary .live-summary-action {
+  width: 100%;
+  margin-top: var(--space-sm);
+}
+
+.live-summary-review {
+  margin-top: var(--space-sm);
+  padding-top: var(--space-sm);
+  border-top: var(--rule-hair) solid var(--color-rule);
+}
+
+.live-summary-review h3 {
+  margin: 0 0 var(--space-xs);
+  color: var(--color-ink);
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.live-delivery-signed-in {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs) var(--space-sm);
 }
 
 .live-summary-totals {
@@ -356,7 +327,7 @@
   color: var(--color-ink);
 }
 
-/* 2–4: forms and the quote check */
+/* Account and delivery forms */
 .live-delivery-form {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
@@ -395,37 +366,24 @@
     grid-template-areas:
       "cart summary"
       "account summary"
-      "address summary"
-      "review summary";
+      "address summary";
   }
 
   .live-delivery-cart { grid-area: cart; }
   .live-delivery-account { grid-area: account; }
   .live-delivery-address { grid-area: address; }
-  .live-delivery-review { grid-area: review; }
 
+  /* Sticky beside the forms; scrolls inside itself if a long cart makes it taller than the window. */
   .live-delivery-summary {
     grid-area: summary;
     position: sticky;
     top: calc(var(--shop-header-height, 72px) + 1rem);
-  }
-}
-
-@media (max-width: 63.99rem) {
-  /* The cart above already lists the flowers; on one column the summary keeps only the totals. */
-  .live-summary-lines {
-    display: none;
+    max-height: calc(100vh - var(--shop-header-height, 72px) - 2rem);
+    overflow-y: auto;
   }
 }
 
 @media (max-width: 40rem) {
-  .live-delivery-steps li {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.35rem;
-    font-size: 0.82rem;
-  }
-
   .live-cart-line {
     grid-template-columns: 56px minmax(0, 1fr);
     align-items: start;

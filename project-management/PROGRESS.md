@@ -2,10 +2,10 @@
 
 Newest entries first. Each entry gives the date, what was done (with task IDs), the evidence, and what's next.
 
-## 2026-12-02: Storefront checkout restructured as cart → account → delivery → quote check (TASK-034)
+## 2026-12-02: Storefront checkout restructured as cart, account and delivery beside an order box (TASK-034)
 
 - The owner reported that the storefront "has the wrong structure". The bag and checkout listed every product of the shop as a bare quantity box, without photos.
-- The checkout now has a four-step bar and numbered sections, a cart with only the chosen flowers (photo, −/+, "Xóa", line total), "Thêm mẫu hoa khác" for the rest, and a sticky order summary on wide screens. It edits the shared storefront bag, so the header count, the drawer and the checkout agree. The header bag button always reads "Giỏ hàng n".
+- The checkout now has a cart with only the chosen flowers (photo, −/+, "Xóa", line total), "Thêm mẫu hoa khác" for the rest, the account and delivery details below, and a sticky "Đơn hàng" box on the right with the totals and the quote and order buttons. A first version had a four-step bar and numbered sections; the owner rejected the staged layout ("không để web theo từng giai đoạn"), so both were removed. It edits the shared storefront bag, so the header count, the drawer and the checkout agree. The header bag button always reads "Giỏ hàng n".
 - Evidence: typecheck 0 errors; 46 unit tests passed; build passed; Playwright with Edge 3 passed; Edge screenshots at 1366 px and 390 px with no overflow.
 - Data written to `flowerchain_dev`: one COD test order, `ORD-2004` (stock 18 → 17 for FC-ROSE-RED-12 at Quận 1).
 - Next: owner review of the new checkout.

@@ -74,7 +74,7 @@ test("TEST-026: live COD checkout receipt and staff cash-due detail agree", asyn
   for (const [name, value] of Object.entries(fields)) await page.getByLabel(name, { exact: true }).fill(value);
   await page.getByRole("button", { name: "Lấy báo giá giao hàng" }).click();
   await expect(page.getByRole("heading", { name: "Kiểm tra báo giá" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Kiểm tra báo giá" }).getByText("235.000 ₫", { exact: true })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Đơn hàng" }).getByText("235.000 ₫", { exact: true })).toBeVisible();
   await page.getByRole("checkbox", { name: /Tôi xác nhận tổng tiền/ }).check();
   await page.getByRole("button", { name: "Đặt hàng, thanh toán khi nhận" }).click();
   await expect(page.getByRole("heading", { name: "Đã nhận đơn" })).toBeVisible();

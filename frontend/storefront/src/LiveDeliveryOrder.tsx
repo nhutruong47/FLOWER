@@ -100,13 +100,12 @@ function Thumb({ src }: { src?: string | null }) {
     : <span className="live-cart-thumb" aria-hidden="true" />;
 }
 
-const orderSteps = ["Giỏ hàng", "Tài khoản", "Giao hàng", "Xác nhận"] as const;
-
 /**
- * Live delivery checkout (TASK-034): 1 cart → 2 account → 3 delivery details → 4 quote check, with an order summary
- * beside the steps. The cart is the storefront's shared bag (useLiveCart), so the header count, the bag drawer and
- * this page always show the same items. Prices and stock shown are those of the shop being viewed; the quote then
- * names the shop that will process the order.
+ * Live delivery checkout (TASK-034), laid out as an ordinary shop checkout rather than numbered stages: the cart,
+ * the account and the delivery details on the left, and the order box on the right holding the totals, the quote
+ * button and, once quoted, the confirmation and "place order" button. The cart is the storefront's shared bag
+ * (useLiveCart), so the header count, the bag drawer and this page always show the same items. Prices and stock
+ * shown are those of the shop being viewed; the quote then names the shop that will process the order.
  */
 export function LiveDeliveryOrder({
   cart,
@@ -196,9 +195,6 @@ export function LiveDeliveryOrder({
   const estimate = lines.reduce((sum, { product, quantity }) => sum + (product ? Number(product.unitPrice) * quantity : 0), 0);
   const addable = (products?.data ?? []).filter(({ productId }) => !cart.items.some((item) => item.productId === productId));
   const locked = busy !== null || retry !== null;
-  const stepDone = [items.length > 0, session !== null, review !== null];
-  const firstOpenStep = stepDone.indexOf(false);
-  const currentStep = firstOpenStep === -1 ? orderSteps.length - 1 : firstOpenStep;
 
   function clearReview() {
     setReview(null);
@@ -390,22 +386,14 @@ export function LiveDeliveryOrder({
       <header className="live-delivery-head">
         <p className="shop-hero-location">Thanh toán khi nhận hàng</p>
         <h1>Đặt giao hoa tận nơi</h1>
-        <p>Kiểm tra giỏ hàng, đăng nhập, nhập nơi giao rồi xác nhận báo giá. Bạn trả tiền mặt khi nhận hoa.</p>
+        <p>Bạn trả tiền mặt khi nhận hoa. Phí giao hàng và cửa hàng giao hoa được báo trước khi bạn đặt.</p>
       </header>
-
-      <ol className="live-delivery-steps" aria-label="Các bước đặt hàng">
-        {orderSteps.map((name, index) => <li key={name} aria-current={index === currentStep ? "step" : undefined}
-          data-state={index === currentStep ? "current" : stepDone[index] ? "done" : "todo"}>
-          <span className="live-delivery-step-number" aria-hidden="true">{index + 1}</span>
-          <span>{name}</span>
-        </li>)}
-      </ol>
 
       <div className="live-delivery-layout">
       <section className="live-delivery-panel live-delivery-cart" aria-labelledby="live-catalog-title"
         aria-busy={!shops || (!!branchId && !products)}>
         <div className="live-delivery-panel-head">
-          <h2 id="live-catalog-title"><span className="live-delivery-num" aria-hidden="true">1</span>Giỏ hàng của bạn</h2>
+          <h2 id="live-catalog-title">Giỏ hàng của bạn</h2>
           {shops && shops.data.length > 0 && <div className="live-delivery-shop">
             <FormField id="live-browsing-shop" label="Giá theo chi nhánh">
               <select id="live-browsing-shop" className="fc-input" value={branchId} disabled={locked} onChange={(event) => {
@@ -492,38 +480,10 @@ export function LiveDeliveryOrder({
         </>}
       </section>
 
-      <aside className="live-delivery-panel live-delivery-summary" aria-labelledby="live-summary-title">
-        <h2 id="live-summary-title">Tóm tắt đơn hàng</h2>
-        {cart.items.length === 0
-          ? <p className="live-delivery-note">Chưa có mẫu hoa nào trong giỏ.</p>
-          : <ul className="live-summary-lines">
-            {lines.map(({ item, product, quantity }) => <li key={item.productId}>
-              <Thumb src={product?.imageUrl ?? item.imageUrl} />
-              <span>{item.name}</span>
-              <span className="live-summary-qty">× {Number.isInteger(quantity) && quantity > 0 ? quantity : item.quantity}</span>
-            </li>)}
-          </ul>}
-        <dl className="live-summary-totals">
-          <div>
-            <dt>Tạm tính</dt>
-            <dd>{review ? formatVnd(review.quote.itemsSubtotal) : items.length ? formatVnd(estimate) : "Chưa có"}</dd>
-          </div>
-          <div>
-            <dt>Phí giao hàng</dt>
-            <dd>{review ? formatVnd(review.quote.deliveryFee) : "Tính khi báo giá"}</dd>
-          </div>
-          <div className="live-summary-total">
-            <dt>Tổng cộng</dt>
-            <dd>{review ? formatVnd(review.quote.totalAmount) : "Tính khi báo giá"}</dd>
-          </div>
-        </dl>
-        <p className="live-delivery-note">Thanh toán bằng tiền mặt khi nhận hoa.</p>
-      </aside>
-
       <section className="live-delivery-panel live-delivery-account" aria-labelledby="live-account-title">
-        <h2 id="live-account-title"><span className="live-delivery-num" aria-hidden="true">2</span>Tài khoản của bạn</h2>
+        <h2 id="live-account-title">Tài khoản</h2>
         {authMessage && <p role="alert">{authMessage}</p>}
-        {session ? <>
+        {session ? <div className="live-delivery-signed-in">
           <p>Đang đăng nhập: {session.customer.fullName}</p>
           <Button variant="secondary" disabled={busy !== null} onClick={() => {
             setSession(null);
@@ -531,7 +491,8 @@ export function LiveDeliveryOrder({
             setAuthMessage("");
             if (!retry) clearReview();
           }}>Đăng xuất</Button>
-        </> : <form method="post" className="live-delivery-form" onSubmit={authenticate} aria-busy={busy === "auth"}>
+        </div> : <form method="post" className="live-delivery-form" onSubmit={authenticate} aria-busy={busy === "auth"}>
+          <p className="live-delivery-note live-delivery-actions">Đăng nhập hoặc tạo tài khoản để đặt hàng và theo dõi đơn.</p>
           <FormField id="live-email" label="Email">
             <input id="live-email" className="fc-input" name="email" type="email" autoComplete="email" required />
           </FormField>
@@ -558,14 +519,14 @@ export function LiveDeliveryOrder({
       </section>
 
       <section className="live-delivery-panel live-delivery-address" aria-labelledby="live-address-title">
-        <h2 id="live-address-title"><span className="live-delivery-num" aria-hidden="true">3</span>Thông tin giao hàng</h2>
-        {!session && <p>Vui lòng đăng nhập để kiểm tra khả năng giao hàng và lấy báo giá.</p>}
-        <form method="post" onChange={clearReview} onSubmit={requestQuote} aria-busy={busy === "quote"}>
+        <h2 id="live-address-title">Thông tin giao hàng</h2>
+        {/* Submitted by the "Lấy báo giá giao hàng" button in the order box (form="live-address-form"). */}
+        <form id="live-address-form" method="post" onChange={clearReview} onSubmit={requestQuote} aria-busy={busy === "quote"}>
           <fieldset className="live-delivery-form" aria-label="Người nhận và địa chỉ" disabled={locked}>
             {deliveryFields.map(({ name, label, ...props }) => <FormField key={name} id={`live-${name}`} label={label}>
               <input id={`live-${name}`} className="fc-input" name={name} required {...props} />
             </FormField>)}
-            <p id="live-coordinates-help" className="live-delivery-actions">
+            <p id="live-coordinates-help" className="live-delivery-note live-delivery-actions">
               Nhập tọa độ của địa chỉ này dưới dạng số thập phân, dùng dấu chấm (ví dụ vĩ độ 10.7769, kinh độ 106.7009),
               để chúng tôi kiểm tra chi nhánh nào giao được. Bạn có thể xem tọa độ khi nhấn giữ vào vị trí trên ứng dụng bản đồ.
             </p>
@@ -577,39 +538,72 @@ export function LiveDeliveryOrder({
               <input id="live-longitude" className="fc-input" name="deliveryLongitude" type="number" inputMode="decimal"
                 min={-180} max={180} step="any" aria-describedby="live-coordinates-help" required />
             </FormField>
-            <div className="live-delivery-actions">
-              <Button type="submit" disabled={!session || !items.length || invalidQuantity} loading={busy === "quote"}>Lấy báo giá giao hàng</Button>
-            </div>
           </fieldset>
         </form>
+      </section>
+
+      <aside className="live-delivery-panel live-delivery-summary" aria-labelledby="live-summary-title"
+        aria-busy={busy === "quote" || busy === "order"}>
+        <h2 id="live-summary-title">Đơn hàng</h2>
+        {cart.items.length === 0
+          ? <p className="live-delivery-note">Chưa có mẫu hoa nào trong giỏ.</p>
+          : <ul className="live-summary-lines">
+            {lines.map(({ item, product, quantity, problem }) => {
+              const quoted = review?.quote.lines.find(({ productId }) => productId === item.productId);
+              const amount = quoted ? formatVnd(quoted.lineTotalSnapshot)
+                : product && !problem ? formatVnd(Number(product.unitPrice) * quantity) : "";
+              return <li key={item.productId}>
+                <Thumb src={product?.imageUrl ?? item.imageUrl} />
+                <span className="live-summary-name">
+                  {item.name}
+                  <span className="live-summary-qty">Số lượng: {quoted?.quantity ?? (Number.isInteger(quantity) && quantity > 0 ? quantity : item.quantity)}</span>
+                </span>
+                <span className="live-summary-amount">{amount}</span>
+              </li>;
+            })}
+          </ul>}
+        <dl className="live-summary-totals">
+          <div>
+            <dt>Tạm tính</dt>
+            <dd>{review ? formatVnd(review.quote.itemsSubtotal) : items.length ? formatVnd(estimate) : "Chưa có"}</dd>
+          </div>
+          <div>
+            <dt>Phí giao hàng</dt>
+            <dd>{review ? formatVnd(review.quote.deliveryFee) : "Tính khi báo giá"}</dd>
+          </div>
+          <div className="live-summary-total">
+            <dt>Tổng cộng</dt>
+            <dd>{review ? formatVnd(review.quote.totalAmount) : "Tính khi báo giá"}</dd>
+          </div>
+        </dl>
+
+        {review ? <section className="live-summary-review" aria-labelledby="live-review-title">
+          <h3 id="live-review-title" ref={reviewHeading} tabIndex={-1}>Kiểm tra báo giá</h3>
+          <p>Chi nhánh xử lý: {review.quote.processingBranchName}</p>
+          {review.quote.priceChangedFromBrowsingBranch && <p>Giá ở chi nhánh này khác với chi nhánh bạn đang xem. Vui lòng xem lại tổng tiền mới ở trên.</p>}
+          <p>Giao tới: {review.address.deliveryStreetAddress}, {review.address.deliveryDistrict}, {review.address.deliveryCity}.</p>
+          <label className="live-delivery-confirm">
+            <input type="checkbox" disabled={locked} checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
+            Tôi xác nhận tổng tiền và chi nhánh xử lý ở trên.
+          </label>
+          <Button className="live-summary-action" loading={busy === "order"} disabled={!confirmed || !session || retry === "blocked"
+            || (retry !== null && latestAttempt.current?.customerId !== session?.customer.id)} onClick={placeOrder}>
+            {retry ? "Thử lại đúng đơn này" : "Đặt hàng, thanh toán khi nhận"}
+          </Button>
+        </section> : <>
+          <Button type="submit" form="live-address-form" className="live-summary-action"
+            disabled={locked || !session || !items.length || invalidQuantity} loading={busy === "quote"}>
+            Lấy báo giá giao hàng
+          </Button>
+          {!session && <p className="live-delivery-note">Đăng nhập và nhập thông tin giao hàng để lấy báo giá.</p>}
+        </>}
+
         {message && <div className="live-delivery-error" role="alert">
           <p>{message}</p>
           {messageCode && <p className="live-delivery-error-code">{messageCode}</p>}
         </div>}
-      </section>
-
-      {review && <section className="live-delivery-panel live-delivery-review" aria-labelledby="live-review-title"
-        aria-busy={busy === "order"}>
-        <h2 id="live-review-title" ref={reviewHeading} tabIndex={-1}>
-          <span className="live-delivery-num" aria-hidden="true">4</span>Kiểm tra báo giá
-        </h2>
-        <p>Chi nhánh xử lý: {review.quote.processingBranchName}</p>
-        {review.quote.priceChangedFromBrowsingBranch && <p>Giá ở chi nhánh này khác với chi nhánh bạn đang xem. Vui lòng xem lại tổng tiền mới bên dưới.</p>}
-        <ul>{review.quote.lines.map((line) => <li key={line.productId}>
-          {line.quantity} × {line.productNameSnapshot}: {formatVnd(line.lineTotalSnapshot)}
-        </li>)}</ul>
-        <p>Tạm tính: {formatVnd(review.quote.itemsSubtotal)}. Phí giao hàng: {formatVnd(review.quote.deliveryFee)}.</p>
-        <p>Tổng cộng, thanh toán khi nhận hàng: <strong>{formatVnd(review.quote.totalAmount)}</strong></p>
-        <p>Giao tới: {review.address.deliveryStreetAddress}, {review.address.deliveryDistrict}, {review.address.deliveryCity}.</p>
-        <label className="live-delivery-confirm">
-          <input type="checkbox" disabled={locked} checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
-          Tôi xác nhận tổng tiền và chi nhánh xử lý ở trên.
-        </label>
-        <Button loading={busy === "order"} disabled={!confirmed || !session || retry === "blocked"
-          || (retry !== null && latestAttempt.current?.customerId !== session?.customer.id)} onClick={placeOrder}>
-          {retry ? "Thử lại đúng đơn này" : "Đặt hàng, thanh toán khi nhận"}
-        </Button>
-      </section>}
+        <p className="live-delivery-note">Thanh toán bằng tiền mặt khi nhận hoa.</p>
+      </aside>
       </div>
     </div>
   );
