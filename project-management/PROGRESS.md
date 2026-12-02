@@ -2,6 +2,21 @@
 
 Newest entries first. Each entry gives the date, what was done (with task IDs), the evidence, and what's next.
 
+## 2026-12-02: Input-data and revenue test run (TEST-033 to TEST-038, BUG-014 to BUG-021)
+
+- The owner asked for testing of incoming data with many input styles, including the revenue ("income") data.
+- How:
+  - a scripted API session against a local backend (port 18080) running the backend of `main` at `07ed0f4`, on `flowerchain_dev`;
+  - equivalence partitions, boundary values and format variants (Vietnamese NFC/NFD, emoji, zero-width characters, full-width digits, SQL and HTML metacharacters, wrong types, malformed JSON, UUIDs and dates);
+  - 12 Mockito checks of the revenue rules, run locally and then removed.
+- Result: 117 cases run. 8 defects logged (`BUG-014` to `BUG-021`), 2 MEDIUM and 6 LOW:
+  - `BUG-014`: an order total such as `1e4000000` costs 7.9 s of CPU per request.
+  - `BUG-015`: merged order lines wrap round to a negative quantity, and the quote shows a negative total.
+- Questions for the owner: `B26` (how revenue is counted) and `B27` (accepted input formats).
+- Data written to `flowerchain_dev`: 18 QA customer accounts with `@example.test` emails. No order was saved; the stock was checked unchanged.
+- The admin revenue screen still shows the demo report, not the live API, so the revenue checks were done on the API.
+- Next: fix `BUG-014` and `BUG-015` first (security review needed), then the LOW items; automate `TEST-033` to `TEST-037` with the fixes.
+
 ## 2026-12-02: Be Vietnam Pro on the storefront; English URLs kept (TASK-033, DEC-030)
 
 - The owner chose B7d a (Be Vietnam Pro) and B7e a (keep the English URL paths).

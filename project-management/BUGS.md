@@ -20,6 +20,14 @@
 | BUG-011 | The order API accepts online-payment orders although checkout is cash on delivery only | HIGH | security-reviewer, review of `2bdefa5` (2026-12-02) | `DEC-026`, `REQ-018`, `REQ-010` | OPEN |
 | BUG-012 | A customer cancel and a payment webhook can overwrite each other's order update | HIGH | security-reviewer, review of `2bdefa5` (2026-12-02) | `REQ-010`, `REQ-005`, `FR-026` | OPEN |
 | BUG-013 | A webhook is not checked against the recorded payment's order, amount and currency | MEDIUM | security-reviewer, review of `2bdefa5` (2026-12-02) | `REQ-009`, `REQ-010`, `FR-026` | OPEN |
+| BUG-014 | An order total written in exponent form ties up the server for seconds, or fails with 500 | MEDIUM | Claude, input-data test run (2026-12-02) | `FR-021`, `NFR-001`, `NFR-003`, `NFR-008` | OPEN |
+| BUG-015 | Two lines of the same bouquet with very large quantities add up to a negative quantity and a negative quote | MEDIUM | Claude, input-data test run (2026-12-02) | `REQ-007`, `FR-015`, `FR-021`, `NFR-009` | OPEN |
+| BUG-016 | Registering with an email longer than 255 characters fails with 500 instead of 400 | LOW | Claude, input-data test run (2026-12-02) | `FR-002`, `NFR-008` | OPEN |
+| BUG-017 | A valid order with an Idempotency-Key longer than 128 characters fails with 500 | LOW | Claude, input-data test run (2026-12-02) | `FR-021`, `NFR-004`, `NFR-008` | OPEN |
+| BUG-018 | Names are length-checked before trimming and may consist of invisible characters | LOW | Claude, input-data test run (2026-12-02) | `FR-002`, `FR-021`, `NFR-013` | OPEN |
+| BUG-019 | A fractional quantity such as 1.5 is silently accepted as 1 | LOW | Claude, input-data test run (2026-12-02) | `FR-014`, `FR-021` | OPEN |
+| BUG-020 | Password characters after the first 72 bytes are ignored at login | LOW | Claude, input-data test run (2026-12-02) | `FR-003`, `NFR-007` | OPEN |
+| BUG-021 | The revenue report counts an order on a period boundary in both adjacent periods | LOW | Claude, input-data test run (2026-12-02) | `FR-034`, `REQ-005` | OPEN |
 
 Entries BUG-001 to BUG-003 were logged on 2026-12-02 (TASK-020) from the TASK-018 records in TASKS.md and PROGRESS.md. Their steps are reconstructed from those records, and their severities were assigned by QA and have not been reviewed yet.
 
@@ -196,6 +204,102 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
   - Case (a): order Y is locked and marked PAID using X's payment row, and X's payment row turns CAPTURED.
   - Case (b): the currency is never compared, so the order is paid.
 - Fix: not started. Require the webhook to match the recorded payment's order, amount and currency, and the order's currency.
+
+### BUG-014: An order total written in exponent form ties up the server for seconds, or fails with 500
+- Severity: MEDIUM. CONFIRMED by running it.
+- Found: Claude, input-data test run (2026-12-02). Local QA backend on port 18080 running the backend code of `main` at `07ed0f4`, against the local `flowerchain_dev` database with the sample data.
+- Related: `FR-021`, `NFR-001`, `NFR-003`, `NFR-008`
+- Steps to reproduce: as any signed-in customer (self-registration is open), get a delivery quote, then `POST /api/v1/storefront/orders/cod` with every field valid except `confirmedTotalAmount`.
+- Expected: `400` within milliseconds for anything that is not a plain amount.
+- Actual:
+
+  | `confirmedTotalAmount` | Response | Time |
+  |---|---|---|
+  | `"1.00"` (plain, wrong total) | `409 ORDER_PRICE_MISMATCH` | 13 ms |
+  | `"1e2000000"` | `409 ORDER_PRICE_MISMATCH` | 2,921 ms |
+  | `"1e4000000"` | `409 ORDER_PRICE_MISMATCH` | 7,925 ms |
+  | `"1e999999999"` | `500 INTERNAL_ERROR` | 17 ms |
+
+  - `OrderService` runs `new BigDecimal(value).setScale(2, …)`, which builds the full number: a 4-million-digit total for `1e4000000`.
+  - Doubling the digits nearly triples the time, so a larger exponent holds a CPU for minutes. A few parallel requests can make the shop unavailable.
+  - `1e999999999` throws `ArithmeticException`, which the code does not catch (it catches only `NumberFormatException`), so the response is `500`.
+- Fix: not started.
+  - Accept only a plain decimal amount (digits, optional 2 decimals, a sane length) before creating the `BigDecimal`.
+  - Return `400 INVALID_CONFIRMED_TOTAL` otherwise, and add a test with an exponent value.
+  - Security review needed (order and payment path).
+
+### BUG-015: Two lines of the same bouquet with very large quantities add up to a negative quantity and a negative quote
+- Severity: MEDIUM. Quote CONFIRMED by running it; the order path INFERRED from the code (not run, to keep the dev stock safe).
+- Found: Claude, input-data test run (2026-12-02). Local QA backend on port 18080 running the backend code of `main` at `07ed0f4`, against the local `flowerchain_dev` database with the sample data.
+- Related: `REQ-007`, `FR-015`, `FR-021`, `NFR-009`
+- Steps to reproduce: as a signed-in customer, `POST /api/v1/storefront/orders/quote` (pickup at Quận 1) with `items: [{productId: P, quantity: 2147483647}, {productId: P, quantity: 2}]`.
+- Expected: `400`, or `409` for insufficient stock (one line of `2147483647` alone gets `409 INVENTORY_INSUFFICIENT_STOCK`).
+- Actual: `200` with `totalAmount` `-966367641150000.00`.
+  - `OrderService.aggregateItems` adds the lines with `Integer::sum`, which wraps round to `-2147483647`.
+  - `InventoryService.hasSufficientStock` skips quantities that are not positive, so the stock check passes.
+  - Placing the same order is stopped only by the database checks (`order_lines.quantity > 0`, `orders.total_amount >= 0`). The customer would get `500` and the transaction is rolled back; the database rules are doing the work the service should do.
+- Fix: not started.
+  - Add the quantities with `Math.addExact`, or cap each line and the total with an upper limit.
+  - Reject a non-positive total quantity after merging lines; add a test.
+  - Security review needed (inventory).
+
+### BUG-016: Registering with an email longer than 255 characters fails with 500 instead of 400
+- Severity: LOW. CONFIRMED by running it.
+- Found: Claude, input-data test run (2026-12-02). Local QA backend on port 18080 running the backend code of `main` at `07ed0f4`, against the local `flowerchain_dev` database with the sample data.
+- Related: `FR-002`, `NFR-008`
+- Steps to reproduce: `POST /api/v1/storefront/auth/register` with a well-formed 261-character email (a 64-character local part and a domain of three 63-character labels plus `.test`).
+- Expected: `400` with a field error.
+- Actual: `500 INTERNAL_ERROR`. `@Email` accepts it, there is no `@Size`, and the `customers.email` column is `varchar(255)`. The staff account form has the same pattern (INFERRED, not run).
+- Fix: not started. Add `@Size(max = 255)` to every email field that is stored, with a test.
+
+### BUG-017: A valid order with an Idempotency-Key longer than 128 characters fails with 500
+- Severity: LOW. CONFIRMED by running it.
+- Found: Claude, input-data test run (2026-12-02). Local QA backend on port 18080 running the backend code of `main` at `07ed0f4`, against the local `flowerchain_dev` database with the sample data.
+- Related: `FR-021`, `NFR-004`, `NFR-008`
+- Steps to reproduce: place a valid COD order (correct quoted total) with a 129-character `Idempotency-Key`.
+- Expected: `400` for the key, before any work is done.
+- Actual: `500 INTERNAL_ERROR`. The order runs first and the key is saved at the end into `idempotency_records.idempotency_key varchar(128)`, so the whole transaction rolls back. No order was saved and the stock was unchanged (18 before, 18 after). The storefront sends 36-character UUIDs, so real customers are not affected today.
+- Fix: not started. Reject keys over 128 characters (and other bad values) with `400` in `IdempotencyService`, with a test.
+
+### BUG-018: Names are length-checked before trimming and may consist of invisible characters
+- Severity: LOW. CONFIRMED by running it.
+- Found: Claude, input-data test run (2026-12-02). Local QA backend on port 18080 running the backend code of `main` at `07ed0f4`, against the local `flowerchain_dev` database with the sample data.
+- Related: `FR-002`, `FR-021`, `NFR-013`
+- Steps to reproduce: register with `fullName` `" H "`, and again with two zero-width spaces (`U+200B U+200B`).
+- Expected: both rejected with `400` (minimum 2 visible characters).
+- Actual: both `201`.
+  - `@Size(min = 2)` counts the spaces, then `CustomerService` trims, so the stored name is `"H"` (1 character).
+  - `@NotBlank` does not treat zero-width characters as blank, so an invisible name is stored.
+  - `recipientName` on orders uses the same pattern (INFERRED, not run).
+- Fix: not started. Trim (and drop invisible format characters) before validating, or validate the trimmed value in the service.
+
+### BUG-019: A fractional quantity such as 1.5 is silently accepted as 1
+- Severity: LOW. CONFIRMED by running it.
+- Found: Claude, input-data test run (2026-12-02). Local QA backend on port 18080 running the backend code of `main` at `07ed0f4`, against the local `flowerchain_dev` database with the sample data.
+- Related: `FR-014`, `FR-021`
+- Steps to reproduce: `POST /api/v1/storefront/orders/quote` with `quantity: 1.5`.
+- Expected: `400`; quantities are whole bouquets.
+- Actual: `200` with a line quantity of `1`. Jackson's default `ACCEPT_FLOAT_AS_INT` drops the fraction. A string `"2"` is also accepted as `2`, which is harmless.
+- Fix: not started. Disable `ACCEPT_FLOAT_AS_INT` for the API (or reject fractions explicitly), with a test.
+
+### BUG-020: Password characters after the first 72 bytes are ignored at login
+- Severity: LOW. CONFIRMED by running it.
+- Found: Claude, input-data test run (2026-12-02). Local QA backend on port 18080 running the backend code of `main` at `07ed0f4`, against the local `flowerchain_dev` database with the sample data.
+- Related: `FR-003`, `NFR-007`
+- Steps to reproduce: register with a password of 72 `a` characters followed by `Correct#1`, then log in with 72 `a` characters followed by `WRONG!!!!`.
+- Expected: `401`.
+- Actual: `200`. bcrypt uses only the first 72 bytes. Validation allows up to 128 characters, and Vietnamese letters take 2 to 3 bytes each, so about 25 to 36 Vietnamese letters already reach the limit. In `jshell`, Spring Security 6.4.3 encoded 73- and 128-byte passwords without an error. A later Spring Security version that rejects them would turn registration into `500`.
+- Fix: not started. Limit passwords to 72 UTF-8 bytes with a clear message, or pre-hash. Security review needed (login).
+
+### BUG-021: The revenue report counts an order on a period boundary in both adjacent periods
+- Severity: LOW. CONFIRMED by running it.
+- Found: Claude, input-data test run (2026-12-02). Local QA backend on port 18080 running the backend code of `main` at `07ed0f4`, against the local `flowerchain_dev` database with the sample data.
+- Related: `FR-034`, `REQ-005`
+- Steps to reproduce: take an order created at time T, then request the revenue report as the owner for `[T-1h, T]`, `[T, T+1h]` and `[T-1h, T+1h]`.
+- Expected: the two halves add up to the whole.
+- Actual: `totalChainOrders` is 1, 1 and 1: the order is counted in both halves. `OrderService.findOrdersForRevenueReport` includes both `from` and `to`. Daily reports built as `[day 00:00, next day 00:00]` would count a midnight order twice.
+- Fix: not started. Use a half-open range (`from` included, `to` excluded) and say so in the API contract, with a test.
+- Also seen: the report loads every order in the database and filters it in memory, with one order-line query per order. This is not wrong today but will slow down as orders grow (`NFR-001`).
 
 ## Template
 
