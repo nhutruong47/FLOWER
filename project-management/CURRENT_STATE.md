@@ -1,32 +1,23 @@
 # Current state
 
-- **Last updated:** 2026-11-24
+- **Last updated:** 2026-12-02
 - **Read this first** at the start of every session, then follow the `project-orchestration` skill.
 
 ## Where we are
 
 | Item | State |
 |---|---|
-| Phase | **Phase 1 Governance: DONE** · **P02 Orchestrator: DONE (TASK-009)** · **Phases 2–6 (P03 Business Analysis, P04 Requirements, P05 Architecture, P06 Database & API, P07 UI/UX Design): DELIVERABLES COMPLETE, AWAITING OWNER APPROVAL (TASK-006, TASK-010, TASK-011, TASK-012, TASK-013)** |
-| Git | Working tree on **`main`** contains P01 through P07 documentation deliverables and installed `hallmark` + `design-taste-frontend` skills locally (not pushed; pushes require explicit owner approval). |
-| Application code | None. All planning and design phases (Phases 0–6 / P00–P07) are complete and ready for Phase 7–8 implementation once approved. |
-| Requirements, Architecture, DB, API & UI/UX | `REQ-001`..`017`, `BRULE-001`..`030`, `FR-001`..`038`, `NFR-001`..`015`, `TEST-001`..`020`, `L0`–`L7` Module Map, `ADR-0002`..`0010`, 24-table PostgreSQL 16 ERD & Data Dictionary, 8-step Flyway Migration Plan, OpenAPI 3.1 Contract (`docs/api/openapi.yaml`), and Hallmark/Taste-Skill UI/UX Design (`docs/ui-ux/`, `UI-AC-01`..`11`) complete. |
-| Open questions | Technical questions `T5`, `T9`, `T10`, `T11`, `T12` have concrete proposed ADR resolutions (`ADR-0002`..`0010`). Hosting provider (`T6`) and business confirmations remain open for owner sign-off. |
-| Local toolchain | Git ✓ · JDK 21 ✓ · Node.js LTS / npm ✓ · **Docker:** CI-only integration tests per DEC-015 (though Docker CLI 29.5.3 was also detected on the current machine during P00 audit). |
-| Claude Code | Project settings: conservative permissions, 8 specialist agents, 9 skills (added `requirements-engineering`), `protect-secrets` hook active and verified (27/27 tests pass). |
+| Phase | **Live COD implemented; production readiness not yet verified.** `TASK-018` and `TASK-019` are in `TESTING`. |
+| Backend (`backend/`) | 12 Spring Boot modules and 10 Flyway migrations. `mvnw.cmd -o verify -B` built successfully with 12 unit/Modulith tests passing; all 6 PostgreSQL integration tests were skipped locally because Docker was unavailable. |
+| Frontend (`frontend/`) | `/checkout` and `/order-delivery` use the live COD API. Locally, `npm run typecheck`, `npm test -- --reporter=dot` (9 passed), `npm run build`, and `npm run test:e2e` with `CI=true` (3 passed against demo or stubbed APIs) succeeded. |
+| Infrastructure & CI/CD | `.github/workflows/backend-ci.yml`, `.github/workflows/frontend-ci.yml`, `infra/Dockerfile.backend`, `infra/Dockerfile.frontend`, `infra/docker-compose.yml`, and `docs/deployment/README.md` complete. |
+| Security & Hooks | `protect-secrets` hook active and verified (`27/27 PASS`); `REQ-001`..`017` baseline business rules enforced in DB constraints, service logic, API controllers, and UI components. |
 
 ## Open blockers
 
-- **BLK-002:** Phase 2 needs owner answers to the open business questions.
-
-## Waiting on the owner
-
-1. **Phase 2 input:** answer the open questions in [open-questions.md](../docs/requirements/open-questions.md) (TASK-006). Most urgent: B11, B3c, B4 and B5.
-2. Restart the IDE so `java` and `node` are on the PATH for Claude sessions.
-3. Close the leftover Windows admin dialog from the cancelled winget install (click **No**).
+- `BLK-003` is resolved for the first live slice: cash on delivery only. Online payment and recording cash collection are deferred.
+- PostgreSQL verification for document numbering, transfer concurrency, and COD persistence and branch scope still needs a Docker-capable CI run.
 
 ## Next step
 
-Continue TASK-006 when the owner answers: the business-analyst agent records the answers, updates REQs and processes, and drafts the role list once B5 is answered. No code is written in Phase 2.
-
-Plan note: because local Docker is not used, the CI pipeline with Testcontainers must be ready at the **start of Phase 7** (DEC-015).
+Verify `TASK-018` and `TASK-019` on a Docker-capable runner before release. Do not run the new sequence migration while older application instances are still writing documents.

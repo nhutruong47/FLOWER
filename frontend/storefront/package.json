@@ -1,0 +1,16 @@
+{
+  "name": "@flowerchain/storefront",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5173",
+    "build": "tsc --noEmit && node seoBuild.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@flowerchain/shared": "*",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  }
+}

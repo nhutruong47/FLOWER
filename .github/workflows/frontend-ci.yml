@@ -1,0 +1,40 @@
+name: Frontend CI (Typecheck, Vitest Unit Suite & Production Bundle Build)
+
+on:
+  push:
+    branches: [ main, "feat/**", "fix/**" ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  frontend-verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install workspace dependencies
+        run: npm ci
+
+      - name: Run TypeScript strict typecheck across workspaces
+        run: npm run typecheck
+
+      - name: Run Vitest UI Acceptance Criteria tests (UI-AC-01..11)
+        run: npm test
+
+      - name: Build Storefront and Admin production bundles
+        run: npm run build
+
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright storefront and admin demo journeys
+        run: npm run test:e2e

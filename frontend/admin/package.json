@@ -1,0 +1,16 @@
+{
+  "name": "@flowerchain/admin",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5174",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@flowerchain/shared": "*",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  }
+}

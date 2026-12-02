@@ -56,7 +56,9 @@ Requirements from the owner's Phase 2 answers (REQ-013 onwards: delivery and pic
 
 Adding any other framework or library requires a new DEC entry and human approval.
 
-**Build and test commands:** none yet. List them here once `backend/` and `frontend/` exist.
+**Build and test commands:**
+- Backend (`backend/`): `./mvnw test -B` (unit + Spring Modulith verification), `./mvnw verify -B` (full verify including PostgreSQL 16 Testcontainers in CI).
+- Frontend (`frontend/`): `npm run typecheck`, `npm test` (Vitest UI acceptance criteria), `npm run build` (production bundles for `storefront` and `admin`), `npm run test:e2e` (Playwright E2E).
 
 ## 4. Architecture principles
 

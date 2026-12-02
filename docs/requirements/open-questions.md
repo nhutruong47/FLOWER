@@ -1,7 +1,7 @@
 # Open questions
 
 - **Status:** DRAFT (living register)
-- **Last updated:** 2026-11-23
+- **Last updated:** 2026-12-02
 
 Questions that must be answered before the related features are built. No business rule is assumed until it appears in an answer here or in a requirements document.
 
@@ -15,7 +15,7 @@ Questions that must be answered before the related features are built. No busine
 | B3c | For in-store pickup orders, who chooses the store: (a) the customer, (b) the system, by a rule still to be defined, or (c) something else? Is the pickup store always the processing branch? | From B3a + B3b. The B3b rule ("nearest the delivery address") does not fit pickup orders, which have no delivery address. "The customer picks the branch" was not chosen in B3b, but it is unclear whether that also covers pickup. Needed for REQ-013 and REQ-005. | _open_ |
 | B3d | For a delivery order, what happens when no single branch has enough stock for every item: (a) split the order across branches, (b) transfer stock to one branch first, (c) refuse the order or the missing items, or (d) something else? What happens when no branch has an item at all? | From B3b ("the branch nearest the delivery address that still has enough stock") + B2 (transfers are allowed). Needed for REQ-014. Option (a) would need REQ-005 (one traceable processing branch per order) to be clarified. | _open_ |
 | B3e | How is "nearest" measured: road distance, straight-line distance, district, or a delivery zone per branch? Is there a maximum delivery distance or area? Which branch is chosen if two are equally near? | From B3b. The branch selection rule (REQ-014) cannot be built or tested without it. | _open_ |
-| B4 | Which payment methods and payment providers must be supported? | Needed for checkout and provider integration. | _open_ (webhooks must be verified on the server and processed once: REQ-009, REQ-010) |
+| B4 | Which payment methods and payment providers must be supported? | Needed for checkout and provider integration. | **Answered for first live checkout** (owner, 2026-12-02): cash on delivery (COD) only, with real ordering first. Online providers and any digital recording of COD collection are not approved by this decision. Future online webhooks remain subject to REQ-009 and REQ-010. |
 | B5 | Which staff roles exist (head office, branch manager, branch staff, ...) and what can each one see and do? | Needed for security and the admin app. | _open_ (the backend enforces branch-level authorization: REQ-011, REQ-012) |
 | B6 | Do customers need accounts? Are loyalty points, vouchers or promotions in scope? | Needed for customer and promotion modules. | _open_ |
 | B7 | Which language(s) and currency? Are there tax or e-invoice rules? | Needed for i18n, pricing and invoicing. | _open_ |

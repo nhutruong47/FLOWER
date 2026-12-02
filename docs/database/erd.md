@@ -287,6 +287,7 @@ erDiagram
         varchar fulfilment_type "NOT NULL (DELIVERY, PICKUP) (REQ-013)"
         varchar status "NOT NULL"
         varchar payment_status "NOT NULL"
+        varchar payment_method "NULL for legacy orders"
         varchar currency_code "NOT NULL (VND)"
         numeric items_subtotal "NOT NULL CHECK (>= 0)"
         numeric delivery_fee "NOT NULL CHECK (>= 0)"

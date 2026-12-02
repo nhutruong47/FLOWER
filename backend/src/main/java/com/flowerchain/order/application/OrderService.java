@@ -29,7 +29,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -38,7 +37,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class OrderService implements OrderApi {
 
-    private static final AtomicLong ORDER_SEQUENCE = new AtomicLong(2000L);
     private static final BigDecimal DEFAULT_DELIVERY_FEE = new BigDecimal("35000.00");
 
     private final OrderRepository orderRepository;
@@ -166,8 +164,42 @@ public class OrderService implements OrderApi {
             Instant requestedSlotEnd,
             String confirmedTotalAmount,
             List<OrderItemInputDto> items) {
+        return placeOrder(
+                customerId, fulfilmentType, pickupBranchId, paymentMethod, recipientName, recipientPhone,
+                deliveryStreetAddress, deliveryDistrict, deliveryCity, deliveryLatitude, deliveryLongitude,
+                requestedSlotStart, requestedSlotEnd, confirmedTotalAmount, null, items);
+    }
+
+    @Transactional
+    public OrderDetailDto placeOrder(
+            UUID customerId,
+            String fulfilmentType,
+            UUID pickupBranchId,
+            String paymentMethod,
+            String recipientName,
+            String recipientPhone,
+            String deliveryStreetAddress,
+            String deliveryDistrict,
+            String deliveryCity,
+            Double deliveryLatitude,
+            Double deliveryLongitude,
+            Instant requestedSlotStart,
+            Instant requestedSlotEnd,
+            String confirmedTotalAmount,
+            UUID confirmedProcessingBranchId,
+            List<OrderItemInputDto> items) {
         customerApi.getCustomerOrThrow(customerId);
         String normalizedFulfilment = fulfilmentType.trim().toUpperCase(Locale.ROOT);
+        String normalizedPaymentMethod = paymentMethod.trim().toUpperCase(Locale.ROOT);
+        if (confirmedProcessingBranchId != null
+                && !("DELIVERY".equals(normalizedFulfilment) && "COD".equals(normalizedPaymentMethod))) {
+            throw FlowerChainException.badRequest(
+                    "COD_DELIVERY_REQUIRED", "Confirmed-branch checkout requires DELIVERY and COD.");
+        }
+        if (!("COD".equals(normalizedPaymentMethod) || "PAY_AT_PICKUP".equals(normalizedPaymentMethod)
+                || "ONLINE_GATEWAY".equals(normalizedPaymentMethod))) {
+            throw FlowerChainException.badRequest("INVALID_PAYMENT_METHOD", "Unsupported paymentMethod.");
+        }
         if ("DELIVERY".equals(normalizedFulfilment)) {
             if (deliveryStreetAddress == null || deliveryStreetAddress.isBlank()
                     || deliveryDistrict == null || deliveryDistrict.isBlank()
@@ -181,6 +213,12 @@ public class OrderService implements OrderApi {
         Map<UUID, Integer> requestedQtyByProduct = aggregateItems(items);
         BranchDto processingBranch = resolveProcessingBranch(
                 normalizedFulfilment, pickupBranchId, deliveryLatitude, deliveryLongitude, requestedQtyByProduct);
+        if (confirmedProcessingBranchId != null && !confirmedProcessingBranchId.equals(processingBranch.id())) {
+            throw FlowerChainException.conflict(
+                    "ORDER_BRANCH_MISMATCH",
+                    "Order processing branch changed",
+                    "The server allocated a different processing branch. Please review a new quote before placing the order.");
+        }
 
         List<OrderLineEntity> orderLineEntities = new ArrayList<>();
         BigDecimal itemsSubtotal = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
@@ -231,12 +269,11 @@ public class OrderService implements OrderApi {
             }
         }
 
-        String normalizedPaymentMethod = paymentMethod.trim().toUpperCase(Locale.ROOT);
         String initialStatus = "ONLINE_GATEWAY".equals(normalizedPaymentMethod) ? "PENDING_PAYMENT" : "CONFIRMED";
         Instant reservationExpiresAt = "PENDING_PAYMENT".equals(initialStatus)
                 ? now.plus(Duration.ofMinutes(15))
                 : null;
-        String orderNumber = "ORD-" + ORDER_SEQUENCE.incrementAndGet();
+        String orderNumber = "ORD-" + orderRepository.nextOrderNumber();
 
         OrderEntity savedOrder = orderRepository.save(new OrderEntity(
                 orderId,
@@ -245,6 +282,7 @@ public class OrderService implements OrderApi {
                 processingBranch.id(),
                 normalizedFulfilment,
                 initialStatus,
+                normalizedPaymentMethod,
                 "UNPAID",
                 "VND",
                 itemsSubtotal,
@@ -404,6 +442,7 @@ public class OrderService implements OrderApi {
         return PageResponse.of(items, page, size);
     }
 
+    @Override
     @Transactional(readOnly = true)
     public OrderDetailDto getAdminOrderOrThrow(
             UUID orderId, boolean callerHasGlobalAccess, Set<UUID> callerAuthorizedBranchIds) {
@@ -808,6 +847,7 @@ public class OrderService implements OrderApi {
                 order.getProcessingBranchId(),
                 order.getFulfilmentType(),
                 order.getStatus(),
+                order.getPaymentMethod(),
                 order.getPaymentStatus(),
                 order.getItemsSubtotal().toPlainString(),
                 order.getDeliveryFee().toPlainString(),

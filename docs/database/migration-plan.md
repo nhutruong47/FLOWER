@@ -31,7 +31,8 @@ Migrations are ordered by topological module dependencies (`L0` → `L7`) so for
 | **6** | `V202611240600__create_orders_and_deliveries_tables.sql` | `order`, `delivery` | `orders` (**`processing_branch_id NOT NULL` FK `REQ-005`**, `fulfilment_type` `CHECK ('DELIVERY', 'PICKUP')` `REQ-013`, monetary `CHECK (>= 0)`), `order_lines` (**snapshot columns `sku_snapshot`, `product_name_snapshot`, `unit_price_snapshot`, `line_total_snapshot` `REQ-006`**), `order_status_history`, `order_returns`, `order_deliveries`. |
 | **7** | `V202611240700__create_payments_webhooks_and_refunds_tables.sql` | `payment` | `payments` (**`uq_payments_provider_transaction_id UNIQUE (provider, provider_transaction_id)` `REQ-010`**), `payment_webhook_events` (**`uq_payment_webhook_provider_event_id UNIQUE (provider, provider_event_id)` `REQ-010`**, **`CHECK (signature_verified = true)` `REQ-009`**), `payment_refunds` (`CHECK (refund_amount > 0)`). |
 | **8** | `V202611240800__create_notifications_table.sql` | `notification` | `notifications` (`branch_id` FK for branch-scoped staff alerts, `customer_id` FK for customer alerts, `FR-033`). |
-| **9** *(Conditional on `B6`)* | `V202611240900__create_promotions_vouchers_table.sql` | `promotion` | Added only if owner includes promotional vouchers under `B6` (`FR-032`). |
+| **9** | `V202611240900__create_document_number_sequences.sql` | `order`, `inventory` | Creates order and inventory document sequences and initializes them from existing numeric suffixes. Voucher schema (`B6`) would require a later migration. |
+| **10** | `V202612020100__add_declared_order_payment_method.sql` | `order` | Adds a nullable, checked `orders.payment_method`. Does not backfill legacy orders or create payment records (`REQ-018`). |
 
 ---
 
@@ -41,7 +42,8 @@ Per `CLAUDE.md` §9 and `DEC-015` (Testcontainers PostgreSQL 16 running in GitHu
 
 1. **Clean Schema Bootstrap Test (`FlywayMigrationIT`):**
    - Starts a disposable `postgres:16-alpine` Testcontainers instance from an empty database.
-   - Runs all Flyway migrations (`V202611240100`..`V202611240800`) and verifies Hibernate `ddl-auto=validate` succeeds with zero schema mismatches.
+   - Runs all Flyway migrations (`V202611240100`..`V202612020100`) and verifies Hibernate `ddl-auto=validate` succeeds with zero schema mismatches.
+   - `TEST-022` checks that new order, goods-receipt, and transfer numbers come from the PostgreSQL sequences.
 2. **Database Constraint Enforcement Tests (`DatabaseConstraintsIT`):**
    - **`TEST-002` (`REQ-002`, `REQ-016`):** Verifies inserting into `branch_inventories` with `branch_id = NULL` or a non-existent `branch_id` fails with a database constraint error.
    - **`TEST-006` (`REQ-005`):** Verifies inserting into `orders` with `processing_branch_id = NULL` fails.

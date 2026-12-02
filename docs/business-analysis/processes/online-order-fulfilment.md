@@ -1,12 +1,16 @@
 # Process: online order fulfilment
 
 - **Status:** DRAFT
-- **Last updated:** 2026-11-23
+- **Last updated:** 2026-12-02
 - **Owner:** business-analyst · **Task:** TASK-006
 - **Sources:** owner brief, 2026-11-23 (baseline rules REQ-001 to REQ-012); owner answers, 2026-11-23 (B3a, B3b, B9).
 - **Labels:** CONFIRMED (stated by the owner; source given) · INFERRED (follows from a source but was not stated) · NEEDS CONFIRMATION (open question given) · NOT FOUND (no source at all).
 
 This process runs from a customer ordering on the storefront to the order reaching the customer. Gaps are left visible on purpose. Requirements are in [REQUIREMENTS.md](../../requirements/REQUIREMENTS.md). Questions are in [open-questions.md](../../requirements/open-questions.md). Terms are in the [glossary](../glossary.md).
+
+## First live slice: delivery with cash on delivery
+
+The owner approved COD only for initial live checkout (`B4`, `REQ-018`). A signed-in customer selects products from the live catalog, enters the recipient address and delivery coordinates, reviews the backend's selected branch and total, and places the order. The backend persists a confirmed, unpaid COD order and reserves stock; authorized staff see it in Live Delivery. Retrying the same submission after a lost response must return the original order. A changed branch or total requires another quote before submission. No online payment, pickup checkout, or collection recording is part of this slice.
 
 ## Actors
 

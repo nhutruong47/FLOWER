@@ -94,18 +94,21 @@ Every error response uses `Content-Type: application/problem+json` and never exp
 
 ## 4. Concrete Example Requests and Responses
 
-### 4.1 Place Online Home Delivery Order (`POST /api/v1/storefront/orders`)
+### 4.1 Place a COD Delivery Order (`POST /api/v1/storefront/orders/cod`)
+
+Get `processingBranchId` and `totalAmount` from `POST /api/v1/storefront/orders/quote`. Quote again if the server responds with `ORDER_BRANCH_MISMATCH` or `ORDER_PRICE_MISMATCH`. After an unknown outcome, retry the same body and key; a changed body needs a different key only after the original request's outcome is known.
 
 **Request:**
 ```http
-POST /api/v1/storefront/orders HTTP/1.1
-Authorization: Bearer <customer_jwt>
+POST /api/v1/storefront/orders/cod HTTP/1.1
+Authorization: Bearer <customer_access_token>
 Idempotency-Key: 9b2f4e10-7c1a-4b9e-8a3f-123456789abc
 Content-Type: application/json
 
 {
   "fulfilmentType": "DELIVERY",
-  "paymentMethod": "ONLINE_GATEWAY",
+  "paymentMethod": "COD",
+  "confirmedProcessingBranchId": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeee0001",
   "recipientName": "Nguyen Thi Lan",
   "recipientPhone": "0909123456",
   "deliveryStreetAddress": "123 Nguyen Hue",

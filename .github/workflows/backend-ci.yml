@@ -23,5 +23,8 @@ jobs:
           java-version: "21"
           cache: maven
 
+      - name: Verify Docker is available for PostgreSQL tests
+        run: docker info
+
       - name: Run Unit, Service, Security, Modulith & Testcontainers Integration Tests
-        run: ./mvnw verify -B
+        run: sh ./mvnw verify -B

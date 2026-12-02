@@ -1,7 +1,7 @@
 # Requirements register
 
-- **Status:** DRAFT. No requirement is approved yet (awaiting owner sign-off at Phase 3 gate before P05).
-- **Last updated:** 2026-11-24
+- **Status:** DRAFT except where an individual requirement is explicitly approved.
+- **Last updated:** 2026-12-02
 - **Statuses:** `DRAFT` (captured, not yet approved) · `NEEDS_CONFIRMATION` (unclear or conditional, needs an owner decision) · `APPROVED` (signed off in Phase 3, may be built) · `REJECTED` · `SUPERSEDED` (link the replacement)
 - **Detailed P04 Requirement Specifications in this folder:**
   - [functional-requirements.md](functional-requirements.md): Detailed Functional Requirements (`FR-001` to `FR-038`) with priority, source, preconditions, main/alternative/exception flows, testable acceptance criteria, dependencies, and linked business rules.
@@ -35,6 +35,13 @@
 | REQ-015 | Branches can transfer stock to each other, and every transfer is recorded. | Business rule | Owner answer, 2026-11-23 (B2) | DRAFT | Must respect REQ-007 and REQ-008. Open: who requests and approves, stock in transit (B12); shortfalls, damage, cancellation (B16). Process: [stock transfer](../business-analysis/processes/stock-transfer.md) |
 | REQ-016 | There is no central warehouse: all stock is held by branches. | Business rule | Owner answer, 2026-11-23 (B2): "an additional central warehouse" was offered and not chosen | DRAFT | CONFIRMED by the owner's choice between alternatives. Refines REQ-002 |
 | REQ-017 | The storefront shows product prices of the branch the customer chose. | Feature | Owner answer, 2026-11-23 (B9) | NEEDS_CONFIRMATION | Conflicts with B3b and REQ-014: the system, not the customer, picks the branch. Resolve through B11. Depends on REQ-004 |
+| REQ-018 | The first live storefront checkout accepts cash on delivery only for home-delivery orders. | Feature | Owner approval, 2026-12-02, B4 | APPROVED | Use existing catalog, pricing, allocation, stock reservation, and branch-scoped delivery contracts. No online payment, pickup checkout, or COD collection reconciliation in this slice. |
+
+### REQ-018 acceptance criteria
+
+- Given a signed-in customer with live products and a deliverable address, when they approve the server quote and place a COD order, the backend persists one order with its processing branch and snapshots; the storefront displays the returned order number and cash due at delivery.
+- Given an order with a stale total, unavailable stock, or out-of-coverage address, the storefront does not show a success receipt for the rejected request. A retry of an unchanged order after a lost response must not create a second order.
+- Given a persisted delivery order, the Live Delivery workbench displays it to staff with a delivery role in the order's branch scope. The backend enforces branch scope on the order queue and both role and branch scope on carrier tracking. Placing the order does not mark it paid.
 
 ## Draft acceptance criteria
 

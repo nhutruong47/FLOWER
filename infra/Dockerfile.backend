@@ -1,0 +1,17 @@
+# Stage 1: Build with Eclipse Temurin JDK 21
+FROM eclipse-temurin:21-jdk-alpine AS builder
+WORKDIR /workspace
+COPY .mvn/ .mvn/
+COPY mvnw pom.xml ./
+RUN chmod +x mvnw && ./mvnw dependency:go-offline -B
+COPY src ./src
+RUN ./mvnw package -DskipTests -B
+
+# Stage 2: Minimal non-root JRE 21 runtime
+FROM eclipse-temurin:21-jre-alpine
+RUN addgroup -S flowerchain && adduser -S flowerchain -G flowerchain
+WORKDIR /app
+COPY --from=builder /workspace/target/*.jar app.jar
+USER flowerchain
+EXPOSE 8080
+ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:MaxRAMPercentage=75.0", "-jar", "/app/app.jar"]

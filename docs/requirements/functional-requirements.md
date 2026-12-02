@@ -350,6 +350,7 @@
   - *E1 (Insufficient stock at sending branch):* If Branch A holds 3 units and a transfer of 5 units is attempted/dispatched, the backend rejects the dispatch (`409 Conflict`) and Branch A's available stock never goes below zero (`REQ-007`).
   - *E2 (Transit damage / shortfall — pending `B16`):* If Branch B receives fewer undamaged units than dispatched, the received undamaged quantity (`+received_qty`) is added to Branch B's available stock and the shortfall is recorded with a discrepancy reason and audit entry (`B16`).
   - *E3 (Unauthorized branch user):* A user authorized for Branch C attempts to dispatch or receive a transfer between Branch A and Branch B; backend denies with `403 Forbidden` (`REQ-011`, `REQ-012`).
+  - *E4 (Repeated dispatch or receipt):* For the current multi-step implementation, only one request may apply each step's stock movement. After the first succeeds, another request to perform the same step returns `409 INVALID_TRANSFER_STATE` without changing stock (`TEST-023`). This does not decide `B12` or `B16`.
 - **Acceptance Criteria:**
   - **AC1:** Given Branch A holds 10 units of Product P and Branch B holds 2 units, when a transfer of 4 units of P from A to B is completed, then Branch A holds 6 units and Branch B holds 6 units (`REQ-015`).
   - **AC2:** Given the completed transfer in AC1, when the inventory audit trail is queried, then it contains a `-4` entry for Branch A and a `+4` entry for Branch B, both referencing the transfer ID, actor, and UTC timestamp (`REQ-008`, `REQ-015`).
@@ -407,6 +408,7 @@
 - **Source:** `REQ-005`, `REQ-006`, `REQ-007`, `REQ-008`, `REQ-012`, `REQ-013`, `REQ-014`, `B3a`, `B3b`, `CLAUDE.md` §6, §7
 - **Description & Rationale:** Customers place online orders choosing **home delivery** or **in-store pickup** (`REQ-013`). Every order must record a traceable `processingBranchId` (`REQ-005`), copy immutable product/price snapshots onto order lines (`REQ-006`), reserve/deduct branch stock atomically (`REQ-007`, `REQ-008`), and support `Idempotency-Key` retries (`CLAUDE.md` §7).
 - **Preconditions:** Cart contains active catalog products with quantities `> 0`.
+- **First live slice (`REQ-018`, `B4`):** Signed-in customers place home-delivery orders with `COD` only. They review the server quote, then submit its branch and total. If either value changes, the backend rejects placement and the customer must request another quote. Successful placement reserves stock, persists the declared payment method, and returns a `CONFIRMED`, `UNPAID` order visible to authorized staff in Live Delivery. No online payment or COD collection is recorded by this flow.
 - **Main Flow:**
   1. Customer submits an order request with `Idempotency-Key` header, fulfilment method (`DELIVERY` or `PICKUP`), line items (`productId`, `quantity`), and recipient details.
   2. **Branch Allocation (`REQ-005`, `REQ-014`):**
@@ -420,6 +422,7 @@
 - **Exception Behavior:**
   - *E1 (No single branch has sufficient stock — pending `B3d`):* Backend rejects the order with `409 Conflict` Problem Details specifying unavailable items, and no stock is deducted.
   - *E2 (Address outside delivery area — pending `B3e`):* Backend rejects with `422`/`400` Problem Details.
+  - *E3 (Empty cart):* Storefront shows the empty bag state instead of a checkout form. The backend rejects a request without line items (`400`). `TEST-021` covers direct navigation to checkout after the bag is emptied.
 - **Acceptance Criteria:**
   - **AC1:** Given a delivery order where active branches A and B both have enough stock for all items and Branch A is nearer the delivery address than Branch B, when the order is placed, then `processingBranchId` is set to Branch A (`REQ-005`, `REQ-014`).
   - **AC2:** Given a delivery order where nearest Branch A lacks stock for at least one item and next-nearest Branch B has enough stock for all items, when the order is placed, then `processingBranchId` is set to Branch B (`REQ-014`).

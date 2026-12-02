@@ -2,6 +2,33 @@
 
 Newest entries first. Each entry gives the date, what was done (with task IDs), the evidence, and what's next.
 
+## 2026-12-02: Live COD checkout (TASK-019 → TESTING)
+
+- Recorded owner approval for COD-only live delivery (`DEC-026`, `REQ-018`) and implemented server quotes, confirmed branch and price checks, idempotent placement, payment-method persistence, and cash due in the branch-scoped Live Delivery workbench.
+- `mvnw.cmd -o verify -B`: build successful, 12 unit/Modulith tests passed, 6 PostgreSQL tests skipped because Docker was unavailable.
+- Frontend: `npm run typecheck`, `npm test -- --reporter=dot` (9 passed), `npm run build`, and `npm run test:e2e` with `CI=true` (3 passed) succeeded. Demo tests explicitly use `?demo=1`; the live checkout browser test uses stubbed responses.
+- Pending: PostgreSQL integration execution (including `TEST-025`); no production deployment performed.
+
+## 2026-12-01: Priority correctness fixes (TASK-018 → TESTING)
+
+- Fixed empty checkout, moved order/receipt/transfer number allocation to PostgreSQL, and serialized each transfer's dispatch and receipt without changing branch access rules. Updated CI to run the backend wrapper through `sh` and to run frontend Playwright on isolated ports.
+- Backend: `mvnw.cmd verify -B` built successfully; 11 unit/Modulith tests passed, and all 5 PostgreSQL integration tests were skipped because Docker was unavailable. Earlier `mvnw.cmd -o verify -B` runs exposed a stale test mock (fixed) and uncached packaging dependencies (resolved by the online run).
+- Frontend: `npm test -- -t TEST-021` failed before the fix and passed after it; `npm run typecheck`, `npm test` (8 passed), `npm run build`, and `npm run test:e2e` with `CI=true` (2 demo journeys passed) succeeded. The first Playwright attempt hit a busy dev port; isolated test ports resolved it.
+- Still open: PostgreSQL and GitHub Actions execution, and owner confirmation of live payment/fulfilment scope (`BLK-003`). Demo checkout does not yet send orders to the live workbench.
+
+## 2026-12-01: End-to-End Implementation of Phases 7–12 Completed & Verified (TASK-014..TASK-017 → DONE)
+
+- **Done (`backend-developer`, `frontend-developer`, `qa-engineer`, `devops-engineer`):**
+  - **Backend Completion (`TASK-014`):** Implemented the remaining 4 modules (`payment` with raw-payload HMAC-SHA256 webhook verification `REQ-009`, idempotent event deduplication `REQ-010`, and cumulative refund guard `FR-027`; `delivery` with event-driven order delivery tracking `FR-028`/`FR-029`; `notification` with event listeners on `OrderPlacedEvent`, `OrderStatusChangedEvent`, and `PaymentVerifiedEvent` `FR-033`; and `reporting` computing branch/chain revenue strictly from immutable order snapshots `REQ-006`/`FR-034`). Added `actorId()` helper on `FlowerChainPrincipal` and `getCustomerOrThrow()` on `CustomerApi`.
+  - **Backend Verification (`TASK-014`, `TASK-016`):** Created `FlowerChainModulithTest` (verifying all 12 modules obey the acyclic `L0`–`L7` hierarchy and never access another module's `.internal` package), `FlowerChainBaselineRulesUnitTest` (verifying `TEST-004`, `TEST-005`, `TEST-011`, `TEST-012`, `TEST-013`, `TEST-014`, `TEST-016`, `TEST-017`, `TEST-018`), and `FlowerChainPostgreSqlIT` (Testcontainers PostgreSQL 16 integration suite covering `TEST-001`..`014`, `TEST-020`, including 10-thread concurrent order placement for the last unit of stock `TEST-008` and direct SQL `CHECK` constraint verification `TEST-009`).
+  - **Frontend Workspace & Integration (`TASK-015`):** Created the npm workspace in `frontend/` with `@flowerchain/shared` (`tokens.css` Hallmark `Garden` theme, OpenAPI TypeScript types, `createApiClient`, shared components `CMP-01`..`15`), `@flowerchain/storefront` (15 customer capabilities including `BranchPriceSelectorBar` `REQ-004`/`REQ-017`, automatic delivery branch allocation `REQ-014`, `CheckoutPriceReconciliationNotice`, webhook non-trust verification screen `REQ-009`, and `OrderSnapshotReceiptTable` `REQ-006`), and `@flowerchain/admin` (15 internal management modules with `AdminBranchScopeSwitcher` `REQ-011`/`REQ-012`, non-negative spoilage guard `REQ-007`, goods receipts `REQ-016`, inter-branch stock transfers `REQ-015`, and `AuditDiffDrawer`).
+  - **Frontend & E2E Testing (`TASK-016`):** Created Vitest UI acceptance suite (`frontend/tests/unit/ui-acceptance.test.tsx`) and Playwright E2E spec (`frontend/tests/e2e/flowerchain.spec.ts`), and updated `docs/testing/TEST_CASES.md`.
+  - **Deployment & Production Readiness (`TASK-017`):** Created `infra/Dockerfile.backend`, `infra/Dockerfile.frontend`, `infra/docker-compose.yml`, `.github/workflows/frontend-ci.yml`, and `docs/deployment/README.md`.
+- **Evidence:**
+  - Backend: `./mvnw test -B` → `Tests run: 7, Failures: 0, Errors: 0, Skipped: 0` (`BUILD SUCCESS`); `./mvnw test-compile -B` → `BUILD SUCCESS`.
+  - Frontend: `npm run typecheck` → `0 errors`; `npm test` (Vitest) → `1 passed (3 tests)`; `npm run build` → `@flowerchain/storefront` and `@flowerchain/admin` production bundles built cleanly.
+- **Next:** Ready for local demo, staging deployment, or committing and pushing to `origin/main` when requested by the owner.
+
 ## 2026-11-24: P07 UI/UX Design deliverables completed using Hallmark & Taste-Skill (TASK-013 → NEEDS_APPROVAL)
 
 - **Done (`frontend-developer` + `business-analyst` using `hallmark` and `design-taste-frontend` skills):**

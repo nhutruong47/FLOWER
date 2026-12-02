@@ -1,0 +1,186 @@
+/* hallmark: v2.0.0 · theme: garden · deal: 2/3 flowerchain-multi-branch-botanical-flower-5764·0b9c61ef·2026-11-24·r0 · genre: editorial */
+:root {
+  /* Paper & Surface Hierarchy (Warm Oat & Botanical Neutrals — never cold grey or slate) */
+  --color-paper: oklch(95.8% 0.024 90);
+  --color-paper-2: oklch(92.6% 0.030 90);
+  --color-paper-3: oklch(89.0% 0.034 90);
+  --color-surface-elevated: oklch(98.2% 0.012 90);
+
+  /* Ink Hierarchy (Deep Botanical Forest Ink) */
+  --color-ink: oklch(23.0% 0.050 152);
+  --color-ink-2: oklch(33.0% 0.048 150);
+  --color-muted: oklch(46.0% 0.034 142);
+
+  /* Hairlines & Structural Rules (1px flat editorial architecture — no drop shadows) */
+  --color-rule: oklch(83.0% 0.024 112);
+  --color-rule-2: oklch(68.0% 0.042 138);
+
+  /* Botanical Chlorophyll Signal & Tints (Accent kept < 5% of screen area) */
+  --color-accent: oklch(46.0% 0.135 142);
+  --color-accent-hover: oklch(40.0% 0.130 142);
+  --color-accent-2: oklch(86.0% 0.075 128);
+  --color-accent-ink: oklch(97.0% 0.015 95);
+  --color-focus: oklch(46.0% 0.135 142);
+  --tint-moss: oklch(46.0% 0.135 142 / 0.11);
+  --tint-clay: oklch(54.0% 0.140 46 / 0.10);
+
+  /* Semantic Operational States */
+  --color-success-ink: oklch(35.0% 0.110 145);
+  --color-success-bg: oklch(46.0% 0.135 142 / 0.14);
+  --color-warning-ink: oklch(42.0% 0.120 65);
+  --color-warning-bg: oklch(68.0% 0.140 70 / 0.16);
+  --color-danger-ink: oklch(40.0% 0.155 25);
+  --color-danger-bg: oklch(52.0% 0.165 25 / 0.12);
+
+  /* Typography */
+  --font-display: "Vollkorn", ui-serif, Georgia, serif;
+  --font-body: "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-outlier: "Newsreader", ui-serif, Georgia, serif;
+  --display-weight: 600;
+  --tracking-display: -0.012em;
+
+  /* Type Scale */
+  --text-xs: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: 2.375rem;
+  --text-display: clamp(2.5rem, 4.2vw, 3.5rem);
+
+  /* Spacing, Layout & Geometry */
+  --space-2xs: 0.25rem;
+  --space-xs: 0.5rem;
+  --space-sm: 0.75rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2rem;
+  --space-2xl: 3rem;
+  --space-3xl: 4.5rem;
+  --container-max: 1360px;
+  --grid-gap: 1.5rem;
+  --radius-card: 4px;
+  --radius-pill: 999px;
+  --rule-hair: 1px;
+  --shadow-card: none;
+
+  /* Motion */
+  --dur-short: 160ms;
+  --dur-med: 260ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html,
+body {
+  overflow-x: clip;
+  background-color: var(--color-paper);
+  color: var(--color-ink-2);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  line-height: 1.55;
+  margin: 0;
+  padding: 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  color: var(--color-ink);
+  letter-spacing: var(--tracking-display);
+  line-height: 1.08;
+  font-style: normal;
+  margin: 0;
+}
+
+.tabular-nums {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.fc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  min-height: 44px;
+  padding: 0 var(--space-lg);
+  border-radius: var(--radius-pill);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  letter-spacing: 0;
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform var(--dur-short) var(--ease-out), opacity var(--dur-short) var(--ease-out);
+}
+
+.fc-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.fc-btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.fc-btn:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.fc-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.fc-btn-primary {
+  background-color: var(--color-accent);
+  color: var(--color-accent-ink);
+  border: var(--rule-hair) solid var(--color-accent);
+}
+
+.fc-btn-primary:hover:not(:disabled) {
+  background-color: var(--color-accent-hover);
+}
+
+.fc-btn-secondary {
+  background-color: transparent;
+  color: var(--color-ink);
+  border: var(--rule-hair) solid var(--color-rule-2);
+}
+
+.fc-btn-danger {
+  background-color: var(--color-danger-bg);
+  color: var(--color-danger-ink);
+  border: var(--rule-hair) solid var(--color-danger-ink);
+}
+
+.fc-input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-card);
+  border: var(--rule-hair) solid var(--color-rule-2);
+  background-color: var(--color-surface-elevated);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+}
+
+.fc-input:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

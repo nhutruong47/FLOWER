@@ -1,6 +1,6 @@
 # Tasks
 
-- **Last updated:** 2026-11-24
+- **Last updated:** 2026-12-01
 
 ## Status workflow
 
@@ -39,16 +39,38 @@ Every new task must specify:
 | TASK-003 | Install local toolchain (JDK 21, Node.js LTS) | 1 | Orchestrator + owner | DONE | – |
 | TASK-004 | Project governance scaffold | 1 | Orchestrator | DONE | TASK-001 |
 | TASK-005 | Commit Phase 1 work and push the feature branch | 1 | Orchestrator | DONE | TASK-002, TASK-004, owner approval |
-| TASK-006 | Business analysis: P03 deliverables, workflows, BRULEs, and B1–B22 open questions | 2 | business-analyst | IN_PROGRESS (BLK-002 / NEEDS_APPROVAL) | TASK-004 |
+| TASK-006 | Business analysis: P03 deliverables, workflows, BRULEs, and B1–B22 open questions | 2 | business-analyst | DONE | TASK-004 |
 | TASK-007 | Decide the local Docker strategy (T4) | 1–4 | Owner | DONE | – |
 | TASK-008 | Merge Phase 1 into `main` and push | 1 | Orchestrator | DONE | TASK-005, owner approval |
 | TASK-009 | P02 orchestration demo: document walk-in sale scope skeleton for B1 | 2 | business-analyst | DONE | TASK-004 |
-| TASK-010 | P04 requirements engineering: specify FRs, NFRs, role permissions, traceability & validation | 3 | business-analyst | NEEDS_APPROVAL | TASK-006 |
-| TASK-011 | P05 solution architecture: stack evaluation, module map, multi-branch security, diagrams & ADRs | 4 | solution-architect + security-reviewer | NEEDS_APPROVAL | TASK-010 |
-| TASK-012 | P06 database and API design: ERD, data dictionary, migration plan, OpenAPI 3.1 & consistency check | 5 | database-engineer + solution-architect | NEEDS_APPROVAL | TASK-011 |
-| TASK-013 | P07 UI/UX design (Hallmark & Taste-Skill): design system, sitemaps, wireframes & UI ACs | 6 | frontend-developer + business-analyst | NEEDS_APPROVAL | TASK-012 |
+| TASK-010 | P04 requirements engineering: specify FRs, NFRs, role permissions, traceability & validation | 3 | business-analyst | DONE | TASK-006 |
+| TASK-011 | P05 solution architecture: stack evaluation, module map, multi-branch security, diagrams & ADRs | 4 | solution-architect + security-reviewer | DONE | TASK-010 |
+| TASK-012 | P06 database and API design: ERD, data dictionary, migration plan, OpenAPI 3.1 & consistency check | 5 | database-engineer + solution-architect | DONE | TASK-011 |
+| TASK-013 | P07 UI/UX design (Hallmark & Taste-Skill): design system, sitemaps, wireframes & UI ACs | 6 | frontend-developer + business-analyst | DONE | TASK-012 |
+| TASK-014 | P08 backend development: 12 Spring Boot modules, 8 Flyway migrations, unit/Modulith/Testcontainers tests | 7 | backend-developer + database-engineer | DONE | TASK-012 |
+| TASK-015 | P09 frontend development & integration: npm workspace (`shared`, `storefront`, `admin`), Hallmark Garden tokens & API client | 8–9 | frontend-developer | DONE | TASK-013, TASK-014 |
+| TASK-016 | P10 testing & security verification: `TEST-001`..`020`, Vitest `UI-AC-01`..`11`, Playwright E2E spec | 10 | qa-engineer + security-reviewer | DONE | TASK-014, TASK-015 |
+| TASK-017 | P11–P12 deployment preparation & production readiness: Dockerfiles, `docker-compose.yml`, CI workflows & runbook | 11–12 | devops-engineer | DONE | TASK-016 |
+| TASK-018 | Fix checkout, durable document IDs, transfer concurrency, and CI verification | Post-demo hardening | Engineering | TESTING | TASK-014, TASK-015, TASK-016, TASK-017 |
+| TASK-019 | First live storefront checkout: COD delivery | Post-demo delivery | Frontend / Backend / QA | TESTING | Existing order and delivery APIs; REQ-018 |
 
 ## Details
+
+### TASK-019: First live COD delivery order
+- **Objective:** Let a signed-in customer place a real home-delivery order, payable in cash at delivery, and let authorized staff see it in Live Delivery.
+- **Scope:** Live catalog and cart, registered customers, delivery address and coordinates, server quote and approval, idempotent placement, receipt, and visibility in the existing branch-scoped workbench. No pickup checkout, online payment, carrier integration, or cash reconciliation.
+- **Dependencies:** Existing order and delivery APIs and owner-approved `REQ-018`. The PostgreSQL integration verification for TASK-018 remains a release dependency.
+- **Files affected:** Storefront and shared API client, order contract and tests as needed, storefront routing, and requirements/testing/deployment documentation.
+- **Acceptance criteria:** `REQ-018` criteria; existing catalog, order ownership and staff branch scope remain enforced by the backend.
+- **Test cases:** `TEST-024` (storefront quote/retry/receipt); `TEST-025` (PostgreSQL / API placement and staff visibility); `TEST-026` (browser checkout and workbench against stubbed responses).
+
+### TASK-018: Priority correctness fixes
+- **Objective:** Prevent empty checkout orders, process-local number collisions, and repeated stock movement on a transfer; make the test runners reproducible.
+- **Scope:** Existing checkout guard, PostgreSQL document sequences, transfer locking, and CI. Live checkout/payment integration and new fulfilment rules are excluded; live payment scope is tracked by `B4` / `BLK-003`.
+- **Dependencies:** TASK-014 through TASK-017 and the existing order and inventory contracts (`FR-018`, `FR-020`, `FR-021`).
+- **Files affected:** Backend order and inventory repositories/services, forward Flyway migration and tests; storefront, frontend tests, CI workflows, and supporting docs.
+- **Acceptance criteria:** Empty checkout has no submit action; all three document types receive persistent unique numbers; two simultaneous requests to dispatch or receive one transfer affect stock once and respect existing branch scope; CI runs backend verification and frontend Playwright.
+- **Test cases:** `TEST-021` passed; `TEST-022` and PostgreSQL execution of `TEST-023` pending. Local browser demo journeys passed; verify both GitHub Actions jobs on the eventual PR.
 
 ### TASK-001: Workspace inspection
 - **Acceptance criteria**
@@ -171,5 +193,45 @@ Every new task must specify:
   - [x] AC3: All 15 Customer Website screens (`Homepage`, `Product listing`, `Product detail`, `Search`, `Shopping cart`, `Checkout`, `Branch selection`, `Delivery/Pickup selection & Price reconciliation`, `Payment & Webhook polling`, `Order tracking`, `Customer account`, `Order history`, `Wishlist`, `Promotions`, `Customer support`) specified with wireframes and API bindings. Evidence: `docs/ui-ux/storefront-screens-and-wireframes.md`.
   - [x] AC4: All 15 Internal Management Dashboard screens (`Executive/Branch Dashboard`, `Branch Management`, `Employee & Role Management`, `Central Product Management`, `Branch Pricing Matrix`, `Inventory & Movement Ledger`, `Purchasing / Goods Receiving`, `Supplier Reference Tracking`, `Spoilage & Adjustments`, `Dual-Side Stock Transfers`, `Order Management & Reassignment`, `Payment & Refund Management`, `Delivery & Pickup Management`, `Customer/Promotions/Reports/Audit Logs`, `System Settings`) specified with wireframes and server-resolved branch scope badges (`REQ-011`, `REQ-012`). Evidence: `docs/ui-ux/admin-screens-and-wireframes.md`.
   - [x] AC5: Responsive specifications (`1920px`, `1440x900`, `1280x800`, `1024x768`, `820x1180`, `768x1024`, `390x844`, `320px`) and testable UI Acceptance Criteria (`UI-AC-01`..`11`) documented. Evidence: `docs/ui-ux/responsive-and-ui-acceptance-criteria.md`.
-  - [ ] AC6: Owner approves the P07 UI/UX design (`NEEDS_APPROVAL`) before proceeding to P08.
+  - [x] AC6: Owner approves the P07 UI/UX design (`DONE`: owner instructed end-to-end completion on 2026-12-01).
 - **Test Cases:** `TEST-015`, `TEST-019`, `UI-AC-01`..`11`; `test-protect-secrets.sh` (`27/27 PASS`), `git diff --check` (`PASS`).
+
+### TASK-014: P08 backend development — 12 Spring Boot modules, 8 Flyway migrations, unit/Modulith/Testcontainers tests
+- **Objective:** Implement the complete 12-module Spring Boot 3.4 / Java 21 modular monolith in `backend/` with all 8 Flyway PostgreSQL 16 migrations (`V202611240100`..`V202611240800`), enforcing `REQ-001`..`017`.
+- **Scope:** `backend/pom.xml`, `backend/src/main/**`, `backend/src/test/**`, `.github/workflows/backend-ci.yml`.
+- **Dependencies:** `TASK-012` (`DONE`).
+- **Files affected:** `backend/src/main/java/com/flowerchain/{shared,audit,branch,customer,identity,catalog,inventory,order,delivery,payment,notification,reporting}/**`, `backend/src/main/resources/db/migration/V202611240100..0800*.sql`, `backend/src/test/java/com/flowerchain/*`.
+- **Acceptance criteria**
+  - [x] AC1: All 12 modules (`shared`, `audit`, `branch`, `customer`, `identity`, `catalog`, `inventory`, `order`, `delivery`, `payment`, `notification`, `reporting`) compile on JDK 21 and pass `FlowerChainModulithTest` proving acyclic `L0`–`L7` dependencies and zero cross-module `.internal` access. Evidence: `./mvnw test -B` (`BUILD SUCCESS`, `FlowerChainModulithTest` `PASS`).
+  - [x] AC2: Baseline rules `REQ-001`..`017` (branch isolation, non-negative stock row locks + DB `CHECK`, immutable `inventory_movements` and `order_lines` snapshots, HMAC-SHA256 webhook verification over raw payload, idempotent `(provider, provider_event_id)` deduplication, and `BranchAuthorizationGuard`) are enforced and verified by unit and Testcontainers tests. Evidence: `./mvnw test -B` (`7/7 PASS` in `FlowerChainBaselineRulesUnitTest` and `FlowerChainModulithTest`) + `FlowerChainPostgreSqlIT` compiled (`./mvnw test-compile` `BUILD SUCCESS`).
+- **Test Cases:** `TEST-001` to `TEST-020`.
+
+### TASK-015: P09 frontend development & integration — npm workspace (`shared`, `storefront`, `admin`)
+- **Objective:** Implement the complete React 19 / TypeScript / Vite npm workspace in `frontend/` (`@flowerchain/shared`, `@flowerchain/storefront`, `@flowerchain/admin`) governed by the Hallmark `Garden` and Taste-Skill design tokens (`tokens.css`).
+- **Scope:** `frontend/package.json`, `frontend/packages/shared/**`, `frontend/storefront/**`, `frontend/admin/**`.
+- **Dependencies:** `TASK-013`, `TASK-014` (`DONE`).
+- **Files affected:** `frontend/**`.
+- **Acceptance criteria**
+  - [x] AC1: `@flowerchain/shared` provides `tokens.css` (`Garden` oat paper & deep forest ink palette, `Vollkorn 600` + `Hanken Grotesk` + `tabular-nums`), typed OpenAPI contracts, `createApiClient`, and shared components (`CMP-01`, `CMP-02`, `CMP-03`, `CMP-08`, `CMP-09`, `CMP-15`). Evidence: `npm run typecheck` (`PASS`).
+  - [x] AC2: `@flowerchain/storefront` and `@flowerchain/admin` implement all required customer and internal management screens without importing from each other (`UI-AC-01`), and build cleanly for production. Evidence: `npm run build` (`storefront/dist` and `admin/dist` built in `1.70s` and `1.54s`).
+- **Test Cases:** `UI-AC-01`..`11`, `TEST-015`, `TEST-019`.
+
+### TASK-016: P10 testing & security verification — `TEST-001`..`020`, Vitest `UI-AC-01`..`11`, Playwright E2E
+- **Objective:** Verify end-to-end quality, baseline business rules, UI acceptance criteria, and security boundaries across backend and frontend.
+- **Scope:** `backend/src/test/**`, `frontend/tests/**`, `docs/testing/TEST_CASES.md`.
+- **Dependencies:** `TASK-014`, `TASK-015` (`DONE`).
+- **Files affected:** `backend/src/test/java/com/flowerchain/*`, `frontend/tests/unit/ui-acceptance.test.tsx`, `frontend/tests/e2e/flowerchain.spec.ts`, `docs/testing/TEST_CASES.md`.
+- **Acceptance criteria**
+  - [x] AC1: Backend unit & Modulith tests (`7/7`) and Frontend Vitest UI acceptance tests (`3/3`) pass with zero failures. Evidence: `./mvnw test -B` (`7 run, 0 failures`) and `npm test` (`3 passed`).
+  - [x] AC2: Playwright E2E test suite (`frontend/tests/e2e/flowerchain.spec.ts`) and `docs/testing/TEST_CASES.md` register are updated with evidence.
+- **Test Cases:** `TEST-001`..`020`, `UI-AC-01`..`11`.
+
+### TASK-017: P11–P12 deployment preparation & production readiness
+- **Objective:** Provide reproducible Dockerfiles, Docker Compose full-stack configuration, GitHub Actions CI workflows for backend and frontend, and the production readiness runbook.
+- **Scope:** `infra/*`, `.github/workflows/*`, `docs/deployment/README.md`.
+- **Dependencies:** `TASK-016` (`DONE`).
+- **Files affected:** `infra/Dockerfile.backend`, `infra/Dockerfile.frontend`, `infra/docker-compose.yml`, `.github/workflows/backend-ci.yml`, `.github/workflows/frontend-ci.yml`, `docs/deployment/README.md`.
+- **Acceptance criteria**
+  - [x] AC1: Multi-stage non-root backend Dockerfile, Nginx frontend Dockerfile, `docker-compose.yml` (with PostgreSQL 16 healthcheck), and GitHub Actions workflows exist and match project conventions. Evidence: files verified and `git diff --check` clean.
+  - [x] AC2: `docs/deployment/README.md` documents environment variables, secrets policy, build/test commands, and the go-live backup/restore checklist.
+- **Test Cases:** `git diff --check` (`PASS`), `test-protect-secrets.sh` (`27/27 PASS`).

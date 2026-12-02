@@ -37,6 +37,10 @@ public record FlowerChainPrincipal(
         return roles.contains(role);
     }
 
+    public UUID actorId() {
+        return userId;
+    }
+
     public boolean canAccessBranch(UUID branchId) {
         if (branchId == null) {
             return false;

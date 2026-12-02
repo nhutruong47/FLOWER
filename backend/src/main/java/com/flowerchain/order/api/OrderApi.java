@@ -23,6 +23,7 @@ public interface OrderApi {
             UUID processingBranchId,
             String fulfilmentType,
             String status,
+            String paymentMethod,
             String paymentStatus,
             String itemsSubtotal,
             String deliveryFee,
@@ -65,6 +66,9 @@ public interface OrderApi {
             String toStatus) {}
 
     OrderForPaymentDto getOrderForPaymentOrThrow(UUID orderId);
+
+    OrderDetailDto getAdminOrderOrThrow(
+            UUID orderId, boolean callerHasGlobalAccess, Set<UUID> callerAuthorizedBranchIds);
 
     void markOrderPaidByVerifiedWebhook(UUID orderId, UUID paymentId, String providerTransactionId);
 

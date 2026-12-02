@@ -31,14 +31,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicLong;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class InventoryService implements InventoryApi {
-
-    private static final AtomicLong DOCUMENT_SEQUENCE = new AtomicLong(1000L);
 
     private final BranchInventoryRepository inventoryRepository;
     private final InventoryMovementRepository movementRepository;
@@ -337,7 +334,7 @@ public class InventoryService implements InventoryApi {
         }
         Instant now = Instant.now(clock);
         UUID receiptId = UUID.randomUUID();
-        String receiptNumber = "GR-" + DOCUMENT_SEQUENCE.incrementAndGet();
+        String receiptNumber = "GR-" + goodsReceiptRepository.nextReceiptNumber();
         GoodsReceiptEntity receipt = goodsReceiptRepository.save(new GoodsReceiptEntity(
                 receiptId,
                 branchId,
@@ -475,7 +472,7 @@ public class InventoryService implements InventoryApi {
 
         Instant now = Instant.now(clock);
         UUID transferId = UUID.randomUUID();
-        String transferNumber = "TRF-" + DOCUMENT_SEQUENCE.incrementAndGet();
+        String transferNumber = "TRF-" + stockTransferRepository.nextTransferNumber();
         StockTransferEntity transfer = stockTransferRepository.save(new StockTransferEntity(
                 transferId,
                 transferNumber,
@@ -507,10 +504,13 @@ public class InventoryService implements InventoryApi {
             UUID staffActorId,
             boolean callerHasGlobalAccess,
             Set<UUID> callerAuthorizedBranches) {
-        StockTransferEntity transfer = stockTransferRepository
-                .findById(transferId)
+        if (!callerHasGlobalAccess) {
+            UUID branchId = stockTransferRepository.findSourceBranchId(transferId)
+                    .orElseThrow(() -> FlowerChainException.notFound("Stock transfer " + transferId + " not found."));
+            assertBranchAuthorized(branchId, false, callerAuthorizedBranches);
+        }
+        StockTransferEntity transfer = stockTransferRepository.findByIdForUpdate(transferId)
                 .orElseThrow(() -> FlowerChainException.notFound("Stock transfer " + transferId + " not found."));
-        assertBranchAuthorized(transfer.getSourceBranchId(), callerHasGlobalAccess, callerAuthorizedBranches);
 
         if (!"REQUESTED".equals(transfer.getStatus()) && !"APPROVED".equals(transfer.getStatus())) {
             throw FlowerChainException.conflict(
@@ -584,10 +584,13 @@ public class InventoryService implements InventoryApi {
             UUID staffActorId,
             boolean callerHasGlobalAccess,
             Set<UUID> callerAuthorizedBranches) {
-        StockTransferEntity transfer = stockTransferRepository
-                .findById(transferId)
+        if (!callerHasGlobalAccess) {
+            UUID branchId = stockTransferRepository.findTargetBranchId(transferId)
+                    .orElseThrow(() -> FlowerChainException.notFound("Stock transfer " + transferId + " not found."));
+            assertBranchAuthorized(branchId, false, callerAuthorizedBranches);
+        }
+        StockTransferEntity transfer = stockTransferRepository.findByIdForUpdate(transferId)
                 .orElseThrow(() -> FlowerChainException.notFound("Stock transfer " + transferId + " not found."));
-        assertBranchAuthorized(transfer.getTargetBranchId(), callerHasGlobalAccess, callerAuthorizedBranches);
 
         if (!"IN_TRANSIT".equals(transfer.getStatus())) {
             throw FlowerChainException.conflict(

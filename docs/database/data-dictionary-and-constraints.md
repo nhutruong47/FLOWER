@@ -325,6 +325,7 @@
   - `fulfilment_type varchar(16) NOT NULL` — `CHECK (fulfilment_type IN ('DELIVERY', 'PICKUP'))` (`REQ-013`)
   - `status varchar(32) NOT NULL` — `CHECK (status IN ('PENDING_PAYMENT', 'CONFIRMED', 'PREPARING', 'READY_FOR_DELIVERY', 'OUT_FOR_DELIVERY', 'READY_FOR_PICKUP', 'COMPLETED', 'CANCELLED'))`
   - `payment_status varchar(24) NOT NULL` — `CHECK (payment_status IN ('UNPAID', 'PAID', 'PARTIALLY_REFUNDED', 'REFUNDED'))`
+  - `payment_method varchar(32) NULL` — declared method for new orders (`COD`, `ONLINE_GATEWAY`, or `PAY_AT_PICKUP`); legacy rows retain `NULL`. Recording a method does not record cash collection or indicate payment.
   - `currency_code varchar(3) NOT NULL DEFAULT 'VND'`
   - `items_subtotal numeric(19, 2) NOT NULL` — `CHECK (items_subtotal >= 0)`
   - `delivery_fee numeric(19, 2) NOT NULL DEFAULT 0.00` — `CHECK (delivery_fee >= 0)`
@@ -516,6 +517,8 @@ Every foreign key and branch-filtered query path is covered by an index so queri
      - **On Verified Payment Webhook (`FR-026`):** `reserved_stock = reserved_stock - qty` (`available_stock` was already decremented). Writes `inventory_movements` row (`reason_code = 'ORDER_CONFIRMED'`).
      - **On Cancellation / Payment Timeout (`FR-017`, `FR-024`):** `available_stock = available_stock + qty`, `reserved_stock = reserved_stock - qty`. Writes `inventory_movements` row (`reason_code = 'ORDER_RELEASED'`, `quantity_delta = +qty`).
    - **Database Defense-in-Depth:** `CHECK (available_stock >= 0)` and `CHECK (reserved_stock >= 0)` guarantee that even a bug in application code cannot commit negative stock (`TEST-009`).
-2. **Preventing Duplicate Payments & Duplicate Orders (`REQ-010`, `TEST-012`):**
+2. **Applying each transfer step once (`FR-018`, `TEST-023`):** Dispatch and receipt check the caller's source or target branch scope before taking a write lock on the transfer header. Under that lock they check the current status, then update product stock and record movements in the same transaction. A second request for the same completed step fails with `INVALID_TRANSFER_STATE` instead of applying its stock movement again.
+3. **Document numbers (`FR-018`, `FR-020`, `FR-021`, `TEST-022`):** PostgreSQL allocates `ORD-` numbers from `order_number_seq` and `GR-` / `TRF-` numbers from `inventory_document_number_seq`. The format and uniqueness constraints are unchanged. Numbers can have gaps after rolled-back transactions and must not be used to count documents.
+4. **Preventing Duplicate Payments & Duplicate Orders (`REQ-010`, `TEST-012`):**
    - **Webhook Deduplication (`payment_webhook_events`):** When a verified webhook arrives (`REQ-009`), the service inserts into `payment_webhook_events (provider, provider_event_id, ...)`. If two threads deliver the exact same webhook concurrently, PostgreSQL's `uq_payment_webhook_provider_event_id UNIQUE (provider, provider_event_id)` allows only one transaction to succeed and blocks the duplicate (`REQ-010`).
    - **Client Retry Deduplication (`idempotency_records`):** `POST /api/v1/storefront/orders` and `POST /api/v1/admin/payments/{id}/refunds` require an `Idempotency-Key` header enforced by `uq_idempotency_key_scope`.

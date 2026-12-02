@@ -1,5 +1,11 @@
 package com.flowerchain.order.web;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.MapperFeature;
+import com.fasterxml.jackson.databind.ObjectWriter;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.flowerchain.branch.api.BranchApi;
 import com.flowerchain.branch.api.BranchDto;
 import com.flowerchain.order.api.OrderApi.OrderDetailDto;
@@ -7,6 +13,7 @@ import com.flowerchain.order.application.OrderService;
 import com.flowerchain.order.application.OrderService.OrderItemInputDto;
 import com.flowerchain.order.application.OrderService.OrderQuoteDto;
 import com.flowerchain.shared.api.BranchAuthorizationGuard;
+import com.flowerchain.shared.api.FlowerChainException;
 import com.flowerchain.shared.api.FlowerChainPrincipal;
 import com.flowerchain.shared.api.IdempotencyExecutor;
 import com.flowerchain.shared.api.PageResponse;
@@ -37,6 +44,15 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 public class OrderController {
+
+    // Use one idempotency scope across both order-creation URLs.
+    private static final String PLACE_ORDER_SCOPE = "POST /api/v1/storefront/orders";
+    private static final ObjectWriter CONFIRMED_ORDER_PAYLOAD_WRITER = JsonMapper.builder()
+            .addModule(new JavaTimeModule())
+            .enable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
+            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+            .build()
+            .writerFor(PlaceOrderRequest.class);
 
     private final OrderService orderService;
     private final BranchApi branchApi;
@@ -78,6 +94,7 @@ public class OrderController {
             Instant requestedSlotStart,
             Instant requestedSlotEnd,
             @NotBlank String confirmedTotalAmount,
+            UUID confirmedProcessingBranchId,
             @NotEmpty @Valid List<OrderItemRequest> items) {}
 
     public record CancelOrderRequest(@NotBlank @Size(min = 3, max = 500) String reason) {}
@@ -107,25 +124,34 @@ public class OrderController {
                 items);
     }
 
+    @PostMapping("/api/v1/storefront/orders/cod")
+    @ResponseStatus(HttpStatus.CREATED)
+    public OrderDetailDto placeCodStorefrontOrder(
+            @RequestHeader(name = "Idempotency-Key") String idempotencyKey,
+            @Valid @RequestBody PlaceOrderRequest request) {
+        FlowerChainPrincipal customer = branchGuard.requireCustomerPrincipal();
+        if (request.confirmedProcessingBranchId() == null) {
+            throw FlowerChainException.badRequest(
+                    "ORDER_BRANCH_CONFIRMATION_REQUIRED", "confirmedProcessingBranchId is required for COD checkout.");
+        }
+        return placeStorefrontOrder(idempotencyKey, request, customer);
+    }
+
     @PostMapping("/api/v1/storefront/orders")
     @ResponseStatus(HttpStatus.CREATED)
     public OrderDetailDto placeStorefrontOrder(
             @RequestHeader(name = "Idempotency-Key") String idempotencyKey,
             @Valid @RequestBody PlaceOrderRequest request) {
-        FlowerChainPrincipal customer = branchGuard.requireCustomerPrincipal();
-        String payloadSignature = request.fulfilmentType() + "|"
-                + request.pickupBranchId() + "|"
-                + request.paymentMethod() + "|"
-                + request.confirmedTotalAmount() + "|"
-                + request.items().stream()
-                        .map(i -> i.productId() + ":" + i.quantity())
-                        .collect(Collectors.joining(","));
+        return placeStorefrontOrder(idempotencyKey, request, branchGuard.requireCustomerPrincipal());
+    }
 
-        return idempotencyExecutor.executeIdempotently(
+    private OrderDetailDto placeStorefrontOrder(
+            String idempotencyKey, PlaceOrderRequest request, FlowerChainPrincipal customer) {
+        return idempotencyExecutor.executeIdempotentlySerialized(
                 idempotencyKey,
                 "CUSTOMER:" + customer.actorId(),
-                "POST /api/v1/storefront/orders",
-                payloadSignature,
+                PLACE_ORDER_SCOPE,
+                placeOrderPayloadSignature(request),
                 OrderDetailDto.class,
                 () -> {
                     List<OrderItemInputDto> items = request.items().stream()
@@ -146,8 +172,28 @@ public class OrderController {
                             request.requestedSlotStart(),
                             request.requestedSlotEnd(),
                             request.confirmedTotalAmount(),
+                            request.confirmedProcessingBranchId(),
                             items);
                 });
+    }
+
+    static String placeOrderPayloadSignature(PlaceOrderRequest request) {
+        if (request.confirmedProcessingBranchId() == null) {
+            // Keep historical keys replayable for callers that did not confirm a processing branch.
+            return request.fulfilmentType() + "|"
+                    + request.pickupBranchId() + "|"
+                    + request.paymentMethod() + "|"
+                    + request.confirmedTotalAmount() + "|"
+                    + request.items().stream()
+                            .map(i -> i.productId() + ":" + i.quantity())
+                            .collect(Collectors.joining(","));
+        }
+        try {
+            return "confirmed-order-v1:" + CONFIRMED_ORDER_PAYLOAD_WRITER.writeValueAsString(request);
+        } catch (JsonProcessingException e) {
+            // Do not attach serializer exception details, which can include request data.
+            throw new IllegalStateException("Could not fingerprint the confirmed order request.");
+        }
     }
 
     @GetMapping("/api/v1/storefront/orders")

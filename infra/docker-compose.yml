@@ -1,0 +1,52 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: flowerchain-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-flowerchain}
+      POSTGRES_USER: ${POSTGRES_USER:-flowerchain}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+    ports:
+      - "5432:5432"
+    volumes:
+      - flowerchain_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-flowerchain} -d ${POSTGRES_DB:-flowerchain}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ../backend
+      dockerfile: ../infra/Dockerfile.backend
+    container_name: flowerchain-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-flowerchain}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-flowerchain}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+      FLOWERCHAIN_PAYMENT_WEBHOOK_SECRET: ${FLOWERCHAIN_PAYMENT_WEBHOOK_SECRET:-dev-only-placeholder-webhook-secret-change-in-env}
+    ports:
+      - "8080:8080"
+
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: ../infra/Dockerfile.frontend
+      args:
+        VITE_STOREFRONT_URL: "${VITE_STOREFRONT_URL:-}"
+        VITE_GOOGLE_ADS_ID: "${VITE_GOOGLE_ADS_ID:-}"
+        VITE_GOOGLE_ADS_CONVERSION_LABEL: "${VITE_GOOGLE_ADS_CONVERSION_LABEL:-}"
+        VITE_GOOGLE_ADS_CALL_CONVERSION_LABEL: "${VITE_GOOGLE_ADS_CALL_CONVERSION_LABEL:-}"
+        VITE_STOREFRONT_CONTACT_PHONE: "${VITE_STOREFRONT_CONTACT_PHONE:-}"
+    container_name: flowerchain-frontend
+    depends_on:
+      - backend
+    ports:
+      - "8081:80"
+
+volumes:
+  flowerchain_pgdata:

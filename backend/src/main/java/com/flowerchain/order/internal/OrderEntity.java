@@ -30,6 +30,9 @@ public class OrderEntity {
     @Column(name = "status", nullable = false, length = 32)
     private String status;
 
+    @Column(name = "payment_method", length = 32)
+    private String paymentMethod;
+
     @Column(name = "payment_status", nullable = false, length = 24)
     private String paymentStatus;
 
@@ -96,6 +99,7 @@ public class OrderEntity {
             UUID processingBranchId,
             String fulfilmentType,
             String status,
+            String paymentMethod,
             String paymentStatus,
             String currencyCode,
             BigDecimal itemsSubtotal,
@@ -119,6 +123,7 @@ public class OrderEntity {
         this.processingBranchId = processingBranchId;
         this.fulfilmentType = fulfilmentType;
         this.status = status;
+        this.paymentMethod = paymentMethod;
         this.paymentStatus = paymentStatus;
         this.currencyCode = currencyCode;
         this.itemsSubtotal = itemsSubtotal;
@@ -187,6 +192,10 @@ public class OrderEntity {
 
     public String getStatus() {
         return status;
+    }
+
+    public String getPaymentMethod() {
+        return paymentMethod;
     }
 
     public String getPaymentStatus() {

@@ -15,6 +15,6 @@ This folder holds the comprehensive P06 Database Design deliverables for FlowerC
    - Concurrency, deterministic lock ordering (`SELECT ... FOR UPDATE`), two-phase stock reservation (`available_stock` / `reserved_stock`), overselling prevention (`REQ-007`), and idempotency analysis (`REQ-010`).
 3. **[migration-plan.md](migration-plan.md):**
    - Flyway migration rules (`V<YYYYMMDDHHmm>__<short_description>.sql`, `ddl-auto=validate`, immutable merged migrations).
-   - Sequenced 8-migration execution plan (`V202611240100` to `V202611240800`, plus optional `V202611240900` for vouchers) and Testcontainers PostgreSQL 16 verification plan (`DEC-015`).
+   - Ten executable migrations (`V202611240100` to `V202612020100`, including document numbering and the order payment method) and the Testcontainers PostgreSQL 16 verification plan (`DEC-015`).
 
-Executable SQL migrations will be created in `backend/src/main/resources/db/migration/` in Phase 7 after owner approval.
+Executable SQL migrations live in `backend/src/main/resources/db/migration/`.

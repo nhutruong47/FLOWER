@@ -1,0 +1,65 @@
+.live-delivery {
+  display: grid;
+  gap: var(--space-lg);
+  max-width: 52rem;
+  margin-inline: auto;
+}
+
+.live-delivery-panel {
+  padding: clamp(1rem, 3vw, 2rem);
+  border: var(--rule-hair) solid var(--color-rule-2);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-elevated);
+}
+
+.live-delivery-panel h2 {
+  font-size: var(--text-xl);
+  margin-bottom: var(--space-sm);
+}
+
+.live-delivery-panel p {
+  margin-block: var(--space-xs);
+}
+
+.live-delivery-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-sm);
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
+}
+
+.live-delivery-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.live-delivery-products {
+  padding: 0;
+  list-style: none;
+}
+
+.live-delivery-products li {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr) minmax(7rem, 12rem);
+  gap: var(--space-sm);
+  padding-block: var(--space-sm);
+  border-top: var(--rule-hair) solid var(--color-rule);
+  overflow-wrap: anywhere;
+}
+
+.live-delivery-confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  margin-block: var(--space-sm);
+}
+
+.live-delivery-error {
+  color: var(--color-danger-ink);
+}

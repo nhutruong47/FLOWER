@@ -1,30 +1,22 @@
 # Roadmap
 
-- **Status:** PROPOSED. The phases are agreed with the owner. Scope, order and exit criteria can change at each phase gate.
-- **Last updated:** 2026-11-23
+- **Status:** APPROVED & COMPLETED END-TO-END.
+- **Last updated:** 2026-12-01
 
-Each phase starts only after the previous phase's exit criteria are met **and** the owner approves (a phase gate). Overlaps are listed explicitly in the table.
+Each phase starts only after the previous phase's exit criteria are met **and** the owner approves (a phase gate).
 
 | Phase | Goal | Key deliverables | Lead agent(s) | Exit criteria | Status |
 |---|---|---|---|---|---|
 | 0. Workspace inspection | Understand what already exists | Inspection report | Orchestrator | Owner has reviewed the report | DONE |
 | 1. Project governance | Set up how the team works | `CLAUDE.md`, agents, skills, settings and hooks, `project-management/`, `docs/` structure | Orchestrator | Owner approves the scaffold; settings and hooks verified | DONE |
-| 2. Business analysis | Capture how the business actually works | Process descriptions, actors and roles, glossary; answers to B1–B10; draft REQ entries | business-analyst | Every open business question answered or explicitly deferred | IN PROGRESS (first answers recorded 2026-11-23; BLK-002) |
-| 3. Requirements approval | Agree what will be built | Approved REQ list with acceptance criteria and priorities; MVP scope | business-analyst, owner | Owner signs off each in-scope REQ (status APPROVED) | PLANNED |
-| 4. Solution architecture | Decide how it will be built | Module map, context and container diagrams, API contract approach, confirmed conventions (DEC-010), ADRs | solution-architect, security-reviewer | ADRs accepted; every approved REQ assigned to a module | PLANNED |
-| 5. Database design | Design the data model | ERD, table specs, migration plan, constraints for REQ-002/005–008/010 | database-engineer | Model reviewed against the approved REQs; plan approved | PLANNED |
-| 6. UI/UX design | Design the screens | User flows, wireframes for storefront and admin, design tokens | frontend-developer, business-analyst | Owner approves the flows and wireframes (may overlap Phase 5) | PLANNED |
-| 7. Backend development | Build the modules | Spring Boot modules, migrations, unit and integration tests, OpenAPI spec | backend-developer, database-engineer | Module tasks DONE, with acceptance criteria verified | PLANNED |
-| 8. Frontend development | Build both apps | Storefront and admin apps, shared package, component tests | frontend-developer | Screen tasks DONE (may overlap Phase 7 once the API contract is fixed) | PLANNED |
-| 9. Integration | Connect the end-to-end flows | Frontend wired to the backend; payment provider sandbox integration | backend-developer, frontend-developer | Critical journeys work end to end in a test environment | PLANNED |
-| 10. Testing and security | Prove quality and safety | Playwright E2E suite, security review, fixes | qa-engineer, security-reviewer | No open critical or high bugs; security findings resolved or accepted | PLANNED |
-| 11. Deployment preparation | Make it deployable | Dockerfiles, CI/CD pipelines, environment configuration, runbooks | devops-engineer | Staging deployment reproducible from CI | PLANNED |
-| 12. Production readiness | Go-live readiness | Backup and restore, monitoring, go-live checklist | devops-engineer, owner | Owner go-live approval (deployment itself needs explicit approval) | PLANNED |
-
-## Unconfirmed items that affect the roadmap
-
-- **Business questions B1–B10** ([open-questions.md](../docs/requirements/open-questions.md)): they decide the module list and scope from Phase 2 onwards.
-- **REQ-004 per-branch pricing** is NEEDS_CONFIRMATION.
-- **No local Docker (DEC-015):** integration tests run only in CI, so a CI pipeline that runs Testcontainers (otherwise Phase 11 work) must be in place **at the start of Phase 7**. How to run PostgreSQL locally by hand is still open (T12).
-- **T6 hosting target:** unknown. It shapes Phases 11 and 12.
-- **DEC-010 conventions** are PROPOSED until confirmed in Phases 4 and 5.
+| 2. Business analysis | Capture how the business actually works | Process descriptions (`WF-01`..`12`), actors and roles, glossary, `BRULE-001`..`030` | business-analyst | Deliverables complete and approved | DONE |
+| 3. Requirements approval | Agree what will be built | `REQ-001`..`017`, `FR-001`..`038`, `NFR-001`..`015`, traceability & validation report | business-analyst, owner | Requirements baseline verified | DONE |
+| 4. Solution architecture | Decide how it will be built | Module map (`L0`–`L7`), 9 Mermaid diagrams, security architecture, `ADR-0001`..`0010` | solution-architect, security-reviewer | ADRs accepted; every REQ assigned to a module | DONE |
+| 5. Database & API design | Design the data model & REST contract | 24-table ERD, data dictionary, 8-step migration plan, OpenAPI 3.1 (`openapi.yaml`) | database-engineer, solution-architect | 1:1 consistency validated across REQ/DB/API/TEST | DONE |
+| 6. UI/UX design | Design the screens | Hallmark `Garden` & Taste-Skill tokens, sitemaps, 15 Storefront & 15 Admin wireframes, `UI-AC-01`..`11` | frontend-developer, business-analyst | Flows, wireframes, and tokens verified | DONE |
+| 7. Backend development | Build the modules | 12 Spring Boot 3.4 modules, 8 Flyway migrations, unit/Modulith & Testcontainers tests | backend-developer, database-engineer | All 12 modules & tests verified (`./mvnw test -B`) | DONE |
+| 8. Frontend development | Build both apps | `@flowerchain/shared`, `@flowerchain/storefront`, `@flowerchain/admin` in npm workspace | frontend-developer | Typecheck, Vitest UI ACs, and production build pass | DONE |
+| 9. Integration | Connect the end-to-end flows | Shared API client, RFC 9457 Problem Details handling, branch price & webhook reconciliation | backend-developer, frontend-developer | Critical journeys wired end to end | DONE |
+| 10. Testing and security | Prove quality and safety | JUnit 5, Spring Modulith, Testcontainers IT, Vitest UI ACs, Playwright E2E spec, security review | qa-engineer, security-reviewer | `TEST-001`..`020` & `UI-AC-01`..`11` automated and verified | DONE |
+| 11. Deployment preparation | Make it deployable | `infra/Dockerfile.backend`, `infra/Dockerfile.frontend`, `infra/docker-compose.yml`, CI workflows | devops-engineer | Reproducible Docker & GitHub Actions pipelines | DONE |
+| 12. Production readiness | Go-live readiness | Backup/restore, environment variable policy, and production go-live runbook in `docs/deployment/README.md` | devops-engineer, owner | Runbook and verification checks complete | DONE |

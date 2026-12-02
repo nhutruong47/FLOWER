@@ -38,11 +38,41 @@ public class IdempotencyService implements IdempotencyExecutor {
             String requestPayloadSignature,
             Class<T> responseType,
             Supplier<T> action) {
+        return execute(idempotencyKey, actorScope, endpointPattern, requestPayloadSignature, responseType, action, false);
+    }
+
+    @Override
+    @Transactional
+    public <T> T executeIdempotentlySerialized(
+            String idempotencyKey,
+            String actorScope,
+            String endpointPattern,
+            String requestPayloadSignature,
+            Class<T> responseType,
+            Supplier<T> action) {
+        return execute(idempotencyKey, actorScope, endpointPattern, requestPayloadSignature, responseType, action, true);
+    }
+
+    private <T> T execute(
+            String idempotencyKey,
+            String actorScope,
+            String endpointPattern,
+            String requestPayloadSignature,
+            Class<T> responseType,
+            Supplier<T> action,
+            boolean serializeInFlightRequests) {
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
             throw FlowerChainException.badRequest(
                     "IDEMPOTENCY_KEY_REQUIRED", "Header 'Idempotency-Key' is required.");
         }
         String trimmedKey = idempotencyKey.trim();
+        if (serializeInFlightRequests) {
+            // Claim the scope before reading it; the lock is released on commit or rollback.
+            String lockScope = "flowerchain:idempotency:v1:"
+                    + lengthPrefixed(actorScope) + lengthPrefixed(endpointPattern) + lengthPrefixed(trimmedKey);
+            long lockId = Long.parseUnsignedLong(sha256(lockScope).substring(0, 16), 16);
+            repository.lockInTransaction(lockId);
+        }
         String hash = sha256(requestPayloadSignature);
         Optional<IdempotencyRecordEntity> existing =
                 repository.findByIdempotencyKeyAndActorScopeAndEndpointPattern(
@@ -80,6 +110,10 @@ public class IdempotencyService implements IdempotencyExecutor {
         } catch (Exception e) {
             throw new IllegalStateException("Failed to serialize idempotent response", e);
         }
+    }
+
+    private static String lengthPrefixed(String value) {
+        return value.length() + ":" + value;
     }
 
     public static String sha256(String input) {

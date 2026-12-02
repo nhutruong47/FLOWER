@@ -231,6 +231,38 @@ paths:
         "401":
           $ref: "#/components/responses/ProblemUnauthorized"
 
+  /storefront/orders/cod:
+    post:
+      tags: [Storefront - Orders & Checkout]
+      summary: Place a live home-delivery order payable in cash at delivery (REQ-018)
+      description: Uses the same idempotency scope as order creation. A new branch or total requires a fresh quote and confirmation. Placement does not record cash collection.
+      operationId: placeStorefrontCodOrder
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKeyHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlaceCodOrderRequest"
+      responses:
+        "201":
+          description: Persisted CONFIRMED order with COD method and UNPAID payment status, or the original successful response for an idempotent retry.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetailResponse"
+        "400":
+          $ref: "#/components/responses/ProblemBadRequest"
+        "401":
+          $ref: "#/components/responses/ProblemUnauthorized"
+        "409":
+          $ref: "#/components/responses/ProblemConflict"
+        "422":
+          $ref: "#/components/responses/ProblemUnprocessableEntity"
+
   /storefront/orders/{orderId}:
     get:
       tags: [Storefront - Orders & Checkout]
@@ -1690,11 +1722,24 @@ components:
         confirmedTotalAmount:
           type: string
           description: "Customer-confirmed total from OrderQuoteResponse (protects against mid-checkout price surprises - B11)"
+        confirmedProcessingBranchId:
+          type: string
+          format: uuid
+          description: "Processing branch shown in the server quote. Required by the live COD endpoint, optional on legacy order creation. This is not a branch selection override. If allocation changes, the server returns 409 ORDER_BRANCH_MISMATCH even when the total has not changed."
         items:
           type: array
           minItems: 1
           items:
             $ref: "#/components/schemas/OrderItemInput"
+
+    PlaceCodOrderRequest:
+      allOf:
+        - $ref: "#/components/schemas/PlaceOrderRequest"
+        - type: object
+          required: [deliveryStreetAddress, deliveryDistrict, deliveryCity, deliveryLatitude, deliveryLongitude, confirmedProcessingBranchId]
+          properties:
+            fulfilmentType: { const: DELIVERY }
+            paymentMethod: { const: COD }
 
     OrderLineSnapshotResponse:
       type: object
@@ -1722,6 +1767,10 @@ components:
         paymentStatus:
           type: string
           enum: [UNPAID, PAID, PARTIALLY_REFUNDED, REFUNDED]
+        paymentMethod:
+          type: [string, 'null']
+          enum: [ONLINE_GATEWAY, COD, PAY_AT_PICKUP, null]
+          description: Declared method stored for newly placed orders; null or absent for legacy orders or replays that did not record the method.
         itemsSubtotal: { type: string }
         deliveryFee: { type: string }
         discountAmount: { type: string }
