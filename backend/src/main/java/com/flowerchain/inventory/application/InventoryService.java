@@ -358,7 +358,7 @@ public class InventoryService implements InventoryApi {
                     UUID.randomUUID(), receiptId, line.productId(), line.receivedQuantity(), now));
 
             BranchInventoryEntity inv = lockOrCreateInventoryRow(branchId, line.productId(), now);
-            inv.addAvailableStock(line.receivedQuantity(), now);
+            addReceivedStock(inv, line.receivedQuantity(), now);
             BranchInventoryEntity savedInv = inventoryRepository.save(inv);
 
             recordMovement(
@@ -629,7 +629,7 @@ public class InventoryService implements InventoryApi {
             if (input.quantity() > 0) {
                 BranchInventoryEntity targetInv =
                         lockOrCreateInventoryRow(transfer.getTargetBranchId(), line.getProductId(), now);
-                targetInv.addAvailableStock(input.quantity(), now);
+                addReceivedStock(targetInv, input.quantity(), now);
                 BranchInventoryEntity savedTargetInv = inventoryRepository.save(targetInv);
 
                 recordMovement(
@@ -723,6 +723,17 @@ public class InventoryService implements InventoryApi {
                         || reasonCodeFilter.equalsIgnoreCase(m.reasonCode()))
                 .toList();
         return PageResponse.of(filtered, page, size);
+    }
+
+    /** Adds inbound stock, rejecting a quantity that would overflow the row's stock counter (BUG-005). */
+    private static void addReceivedStock(BranchInventoryEntity inv, int quantity, Instant now) {
+        if (!inv.canAddAvailableStock(quantity)) {
+            throw FlowerChainException.badRequest(
+                    "QUANTITY_TOO_LARGE",
+                    "Received quantity " + quantity + " would take available stock for product "
+                            + inv.getProductId() + " above the supported maximum of " + Integer.MAX_VALUE + ".");
+        }
+        inv.addAvailableStock(quantity, now);
     }
 
     private BranchInventoryEntity lockOrCreateInventoryRow(UUID branchId, UUID productId, Instant now) {

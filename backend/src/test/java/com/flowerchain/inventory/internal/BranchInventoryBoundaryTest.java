@@ -6,7 +6,6 @@ import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 import java.time.Instant;
 import java.util.UUID;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -116,10 +115,20 @@ class BranchInventoryBoundaryTest {
     }
 
     @Test
-    @Disabled("BUG-005: addAvailableStock overflows int instead of rejecting the quantity; the fix depends on B23")
+    void test028_addingStockUpToExactlyTheIntegerMaximumIsAllowed() {
+        BranchInventoryEntity row = row(1, 0);
+
+        assertThat(row.canAddAvailableStock(Integer.MAX_VALUE - 1)).isTrue();
+        row.addAvailableStock(Integer.MAX_VALUE - 1, NOW);
+
+        assertStock(row, Integer.MAX_VALUE, 0);
+    }
+
+    @Test
     void test028_addingStockBeyondTheIntegerRangeIsRejected() {
         BranchInventoryEntity row = row(1, 0);
 
+        assertThat(row.canAddAvailableStock(Integer.MAX_VALUE)).isFalse();
         assertThatIllegalStateException().isThrownBy(() -> row.addAvailableStock(Integer.MAX_VALUE, NOW));
         assertStock(row, 1, 0);
     }

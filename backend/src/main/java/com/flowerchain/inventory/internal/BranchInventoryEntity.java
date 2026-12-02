@@ -60,8 +60,16 @@ public class BranchInventoryEntity {
         if (positiveDelta <= 0) {
             throw new IllegalArgumentException("Delta must be positive");
         }
+        if (!canAddAvailableStock(positiveDelta)) {
+            throw new IllegalStateException("Available stock would exceed the supported maximum");
+        }
         this.availableStock += positiveDelta;
         this.updatedAt = now;
+    }
+
+    /** False when adding {@code positiveDelta} would overflow the {@code int} stock counter (BUG-005). */
+    public boolean canAddAvailableStock(int positiveDelta) {
+        return positiveDelta <= Integer.MAX_VALUE - this.availableStock;
     }
 
     public void adjustAvailableStock(int delta, Instant now) {
