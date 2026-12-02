@@ -106,4 +106,14 @@ class ApiErrorShapeTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$", hasKey("detail")));
     }
+
+    @Test
+    void test039_otherSpringMvcErrorsKeepTheirOwn4xxStatus() throws Exception {
+        mvc.perform(post(REGISTER).contentType(MediaType.TEXT_PLAIN).content("hoa@example.test"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.status").value(415));
+        postJson("/api/v1/storefront/orders/not-a-uuid/cancel", "{\"reason\":\"Đổi ý\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
+    }
 }
