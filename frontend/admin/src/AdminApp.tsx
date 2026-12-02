@@ -142,6 +142,8 @@ export function MovementDeltaCell({ delta }: { delta: number }) {
 
 export function AdminApp() {
   const [section, setSection] = useState<AdminSection>("dashboard");
+  // Direction of the last page change, used by the 3D page transition (TASK-029). "none" = first render.
+  const [pageDirection, setPageDirection] = useState<"none" | "forward" | "back">("none");
   const [liveDeliveryOpen, setLiveDeliveryOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -306,6 +308,7 @@ export function AdminApp() {
       return;
     }
     shouldFocusHeading.current = true;
+    setPageDirection(route.indexOf(next) >= routeIndex ? "forward" : "back");
     setSection(next);
   }
 
@@ -595,6 +598,8 @@ export function AdminApp() {
       </aside>
 
       <main className="admin-main" id="admin-content" tabIndex={-1}>
+        {/* key={section} remounts the stage on every page change so the 3D entrance runs (TASK-029). */}
+        <div className="admin-page-stage" key={section} data-direction={pageDirection} data-testid="admin-page-stage">
         <div className="admin-page-heading">
           <div>
             <h1 ref={pageHeading} tabIndex={-1}>
@@ -1340,6 +1345,7 @@ export function AdminApp() {
             </div>
           </nav>
         )}
+        </div>
       </main>
     </div>
   );

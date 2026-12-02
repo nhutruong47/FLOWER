@@ -61,6 +61,7 @@ Every new task must specify:
 | TASK-026 | Storefront landing page: add the delivery steps and the live shop directory to the homepage (UI spec §2.1, screens 3 and 4) | Post-demo delivery | frontend-developer | IMPLEMENTED | TASK-015, TASK-019 |
 | TASK-027 | `run-local.bat` runs from one window with step-by-step progress, and opens one guide tab instead of 4 windows and 2 tabs | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-023, TASK-025 |
 | TASK-028 | Admin sidebar as a numbered step-by-step route (6 steps) instead of 15 separate tabs, with previous/next buttons | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-027 |
+| TASK-029 | 3D transitions in the admin app: pages swing in by direction, steps fold open, step numbers flip | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-028 |
 
 ## Details
 
@@ -405,3 +406,22 @@ Every new task must specify:
   - [x] Visual check: screenshots of the admin app taken with Playwright through installed Microsoft Edge, on the Overview and Stock steps.
 - **Test cases:** `frontend/tests/unit/admin-step-navigation.test.tsx` (UI only, no REQ). Command: `npx vitest run tests/unit/admin-step-navigation.test.tsx tests/unit/ui-acceptance.test.tsx` → 8 passed.
 - **Notes:** the full `npx vitest run` still shows the 4 unrelated failures recorded in TASK-023: `google-ads` ×3 and `live-delivery-order` ×1, on Node 26.
+
+### TASK-029: 3D transitions between admin pages
+- **Objective:** add the 3D component transitions the owner asked for ("CHƯA CÓ 3D CHUYỂN COMPONENT") to the step-by-step admin app.
+- **Scope:**
+  - Included, CSS only (no new dependency):
+    - the page area swings in with depth: from the right when moving forward along the route, from the left when going back;
+    - an opening step's pages fold down (`rotateX`);
+    - the current step number flips (`rotateY`);
+    - every effect is off under `prefers-reduced-motion`.
+  - Not included: the storefront; the Live delivery workspace.
+- **Dependencies:** TASK-028.
+- **Files affected:** `frontend/admin/src/AdminApp.tsx` (page direction state, `key`ed stage wrapper), `frontend/admin/src/admin.css`, `frontend/tests/unit/admin-step-navigation.test.tsx`.
+- **Acceptance criteria**
+  - [x] Direction is correct. Evidence: a new unit test checks `none` on the first page, `forward` for Next or a later step, and `back` for Previous or an earlier step. 9 admin UI tests passed.
+  - [x] No layout side effects. Depth uses `perspective()` inside the keyframes, not a `perspective` property on a parent, and the final keyframe is `transform: none`. Evidence: computed `transform` after the animation is `matrix(1, 0, 0, 1, 0, 0)`.
+  - [x] Visible in a real browser. Evidence: Playwright frames in Microsoft Edge at about 70 ms show the page entering from the right with depth.
+  - [x] Reduced motion turns every new animation off (explicit rules plus the global token rule).
+  - [x] `npm run typecheck` passes with 0 errors. The admin build passes.
+- **Test cases:** `frontend/tests/unit/admin-step-navigation.test.tsx` → 4 tests; with `ui-acceptance.test.tsx`, 9 passed.

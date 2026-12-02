@@ -2,6 +2,16 @@
 
 Newest entries first. Each entry gives the date, what was done (with task IDs), the evidence, and what's next.
 
+## 2026-12-02: 3D transitions in the admin app (TASK-029)
+
+- New 3D effects, CSS only, with no new library:
+  - pages swing in with depth, from the right going forward and from the left going back;
+  - an opening step's pages fold down;
+  - the current step number flips.
+- The effects are off under reduced motion and leave no transform behind.
+- Evidence: 9 admin UI tests passed, including the direction test; typecheck passed; build passed; frames captured in Edge.
+- Next: the owner tries the transitions. They can be stronger or calmer if wanted.
+
 ## 2026-12-02: Admin sidebar as a step-by-step route (TASK-028)
 
 - At the owner's request, the admin sidebar is now a numbered route of 6 steps instead of 15 separate tabs:

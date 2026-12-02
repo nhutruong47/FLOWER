@@ -325,6 +325,38 @@
   display: none;
 }
 
+/* 3D: an opening step's pages fold down like a card, and its number flips (TASK-029). */
+.admin-step-pages:not([hidden]) {
+  transform-origin: 50% 0;
+  animation: admin-step-fold-down 520ms cubic-bezier(0.16, 0.84, 0.3, 1) both;
+}
+
+.admin-step[data-state="current"] .admin-step-number {
+  animation: admin-step-number-flip 560ms var(--ease-out) both;
+}
+
+@keyframes admin-step-fold-down {
+  from {
+    opacity: 0;
+    transform: perspective(700px) rotateX(-75deg);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes admin-step-number-flip {
+  from {
+    transform: perspective(300px) rotateY(-180deg);
+  }
+
+  to {
+    transform: none;
+  }
+}
+
 .admin-step-pager {
   display: flex;
   flex-wrap: wrap;
@@ -475,6 +507,49 @@
   margin-inline: auto;
   padding: clamp(1.5rem, 4vw, 2.7rem) var(--admin-gutter) 3.25rem;
   scroll-margin-top: 5rem;
+}
+
+/*
+ * 3D page transition (TASK-029). The stage is remounted on every page change.
+ * Going forward the new page swings in from the right; going back it swings in from the left.
+ * Depth comes from perspective() inside the keyframes, not a perspective property on a parent, and the
+ * last keyframe is transform: none, so no containing block is left behind for fixed or sticky children.
+ */
+.admin-page-stage {
+  transform-origin: 50% 0;
+  backface-visibility: hidden;
+}
+
+.admin-page-stage[data-direction="forward"] {
+  animation: admin-stage-in-forward 700ms cubic-bezier(0.16, 0.84, 0.3, 1) both;
+}
+
+.admin-page-stage[data-direction="back"] {
+  animation: admin-stage-in-back 700ms cubic-bezier(0.16, 0.84, 0.3, 1) both;
+}
+
+@keyframes admin-stage-in-forward {
+  from {
+    opacity: 0;
+    transform: perspective(1400px) translate3d(90px, 0, -280px) rotateY(-26deg);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes admin-stage-in-back {
+  from {
+    opacity: 0;
+    transform: perspective(1400px) translate3d(-90px, 0, -280px) rotateY(26deg);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .admin-page-heading {
@@ -1013,4 +1088,7 @@
 @media (prefers-reduced-motion: reduce) {
   .admin-breakdown-track span { animation: none; }
   .admin-queue-link:hover svg { transform: none; }
+  .admin-page-stage[data-direction],
+  .admin-step-pages:not([hidden]),
+  .admin-step[data-state="current"] .admin-step-number { animation: none; }
 }

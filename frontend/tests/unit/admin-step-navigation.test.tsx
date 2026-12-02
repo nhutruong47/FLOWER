@@ -52,6 +52,25 @@ describe("Admin workbench step-by-step navigation (TASK-028)", () => {
     expect(screen.queryByTestId("admin-step-next")).not.toBeInTheDocument();
   });
 
+  it("marks each page change as forward or back for the 3D transition (TASK-029)", () => {
+    render(<AdminApp />);
+
+    // No entrance animation on the first page.
+    expect(screen.getByTestId("admin-page-stage")).toHaveAttribute("data-direction", "none");
+
+    fireEvent.click(screen.getByTestId("admin-step-next"));
+    expect(screen.getByTestId("admin-page-stage")).toHaveAttribute("data-direction", "forward");
+
+    fireEvent.click(screen.getByTestId("admin-step-previous"));
+    expect(screen.getByTestId("admin-page-stage")).toHaveAttribute("data-direction", "back");
+
+    // Jumping ahead to a later step is forward; jumping to an earlier one is back.
+    fireEvent.click(screen.getByTestId("admin-step-5"));
+    expect(screen.getByTestId("admin-page-stage")).toHaveAttribute("data-direction", "forward");
+    fireEvent.click(screen.getByTestId("admin-step-3"));
+    expect(screen.getByTestId("admin-page-stage")).toHaveAttribute("data-direction", "back");
+  });
+
   it("drops steps and pages the role cannot use, and renumbers the rest", () => {
     // Inventory staff: overview, branches, catalog and the stock pages only (REQ-011 scope is unchanged).
     const steps = visibleSteps(["dashboard", "catalog", "inventory", "goods-receipts", "spoilage", "transfers", "branches"]);
