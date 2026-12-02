@@ -222,7 +222,7 @@ class FlowerChainBaselineRulesUnitTest {
                 });
 
         verify(orderApi, never()).markOrderPaidByVerifiedWebhook(any(), any(), any());
-        verify(paymentRepo, never()).save(any());
+        verify(paymentRepo, never()).saveAndFlush(any());
         verify(webhookRepo, never()).saveAndFlush(any());
     }
 
@@ -347,7 +347,7 @@ class FlowerChainBaselineRulesUnitTest {
                 "sandbox-hmac", paymentService.computeHmacSignature(duplicatePayload), duplicatePayload);
 
         assertThat(ack.outcome()).isEqualTo("ALREADY_PROCESSED_IDEMPOTENT");
-        verify(paymentRepo, never()).save(any());
+        verify(paymentRepo, never()).saveAndFlush(any());
         verify(orderApi, never()).markOrderPaidByVerifiedWebhook(any(), any(), any());
 
         // No committed event or payment explains the violation: the error must not be hidden.
@@ -355,7 +355,7 @@ class FlowerChainBaselineRulesUnitTest {
         assertThatThrownBy(() -> paymentService.processWebhook(
                         "sandbox-hmac", paymentService.computeHmacSignature(otherPayload), otherPayload))
                 .isInstanceOf(DataIntegrityViolationException.class);
-        verify(paymentRepo, never()).save(any());
+        verify(paymentRepo, never()).saveAndFlush(any());
     }
 
     private static String webhookPayload(String eventId, String transactionId, UUID orderId) {

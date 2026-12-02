@@ -229,6 +229,17 @@ class FlowerChainPostgreSqlIT {
                 .andExpect(status().isForbidden())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.errorCode").value("AUTH_FORBIDDEN_ROLE"));
+        mockMvc.perform(put("/api/v1/admin/products/" + product.id())
+                        .header("Authorization", "Bearer " + branchAManagerAuth.accessToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"Edited By Branch\", \"status\": \"ACTIVE\"}"))
+                .andExpect(status().is4xxClientError());
+
+        assertThat(jdbcTemplate.queryForObject("SELECT name FROM products WHERE id = ?", String.class, product.id()))
+                .isEqualTo("Red Rose Luxury Bouquet");
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM products WHERE sku = 'FORBIDDEN-SKU'", Long.class))
+                .isZero();
     }
 
     @Test
@@ -245,13 +256,21 @@ class FlowerChainPostgreSqlIT {
         UUID actor = headOfficeAuth.staff().id();
         catalogService.upsertBranchPrice(branchA.id(), product.id(), new BigDecimal("480000.00"), true, actor);
 
+        UUID priceRowId = jdbcTemplate.queryForObject(
+                "SELECT id FROM branch_product_prices WHERE branch_id = ? AND product_id = ?",
+                UUID.class, branchA.id(), product.id());
+
         List<Map<String, Object>> entries = jdbcTemplate.queryForList(
-                "SELECT actor_id, old_values, new_values, created_at FROM audit_logs"
+                "SELECT actor_id, actor_type, target_entity_type, target_entity_id, old_values, new_values, created_at"
+                        + " FROM audit_logs"
                         + " WHERE category = 'PRICE_CHANGE' AND branch_id = ? AND new_values LIKE '%480000.00%'",
                 branchA.id());
         assertThat(entries).hasSize(1);
         Map<String, Object> entry = entries.get(0);
         assertThat(entry.get("actor_id")).isEqualTo(actor);
+        assertThat(entry.get("actor_type")).isEqualTo("STAFF");
+        assertThat(entry.get("target_entity_type")).isEqualTo("BRANCH_PRODUCT_PRICE");
+        assertThat(entry.get("target_entity_id")).as("the branch price row of this product").isEqualTo(priceRowId);
         assertThat(entry.get("created_at")).isNotNull();
         assertThat((String) entry.get("old_values")).contains("500000.00");
     }
@@ -378,6 +397,7 @@ class FlowerChainPostgreSqlIT {
             assertThat(movement.actorType()).as("actor type of %s", movement.reasonCode()).isNotBlank();
             assertThat(movement.createdAt()).as("time of %s", movement.reasonCode()).isNotNull();
             assertThat(movement.sourceDocumentType()).as("source type of %s", movement.reasonCode()).isNotBlank();
+            assertThat(movement.sourceDocumentId()).as("source document of %s", movement.reasonCode()).isNotNull();
             assertThat(movement.productId()).isEqualTo(product.id());
         });
         assertThat(movementsA).filteredOn(m -> m.reasonCode().startsWith("ORDER_"))
@@ -427,9 +447,7 @@ class FlowerChainPostgreSqlIT {
 
         assertThat(countFor("payments", order.id())).isEqualTo(1);
         assertThat(countFor("payment_webhook_events", order.id())).isEqualTo(1);
-        assertThat(jdbcTemplate.queryForObject(
-                        "SELECT payment_status FROM orders WHERE id = ?", String.class, order.id()))
-                .isEqualTo("PAID");
+        assertPaidExactlyOnce(order.id());
         assertThatThrownBy(() -> jdbcTemplate.update(
                         "INSERT INTO payment_webhook_events"
                                 + " (id, provider, provider_event_id, signature_verified, processing_outcome)"
@@ -475,6 +493,24 @@ class FlowerChainPostgreSqlIT {
 
         assertThat(countFor("payments", order.id())).isEqualTo(1);
         assertThat(countFor("payment_webhook_events", order.id())).isEqualTo(1);
+        assertPaidExactlyOnce(order.id());
+    }
+
+    /** The order became PAID through exactly one status transition and one audit entry. */
+    private void assertPaidExactlyOnce(UUID orderId) {
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT payment_status FROM orders WHERE id = ?", String.class, orderId))
+                .isEqualTo("PAID");
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM order_status_history WHERE order_id = ? AND actor_type = 'WEBHOOK'",
+                        Long.class, orderId))
+                .as("status transitions made by the webhook")
+                .isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM audit_logs WHERE action = 'ORDER_PAID_WEBHOOK' AND target_entity_id = ?",
+                        Long.class, orderId))
+                .as("ORDER_PAID_WEBHOOK audit entries")
+                .isEqualTo(1);
     }
 
     @Test
@@ -496,6 +532,21 @@ class FlowerChainPostgreSqlIT {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         assertThat(transfers).doesNotContain(transferBC.toString());
+
+        int stockBBefore = inventoryService.getAvailableStock(branchB.id(), product.id());
+        String transferStatusBefore = jdbcTemplate.queryForObject(
+                "SELECT status FROM stock_transfers WHERE id = ?", String.class, transferBC);
+        int dispatchStatus = mockMvc.perform(post("/api/v1/admin/stock-transfers/" + transferBC + "/dispatch")
+                        .header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"lines\": [{\"productId\": \"%s\", \"dispatchedQuantity\": 1}]}"
+                                .formatted(product.id())))
+                .andReturn().getResponse().getStatus();
+        assertThat(dispatchStatus).as("Branch A staff dispatching a Branch B transfer").isIn(403, 404);
+        assertThat(inventoryService.getAvailableStock(branchB.id(), product.id())).isEqualTo(stockBBefore);
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT status FROM stock_transfers WHERE id = ?", String.class, transferBC))
+                .isEqualTo(transferStatusBefore);
 
         int orderStatus = mockMvc.perform(get("/api/v1/admin/orders/" + orderB.id()).header("Authorization", token))
                 .andReturn().getResponse().getStatus();
@@ -549,6 +600,16 @@ class FlowerChainPostgreSqlIT {
                                 """.formatted(product.id())))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode").value("BRANCH_ACCESS_DENIED"));
+
+        // Delivery checkout: the server selects the branch (only Branch B has stock) and refuses a client
+        // that confirms another one. It rejects the forged branch rather than silently overriding it.
+        performCodCheckout("Bearer " + customerAAuth.accessToken(), "test-014-" + UUID.randomUUID(),
+                        codCheckoutBody(branchC.id()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("ORDER_BRANCH_MISMATCH"));
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM orders WHERE customer_id = ?", Long.class, customerAAuth.customer().id()))
+                .isZero();
 
         assertThat(inventoryService.getAvailableStock(branchB.id(), product.id())).isEqualTo(2);
         assertThat(jdbcTemplate.queryForObject(

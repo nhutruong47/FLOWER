@@ -198,7 +198,8 @@ public class PaymentService implements PaymentApi {
                 ? payload.currencyCode().trim().toUpperCase(Locale.ROOT)
                 : order.currencyCode();
 
-        paymentRepository.save(new PaymentEntity(
+        // Flushed so that a duplicate transaction ID fails here and is acknowledged by processWebhook (BUG-006).
+        paymentRepository.saveAndFlush(new PaymentEntity(
                 paymentId,
                 order.orderId(),
                 provider,
