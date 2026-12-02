@@ -18,6 +18,7 @@ import com.flowerchain.customer.application.CustomerService;
 import com.flowerchain.customer.application.CustomerService.CustomerAuthResult;
 import com.flowerchain.identity.application.IdentityService;
 import com.flowerchain.identity.application.IdentityService.StaffAuthResult;
+import com.flowerchain.inventory.api.InventoryApi.InventoryMovementDto;
 import com.flowerchain.inventory.application.InventoryService;
 import com.flowerchain.inventory.application.InventoryService.GoodsReceiptLineInput;
 import com.flowerchain.inventory.application.InventoryService.StockTransferLineInput;
@@ -29,6 +30,7 @@ import com.flowerchain.shared.api.FlowerChainException;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -48,6 +50,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -170,14 +173,47 @@ class FlowerChainPostgreSqlIT {
                 branchB.id(), product.id(), new BigDecimal("550000.00"), true, headOfficeAuth.staff().id());
     }
 
-    @Test
-    void test001_test002_test003_test006_test007_orderSnapshotImmutabilityAndCentralCatalogGuards() throws Exception {
-        // TEST-001: Public branches directory lists active branches
-        mockMvc.perform(get("/api/v1/storefront/branches"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.id == '" + branchA.id() + "')]").exists());
+    // One method per TEST case; each asserts every part of its scenario in TEST_CASES.md (TASK-023,
+    // test strategy P1/A3).
 
-        // TEST-003: Branch-scoped staff attempting to create central catalog product is denied with 403
+    @Test
+    void test001_inactiveBranchLeavesTheDirectoryAndRejectsNewOrders() throws Exception {
+        assertThat(storefrontBranches()).contains(branchA.id().toString(), branchB.id().toString());
+        receive(branchB.id(), 1);
+
+        setStatus(branchB, "INACTIVE");
+
+        assertThat(storefrontBranches()).contains(branchA.id().toString()).doesNotContain(branchB.id().toString());
+        assertThatThrownBy(() -> placePickupOrder(customerAAuth, branchB.id(), "PAY_AT_PICKUP", 1, "550000.00"))
+                .isInstanceOfSatisfying(FlowerChainException.class,
+                        ex -> assertThat(ex.getErrorCode()).isEqualTo("BRANCH_INACTIVE"));
+        assertThat(inventoryService.getAvailableStock(branchB.id(), product.id())).isEqualTo(1);
+    }
+
+    @Test
+    void test002_inventoryRowsMustBelongToAnExistingBranch() {
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT is_nullable FROM information_schema.columns"
+                                + " WHERE table_name = 'branch_inventories' AND column_name = 'branch_id'",
+                        String.class))
+                .isEqualTo("NO");
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                        "INSERT INTO branch_inventories (id, branch_id, product_id) VALUES (?, NULL, ?)",
+                        UUID.randomUUID(), product.id()))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                        "INSERT INTO branch_inventories (id, branch_id, product_id) VALUES (?, ?, ?)",
+                        UUID.randomUUID(), UUID.randomUUID(), product.id()))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM branch_inventories bi"
+                                + " WHERE NOT EXISTS (SELECT 1 FROM branches b WHERE b.id = bi.branch_id)",
+                        Long.class))
+                .isZero();
+    }
+
+    @Test
+    void test003_branchStaffCannotCreateCentralCatalogProducts() throws Exception {
         mockMvc.perform(post("/api/v1/admin/products")
                         .header("Authorization", "Bearer " + branchAManagerAuth.accessToken())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -193,121 +229,496 @@ class FlowerChainPostgreSqlIT {
                 .andExpect(status().isForbidden())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.errorCode").value("AUTH_FORBIDDEN_ROLE"));
-
-        // Seed 5 units at Branch A (TEST-002)
-        inventoryService.recordGoodsReceipt(
-                branchA.id(),
-                "Da Lat Rose Farm",
-                "PO-101",
-                "Initial stock",
-                List.of(new GoodsReceiptLineInput(product.id(), 5)),
-                headOfficeAuth.staff().id());
-
-        // Place order at Branch A for 2 units at 500000.00 VND each (TEST-006, TEST-007)
-        OrderDetailDto placedOrder = orderService.placeOrder(
-                customerAAuth.customer().id(),
-                "PICKUP",
-                branchA.id(),
-                "PAY_AT_PICKUP",
-                "Nguyen Lan",
-                "0911000001",
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                "1000000.00",
-                List.of(new OrderItemInputDto(product.id(), 2)));
-
-        assertThat(placedOrder.processingBranchId()).isEqualTo(branchA.id());
-
-        // Change product name in central catalog and update Branch A price to 750000.00
-        catalogService.updateProductDetails(product.id(), "Renamed Rose Bouquet", "Updated desc", "ACTIVE");
-        catalogService.upsertBranchPrice(
-                branchA.id(), product.id(), new BigDecimal("750000.00"), true, headOfficeAuth.staff().id());
-
-        // TEST-007: Verify historical order preserves original name, SKU, and price snapshot (500000.00)
-        OrderDetailDto loadedOrder =
-                orderService.getCustomerOrderOrThrow404(customerAAuth.customer().id(), placedOrder.id());
-        assertThat(loadedOrder.lines()).hasSize(1);
-        assertThat(loadedOrder.lines().get(0).productNameSnapshot()).isEqualTo("Red Rose Luxury Bouquet");
-        assertThat(loadedOrder.lines().get(0).unitPriceSnapshot()).isEqualTo("500000.00");
-        assertThat(loadedOrder.lines().get(0).lineTotalSnapshot()).isEqualTo("1000000.00");
-        assertThat(loadedOrder.totalAmount()).isEqualTo("1000000.00");
     }
 
     @Test
-    void test008_and_test009_concurrentCheckoutNeverMakesStockNegativeAndCheckConstraintEnforced() throws Exception {
-        // Seed exactly 1 unit at Branch A
-        inventoryService.recordGoodsReceipt(
-                branchA.id(),
-                "Da Lat Farm",
-                "PO-LAST-UNIT",
-                "Single unit stock",
-                List.of(new GoodsReceiptLineInput(product.id(), 1)),
-                headOfficeAuth.staff().id());
+    void test004_changingOneBranchPriceLeavesOtherBranchesUnchanged() {
+        catalogService.upsertBranchPrice(
+                branchA.id(), product.id(), new BigDecimal("480000.00"), true, headOfficeAuth.staff().id());
 
-        // TEST-008: Fire 10 concurrent order placement requests for the last 1 unit at Branch A
+        assertThat(branchPrice(branchA.id())).isEqualByComparingTo("480000.00");
+        assertThat(branchPrice(branchB.id())).isEqualByComparingTo("550000.00");
+    }
+
+    @Test
+    void test005_priceChangeWritesAPriceAuditEntry() {
+        UUID actor = headOfficeAuth.staff().id();
+        catalogService.upsertBranchPrice(branchA.id(), product.id(), new BigDecimal("480000.00"), true, actor);
+
+        List<Map<String, Object>> entries = jdbcTemplate.queryForList(
+                "SELECT actor_id, old_values, new_values, created_at FROM audit_logs"
+                        + " WHERE category = 'PRICE_CHANGE' AND branch_id = ? AND new_values LIKE '%480000.00%'",
+                branchA.id());
+        assertThat(entries).hasSize(1);
+        Map<String, Object> entry = entries.get(0);
+        assertThat(entry.get("actor_id")).isEqualTo(actor);
+        assertThat(entry.get("created_at")).isNotNull();
+        assertThat((String) entry.get("old_values")).contains("500000.00");
+    }
+
+    @Test
+    void test006_everyOrderHasAnExistingProcessingBranch() {
+        receive(branchA.id(), 1);
+        OrderDetailDto order = placePickupOrder(customerAAuth, branchA.id(), "PAY_AT_PICKUP", 1, "500000.00");
+
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT processing_branch_id FROM orders WHERE id = ?", UUID.class, order.id()))
+                .isEqualTo(branchA.id());
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                        "UPDATE orders SET processing_branch_id = NULL WHERE id = ?", order.id()))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                        "UPDATE orders SET processing_branch_id = ? WHERE id = ?", UUID.randomUUID(), order.id()))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void test007_orderKeepsNameSkuAndPriceSnapshotsAfterCatalogChanges() {
+        receive(branchA.id(), 5);
+        OrderDetailDto placed = placePickupOrder(customerAAuth, branchA.id(), "PAY_AT_PICKUP", 2, "1000000.00");
+
+        catalogService.updateProductDetails(product.id(), "Renamed Rose Bouquet", "Updated desc", "ACTIVE");
+        jdbcTemplate.update("UPDATE products SET sku = ? WHERE id = ?", product.sku() + "-NEW", product.id());
+        catalogService.upsertBranchPrice(
+                branchA.id(), product.id(), new BigDecimal("750000.00"), true, headOfficeAuth.staff().id());
+
+        OrderDetailDto loaded = orderService.getCustomerOrderOrThrow404(customerAAuth.customer().id(), placed.id());
+        assertThat(loaded.lines()).hasSize(1);
+        assertThat(loaded.lines().get(0).productNameSnapshot()).isEqualTo("Red Rose Luxury Bouquet");
+        assertThat(loaded.lines().get(0).skuSnapshot()).isEqualTo(product.sku());
+        assertThat(loaded.lines().get(0).unitPriceSnapshot()).isEqualTo("500000.00");
+        assertThat(loaded.lines().get(0).lineTotalSnapshot()).isEqualTo("1000000.00");
+        assertThat(loaded.totalAmount()).isEqualTo("1000000.00");
+    }
+
+    @Test
+    void test008_concurrentOrdersForTheLastUnitNeverMakeStockNegative() throws Exception {
+        receive(branchA.id(), 1);
         int threads = 10;
         ExecutorService pool = Executors.newFixedThreadPool(threads);
-        CountDownLatch readyLatch = new CountDownLatch(threads);
-        CountDownLatch startLatch = new CountDownLatch(1);
-        AtomicInteger successCount = new AtomicInteger(0);
-        AtomicInteger conflictCount = new AtomicInteger(0);
-
-        List<Callable<Void>> tasks = new ArrayList<>();
-        for (int i = 0; i < threads; i++) {
-            tasks.add(() -> {
-                readyLatch.countDown();
-                startLatch.await();
-                try {
-                    orderService.placeOrder(
-                            customerAAuth.customer().id(),
-                            "PICKUP",
-                            branchA.id(),
-                            "PAY_AT_PICKUP",
-                            "Nguyen Lan",
-                            "0911000001",
-                            null,
-                            null,
-                            null,
-                            null,
-                            null,
-                            null,
-                            null,
-                            "500000.00",
-                            List.of(new OrderItemInputDto(product.id(), 1)));
-                    successCount.incrementAndGet();
-                } catch (Exception ex) {
-                    conflictCount.incrementAndGet();
-                }
-                return null;
-            });
+        CountDownLatch ready = new CountDownLatch(threads);
+        CountDownLatch start = new CountDownLatch(1);
+        AtomicInteger successes = new AtomicInteger();
+        AtomicInteger failures = new AtomicInteger();
+        List<Future<?>> futures = new ArrayList<>();
+        try {
+            for (int i = 0; i < threads; i++) {
+                futures.add(pool.submit(() -> {
+                    ready.countDown();
+                    start.await();
+                    try {
+                        placePickupOrder(customerAAuth, branchA.id(), "PAY_AT_PICKUP", 1, "500000.00");
+                        successes.incrementAndGet();
+                    } catch (Exception ex) {
+                        failures.incrementAndGet();
+                    }
+                    return null;
+                }));
+            }
+            assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+            for (Future<?> future : futures) {
+                future.get(30, TimeUnit.SECONDS);
+            }
+        } finally {
+            pool.shutdownNow();
         }
 
-        List<Future<Void>> futures = new ArrayList<>();
-        for (Callable<Void> task : tasks) {
-            futures.add(pool.submit(task));
-        }
-        readyLatch.await();
-        startLatch.countDown();
-        for (Future<Void> f : futures) {
-            f.get();
-        }
-        pool.shutdown();
+        assertThat(successes.get()).isEqualTo(1);
+        assertThat(failures.get()).isEqualTo(9);
+        assertThat(inventoryService.getAvailableStock(branchA.id(), product.id())).isZero();
+    }
 
-        assertThat(successCount.get()).isEqualTo(1);
-        assertThat(conflictCount.get()).isEqualTo(9);
-        assertThat(inventoryService.getAvailableStock(branchA.id(), product.id())).isEqualTo(0);
+    @Test
+    void test009_databaseRejectsNegativeAvailableStock() {
+        receive(branchA.id(), 1);
 
-        // TEST-009: Direct SQL attempt to set available_stock = -1 is rejected by PostgreSQL CHECK constraint
         assertThatThrownBy(() -> jdbcTemplate.update(
                         "UPDATE branch_inventories SET available_stock = -1 WHERE branch_id = ? AND product_id = ?",
-                        branchA.id(),
-                        product.id()))
-                .isInstanceOf(DataIntegrityViolationException.class);
+                        branchA.id(), product.id()))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("chk_branch_inventories_available_non_negative");
+    }
+
+    @Test
+    void test010_everyStockChangeWritesACompleteAuditRow() {
+        UUID manager = branchAManagerAuth.staff().id();
+        UUID actor = headOfficeAuth.staff().id();
+        inventoryService.recordGoodsReceipt(
+                branchA.id(), "Da Lat Farm", "PO-200", "Receipt +10",
+                List.of(new GoodsReceiptLineInput(product.id(), 10)), manager);
+        OrderDetailDto order = placePickupOrder(customerAAuth, branchA.id(), "PAY_AT_PICKUP", 2, "1000000.00");
+        orderService.cancelCustomerOrder(customerAAuth.customer().id(), order.id(), "Changed my mind");
+        inventoryService.recordStockAdjustment(branchA.id(), product.id(), "SPOILAGE", -1, "1 wilted bouquet", manager);
+        var lines = List.of(new StockTransferLineInput(product.id(), 3, null));
+        UUID transferId = inventoryService.createStockTransfer(branchA.id(), branchB.id(), null, lines, actor).id();
+        inventoryService.dispatchStockTransfer(transferId, null, lines, actor, true, Set.of());
+        inventoryService.receiveStockTransfer(transferId, null, lines, actor, true, Set.of());
+
+        assertThat(inventoryService.getAvailableStock(branchA.id(), product.id())).isEqualTo(6);
+        assertThat(inventoryService.getAvailableStock(branchB.id(), product.id())).isEqualTo(3);
+
+        List<InventoryMovementDto> movementsA = movements(branchA.id());
+        List<InventoryMovementDto> movementsB = movements(branchB.id());
+        assertThat(movementsA)
+                .extracting(InventoryMovementDto::reasonCode, InventoryMovementDto::quantityDelta)
+                .containsExactlyInAnyOrder(
+                        org.assertj.core.groups.Tuple.tuple("GOODS_RECEIPT", 10),
+                        org.assertj.core.groups.Tuple.tuple("ORDER_RESERVED", -2),
+                        org.assertj.core.groups.Tuple.tuple("ORDER_RELEASED", 2),
+                        org.assertj.core.groups.Tuple.tuple("SPOILAGE", -1),
+                        org.assertj.core.groups.Tuple.tuple("TRANSFER_OUT", -3));
+        assertThat(movementsB)
+                .extracting(InventoryMovementDto::reasonCode, InventoryMovementDto::quantityDelta)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("TRANSFER_IN", 3));
+        List<InventoryMovementDto> all = new ArrayList<>(movementsA);
+        all.addAll(movementsB);
+        assertThat(all).allSatisfy(movement -> {
+            assertThat(movement.actorId()).as("actor of %s", movement.reasonCode()).isNotNull();
+            assertThat(movement.actorType()).as("actor type of %s", movement.reasonCode()).isNotBlank();
+            assertThat(movement.createdAt()).as("time of %s", movement.reasonCode()).isNotNull();
+            assertThat(movement.sourceDocumentType()).as("source type of %s", movement.reasonCode()).isNotBlank();
+            assertThat(movement.productId()).isEqualTo(product.id());
+        });
+        assertThat(movementsA).filteredOn(m -> m.reasonCode().startsWith("ORDER_"))
+                .extracting(InventoryMovementDto::sourceDocumentId).containsOnly(order.id());
+        assertThat(all).filteredOn(m -> m.reasonCode().startsWith("TRANSFER_"))
+                .extracting(InventoryMovementDto::sourceDocumentId).containsOnly(transferId);
+        assertThat(movementsA).filteredOn(m -> m.reasonCode().equals("SPOILAGE"))
+                .singleElement().satisfies(m -> {
+                    assertThat(m.actorId()).isEqualTo(manager);
+                    assertThat(m.note()).isEqualTo("1 wilted bouquet");
+                });
+    }
+
+    @Test
+    void test011_forgedOrMissingWebhookSignatureLeavesTheOrderUnpaid() throws Exception {
+        receive(branchA.id(), 2);
+        OrderDetailDto order = placePickupOrder(customerAAuth, branchA.id(), "ONLINE_GATEWAY", 2, "1000000.00");
+        String payload = webhookPayload("evt_forged_" + order.id(), "txn_forged_" + order.id(), order.id());
+
+        postWebhook("sha256=deadbeef", payload)
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.errorCode").value("WEBHOOK_SIGNATURE_INVALID"));
+        postWebhook(null, payload)
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.errorCode").value("WEBHOOK_SIGNATURE_INVALID"));
+
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT payment_status FROM orders WHERE id = ?", String.class, order.id()))
+                .isEqualTo("UNPAID");
+        assertThat(countFor("payments", order.id())).isZero();
+        assertThat(countFor("payment_webhook_events", order.id())).isZero();
+    }
+
+    @Test
+    void test012_duplicateWebhookIsRecordedOnceAndBlockedByTheUniqueConstraint() throws Exception {
+        receive(branchA.id(), 2);
+        OrderDetailDto order = placePickupOrder(customerAAuth, branchA.id(), "ONLINE_GATEWAY", 2, "1000000.00");
+        String eventId = "evt_seq_" + order.id();
+        String payload = webhookPayload(eventId, "txn_seq_" + order.id(), order.id());
+        String signature = paymentService.computeHmacSignature(payload);
+
+        postWebhook(signature, payload).andExpect(status().isOk()).andExpect(jsonPath("$.outcome").value("PROCESSED"));
+        postWebhook(signature, payload)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.outcome").value("ALREADY_PROCESSED_IDEMPOTENT"));
+
+        assertThat(countFor("payments", order.id())).isEqualTo(1);
+        assertThat(countFor("payment_webhook_events", order.id())).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT payment_status FROM orders WHERE id = ?", String.class, order.id()))
+                .isEqualTo("PAID");
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                        "INSERT INTO payment_webhook_events"
+                                + " (id, provider, provider_event_id, signature_verified, processing_outcome)"
+                                + " VALUES (?, 'sandbox-hmac', ?, true, 'PROCESSED')",
+                        UUID.randomUUID(), eventId))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("uq_payment_webhook_provider_event_id");
+    }
+
+    @Test
+    void test012_concurrentDuplicateWebhooksAreProcessedOnceAndAllAcknowledged() throws Exception {
+        receive(branchA.id(), 2);
+        OrderDetailDto order = placePickupOrder(customerAAuth, branchA.id(), "ONLINE_GATEWAY", 2, "1000000.00");
+        String payload = webhookPayload("evt_conc_" + order.id(), "txn_conc_" + order.id(), order.id());
+        String signature = paymentService.computeHmacSignature(payload);
+
+        int deliveries = 6;
+        ExecutorService pool = Executors.newFixedThreadPool(deliveries);
+        CountDownLatch ready = new CountDownLatch(deliveries);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<String>> results = new ArrayList<>();
+        try {
+            for (int i = 0; i < deliveries; i++) {
+                results.add(pool.submit(() -> {
+                    ready.countDown();
+                    start.await();
+                    var response = postWebhook(signature, payload).andReturn().getResponse();
+                    return response.getStatus() + " " + response.getContentAsString();
+                }));
+            }
+            assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+            List<String> outcomes = new ArrayList<>();
+            for (Future<String> result : results) {
+                outcomes.add(result.get(30, TimeUnit.SECONDS));
+            }
+            assertThat(outcomes).as("every delivery is acknowledged with 200").allMatch(o -> o.startsWith("200 "));
+            assertThat(outcomes).filteredOn(o -> o.contains("\"PROCESSED\"")).hasSize(1);
+            assertThat(outcomes).filteredOn(o -> o.contains("ALREADY_PROCESSED_IDEMPOTENT")).hasSize(deliveries - 1);
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertThat(countFor("payments", order.id())).isEqualTo(1);
+        assertThat(countFor("payment_webhook_events", order.id())).isEqualTo(1);
+    }
+
+    @Test
+    void test013_branchStaffSeeAndOpenOnlyTheirOwnBranchRecords() throws Exception {
+        BranchDto branchC = createBranch("C");
+        receive(branchA.id(), 1);
+        receive(branchB.id(), 2);
+        OrderDetailDto orderA = placePickupOrder(customerAAuth, branchA.id(), "PAY_AT_PICKUP", 1, "500000.00");
+        OrderDetailDto orderB = placePickupOrder(customerBAuth, branchB.id(), "PAY_AT_PICKUP", 1, "550000.00");
+        UUID transferBC = inventoryService.createStockTransfer(branchB.id(), branchC.id(), null,
+                List.of(new StockTransferLineInput(product.id(), 1, null)), headOfficeAuth.staff().id()).id();
+        String token = "Bearer " + branchAManagerAuth.accessToken();
+
+        String orders = mockMvc.perform(get("/api/v1/admin/orders").header("Authorization", token))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(orders).contains(orderA.id().toString()).doesNotContain(orderB.id().toString());
+        String transfers = mockMvc.perform(get("/api/v1/admin/stock-transfers").header("Authorization", token))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(transfers).doesNotContain(transferBC.toString());
+
+        int orderStatus = mockMvc.perform(get("/api/v1/admin/orders/" + orderB.id()).header("Authorization", token))
+                .andReturn().getResponse().getStatus();
+        assertThat(orderStatus).isIn(403, 404);
+        mockMvc.perform(get("/api/v1/admin/branches/" + branchB.id() + "/inventory").header("Authorization", token))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("BRANCH_ACCESS_DENIED"));
+        mockMvc.perform(put("/api/v1/admin/branches/" + branchB.id() + "/prices/" + product.id())
+                        .header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"unitPrice\": \"400000.00\", \"isSellable\": true}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("BRANCH_ACCESS_DENIED"));
+        assertThat(branchPrice(branchB.id())).isEqualByComparingTo("550000.00");
+    }
+
+    @Test
+    void test014_forgedBranchIdInQueryOrBodyIsRejected() throws Exception {
+        BranchDto branchC = createBranch("C");
+        receive(branchB.id(), 2);
+        String token = "Bearer " + branchAManagerAuth.accessToken();
+
+        mockMvc.perform(get("/api/v1/admin/orders").param("branchId", branchB.id().toString())
+                        .header("Authorization", token))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("BRANCH_ACCESS_DENIED"));
+        mockMvc.perform(get("/api/v1/admin/stock-transfers").param("branchId", branchB.id().toString())
+                        .header("Authorization", token))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("BRANCH_ACCESS_DENIED"));
+        mockMvc.perform(post("/api/v1/admin/stock-transfers")
+                        .header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "sourceBranchId": "%s",
+                                  "targetBranchId": "%s",
+                                  "lines": [{"productId": "%s", "requestedQuantity": 1}]
+                                }
+                                """.formatted(branchB.id(), branchC.id(), product.id())))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("BRANCH_ACCESS_DENIED"));
+        mockMvc.perform(post("/api/v1/admin/branches/" + branchB.id() + "/goods-receipts")
+                        .header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "supplierName": "Forged Supplier",
+                                  "lines": [{"productId": "%s", "receivedQuantity": 5}]
+                                }
+                                """.formatted(product.id())))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value("BRANCH_ACCESS_DENIED"));
+
+        assertThat(inventoryService.getAvailableStock(branchB.id(), product.id())).isEqualTo(2);
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM stock_transfers WHERE source_branch_id = ? AND target_branch_id = ?",
+                        Long.class, branchB.id(), branchC.id()))
+                .isZero();
+    }
+
+    @Test
+    void test016_deliveryGoesToTheNearestBranchThatHasStock() throws Exception {
+        String token = "Bearer " + customerAAuth.accessToken();
+        receive(branchA.id(), 1);
+        receive(branchB.id(), 1);
+
+        quoteDelivery(token).andExpect(status().isOk())
+                .andExpect(jsonPath("$.processingBranchId").value(branchA.id().toString()));
+
+        inventoryService.recordStockAdjustment(
+                branchA.id(), product.id(), "SPOILAGE", -1, "Nearest branch sold out", headOfficeAuth.staff().id());
+
+        quoteDelivery(token).andExpect(status().isOk())
+                .andExpect(jsonPath("$.processingBranchId").value(branchB.id().toString()));
+    }
+
+    @Test
+    void test017_deliveryIsRejectedCleanlyWhenNoBranchHasStock() throws Exception {
+        String token = "Bearer " + customerAAuth.accessToken();
+
+        quoteDelivery(token)
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.errorCode").value("INVENTORY_INSUFFICIENT_STOCK"));
+        performCodCheckout(token, "test-017-" + UUID.randomUUID(), codCheckoutBody(branchA.id()))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM orders WHERE customer_id = ?", Long.class, customerAAuth.customer().id()))
+                .isZero();
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM inventory_movements WHERE product_id = ?", Long.class, product.id()))
+                .isZero();
+    }
+
+    @Test
+    void test018_transferMovesStockBetweenBranchesWithPairedAuditRows() {
+        UUID actor = headOfficeAuth.staff().id();
+        receive(branchA.id(), 10);
+        receive(branchB.id(), 2);
+        var lines = List.of(new StockTransferLineInput(product.id(), 4, null));
+        UUID transferId = inventoryService.createStockTransfer(branchA.id(), branchB.id(), null, lines, actor).id();
+        inventoryService.dispatchStockTransfer(transferId, null, lines, actor, true, Set.of());
+        inventoryService.receiveStockTransfer(transferId, null, lines, actor, true, Set.of());
+
+        assertThat(inventoryService.getAvailableStock(branchA.id(), product.id())).isEqualTo(6);
+        assertThat(inventoryService.getAvailableStock(branchB.id(), product.id())).isEqualTo(6);
+        assertThat(movements(branchA.id())).filteredOn(m -> transferId.equals(m.sourceDocumentId()))
+                .extracting(InventoryMovementDto::reasonCode, InventoryMovementDto::quantityDelta)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("TRANSFER_OUT", -4));
+        assertThat(movements(branchB.id())).filteredOn(m -> transferId.equals(m.sourceDocumentId()))
+                .extracting(InventoryMovementDto::reasonCode, InventoryMovementDto::quantityDelta)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("TRANSFER_IN", 4));
+
+        var tooMany = List.of(new StockTransferLineInput(product.id(), 7, null));
+        assertThatThrownBy(() -> {
+                    UUID id = inventoryService.createStockTransfer(branchA.id(), branchB.id(), null, tooMany, actor).id();
+                    inventoryService.dispatchStockTransfer(id, null, tooMany, actor, true, Set.of());
+                })
+                .isInstanceOf(FlowerChainException.class);
+        assertThat(inventoryService.getAvailableStock(branchA.id(), product.id())).isEqualTo(6);
+    }
+
+    @Test
+    void test020_customerCannotReadAnotherCustomersOrderAndErrorsHideInternals() throws Exception {
+        receive(branchA.id(), 1);
+        OrderDetailDto order = placePickupOrder(customerAAuth, branchA.id(), "PAY_AT_PICKUP", 1, "500000.00");
+
+        String body = mockMvc.perform(get("/api/v1/storefront/orders/" + order.id())
+                        .header("Authorization", "Bearer " + customerBAuth.accessToken()))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.trace").doesNotExist())
+                .andExpect(jsonPath("$.exception").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(body).doesNotContain("at com.flowerchain").doesNotContain("Exception");
+    }
+
+    private void receive(UUID branchId, int quantity) {
+        inventoryService.recordGoodsReceipt(branchId, "Da Lat Farm", null, null,
+                List.of(new GoodsReceiptLineInput(product.id(), quantity)), headOfficeAuth.staff().id());
+    }
+
+    private OrderDetailDto placePickupOrder(
+            CustomerAuthResult customer, UUID branchId, String paymentMethod, int quantity, String total) {
+        return orderService.placeOrder(customer.customer().id(), "PICKUP", branchId, paymentMethod, "Nguyen Lan",
+                "0911000001", null, null, null, null, null, null, null, total,
+                List.of(new OrderItemInputDto(product.id(), quantity)));
+    }
+
+    private String storefrontBranches() throws Exception {
+        return mockMvc.perform(get("/api/v1/storefront/branches"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+    }
+
+    private void setStatus(BranchDto branch, String newStatus) {
+        branchService.updateBranch(branch.id(), branch.code(), branch.name(), branch.streetAddress(), branch.district(),
+                branch.city(), branch.phone(), branch.latitude(), branch.longitude(), branch.maxDeliveryRadiusKm(),
+                branch.operatingHours(), newStatus);
+    }
+
+    private BranchDto createBranch(String label) {
+        return branchService.createBranch("BR-" + label + "-" + UUID.randomUUID().toString().substring(0, 6),
+                "Branch " + label, "1 Test Street", "District 7", "HCMC", "0901000003",
+                new BigDecimal("10.730000"), new BigDecimal("106.720000"), new BigDecimal("15.00"), "08:00-21:00",
+                "ACTIVE");
+    }
+
+    private BigDecimal branchPrice(UUID branchId) {
+        return jdbcTemplate.queryForObject(
+                "SELECT unit_price FROM branch_product_prices WHERE branch_id = ? AND product_id = ?",
+                BigDecimal.class, branchId, product.id());
+    }
+
+    private List<InventoryMovementDto> movements(UUID branchId) {
+        return inventoryService.listAllBranchMovements(branchId).stream()
+                .filter(m -> product.id().equals(m.productId()))
+                .toList();
+    }
+
+    private long countFor(String table, UUID orderId) {
+        return jdbcTemplate.queryForObject("SELECT count(*) FROM " + table + " WHERE order_id = ?", Long.class, orderId);
+    }
+
+    private String webhookPayload(String eventId, String transactionId, UUID orderId) {
+        return """
+                {
+                  "eventId": "%s",
+                  "transactionId": "%s",
+                  "orderId": "%s",
+                  "status": "CAPTURED",
+                  "amount": "1000000.00",
+                  "currencyCode": "VND",
+                  "occurredAt": "2026-11-24T09:30:00Z"
+                }
+                """.formatted(eventId, transactionId, orderId);
+    }
+
+    private ResultActions postWebhook(String signature, String payload) throws Exception {
+        var request = post("/api/v1/webhooks/payments/sandbox-hmac")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(payload);
+        if (signature != null) {
+            request = request.header("X-Payment-Signature", signature);
+        }
+        return mockMvc.perform(request);
+    }
+
+    private ResultActions quoteDelivery(String token) throws Exception {
+        return mockMvc.perform(post("/api/v1/storefront/orders/quote")
+                .header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                          "fulfilmentType": "DELIVERY",
+                          "deliveryLatitude": 10.775,
+                          "deliveryLongitude": 106.7,
+                          "items": [{"productId": "%s", "quantity": 1}]
+                        }
+                        """.formatted(product.id())));
     }
 
     @Test
@@ -550,106 +961,5 @@ class FlowerChainPostgreSqlIT {
         } finally {
             pool.shutdownNow();
         }
-    }
-
-    @Test
-    void test010_test011_test012_test013_test014_test020_auditCompletenessWebhooksAndCrossBranchSecurity()
-            throws Exception {
-        // TEST-010: Goods receipt (+10), order reservation (-2), cancellation (+2), spoilage (-1)
-        inventoryService.recordGoodsReceipt(
-                branchA.id(),
-                "Da Lat Farm",
-                "PO-200",
-                "Receipt +10",
-                List.of(new GoodsReceiptLineInput(product.id(), 10)),
-                branchAManagerAuth.staff().id());
-
-        OrderDetailDto order = orderService.placeOrder(
-                customerAAuth.customer().id(),
-                "PICKUP",
-                branchA.id(),
-                "ONLINE_GATEWAY",
-                "Nguyen Lan",
-                "0911000001",
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                "1000000.00",
-                List.of(new OrderItemInputDto(product.id(), 2)));
-
-        inventoryService.recordStockAdjustment(
-                branchA.id(),
-                product.id(),
-                "SPOILAGE",
-                -1,
-                "1 wilted bouquet",
-                branchAManagerAuth.staff().id());
-
-        assertThat(inventoryService.getAvailableStock(branchA.id(), product.id())).isEqualTo(7);
-        assertThat(inventoryService.listAllBranchMovements(branchA.id())).hasSize(3);
-
-        // TEST-011: Forged webhook rejected with 401 Problem Details
-        String webhookPayload = """
-                {
-                  "eventId": "evt_live_001",
-                  "transactionId": "txn_live_001",
-                  "orderId": "%s",
-                  "status": "CAPTURED",
-                  "amount": "1000000.00",
-                  "currencyCode": "VND",
-                  "occurredAt": "2026-11-24T09:30:00Z"
-                }
-                """.formatted(order.id());
-
-        mockMvc.perform(post("/api/v1/webhooks/payments/sandbox-hmac")
-                        .header("X-Payment-Signature", "sha256=deadbeef")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(webhookPayload))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.errorCode").value("WEBHOOK_SIGNATURE_INVALID"));
-
-        // TEST-012: Valid webhook processed once, duplicate delivery returns ALREADY_PROCESSED_IDEMPOTENT
-        String validSignature = paymentService.computeHmacSignature(webhookPayload);
-        mockMvc.perform(post("/api/v1/webhooks/payments/sandbox-hmac")
-                        .header("X-Payment-Signature", validSignature)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(webhookPayload))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.outcome").value("PROCESSED"));
-
-        mockMvc.perform(post("/api/v1/webhooks/payments/sandbox-hmac")
-                        .header("X-Payment-Signature", validSignature)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(webhookPayload))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.outcome").value("ALREADY_PROCESSED_IDEMPOTENT"));
-
-        // TEST-013 & TEST-014: Branch A Manager denied access to Branch B inventory and prices (403)
-        mockMvc.perform(get("/api/v1/admin/branches/" + branchB.id() + "/inventory")
-                        .header("Authorization", "Bearer " + branchAManagerAuth.accessToken()))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.errorCode").value("BRANCH_ACCESS_DENIED"));
-
-        mockMvc.perform(put("/api/v1/admin/branches/" + branchB.id() + "/prices/" + product.id())
-                        .header("Authorization", "Bearer " + branchAManagerAuth.accessToken())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "unitPrice": "400000.00",
-                                  "isSellable": true
-                                }
-                                """))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.errorCode").value("BRANCH_ACCESS_DENIED"));
-
-        // TEST-020: Customer B attempting to read Customer A's order receives 404 Not Found (no data leakage)
-        mockMvc.perform(get("/api/v1/storefront/orders/" + order.id())
-                        .header("Authorization", "Bearer " + customerBAuth.accessToken()))
-                .andExpect(status().isNotFound())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
     }
 }
