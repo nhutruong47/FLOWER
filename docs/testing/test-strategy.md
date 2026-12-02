@@ -21,7 +21,7 @@ A passing suite lowers risk; it does not prove the software correct. So a test s
 - `TEST-010` evidence said `FlowerChainPostgreSqlIT#test010_*` passed under `./mvnw test -B`. Surefire runs only `*Test.java`, and every local PostgreSQL run so far was skipped. Corrected in the register.
 - `TEST-012` includes concurrent duplicate delivery and the `UNIQUE` constraint. Both the unit test and the integration test send the duplicate one after the other, and the unit test stubs the repository's answer. Corrected in the register.
 - Nine more cases were `PASSING` although only their unit part had run: `TEST-004`, `-005`, `-011`, `-013`, `-014`, `-016`, `-017`, `-018` and `-020`. The owner approved the status rule above on 2026-12-02, and all nine are now `AUTOMATED`. (The first draft listed `TEST-019` here by mistake: its E2E part did run, on demo data, so it stays `PASSING`. It also missed `TEST-020`.) For five of the nine (`TEST-004`, `-005`, `-016`, `-017`, `-018`), the PostgreSQL part has not been written at all.
-- No PostgreSQL integration test has ever run anywhere. Every Backend CI run so far has failed in the Maven step about 1 second after it started, before compilation (`BUG-004`).
+- Until 2026-12-02, no PostgreSQL integration test had ever run anywhere (`BUG-004`). Earlier Backend CI runs either failed about 1 second into the Maven step, or passed while skipping all 6 integration tests: Testcontainers 1.20.5 could not reach the runner's Docker Engine, and `disabledWithoutDocker = true` turned that into a silent skip. This is principle P1 in practice: a green build that tested nothing. Fixed on branch `fix/BUG-004-backend-ci`: Testcontainers 1.21.4, and the job now fails if any integration test is skipped. First real run `46800967777`: 6 run, 0 failures, 0 skipped.
 - `FlowerChainPostgreSqlIT` checks six cases in one method (`test010_test011_test012_test013_test014_test020_*`) and five in another (`test001_test002_test003_test006_test007_*`).
 - `TASK-014` to `TASK-017` were set to DONE on 2026-12-01 while every PostgreSQL integration test was skipped (PROGRESS.md, same date).
 
@@ -45,7 +45,7 @@ A defect found in a requirement or design costs far less than one found after co
 - Run unit and Vitest tests locally on every change. PostgreSQL tests run in CI on every push (`DEC-015`, no local Docker).
 
 **Gaps**
-- Because PostgreSQL tests run only in CI, locking, sequences and migrations are verified last. Backend CI has failed on all three runs so far (`46785797037`, `45594267171`, `45534295196`), each time before Maven compiled anything (`BUG-004`). So `TEST-001` to `TEST-014`, `TEST-020`, `TEST-022`, `TEST-023` and `TEST-025` have never run on PostgreSQL. Frontend CI passed on `31daf77` (run `46785796994`).
+- Because PostgreSQL tests run only in CI, locking, sequences and migrations are verified last. Until 2026-12-02 they had never run (`BUG-004`, see P1). Since CI run `46800967777`, the PostgreSQL parts of `TEST-001` to `TEST-003`, `TEST-006` to `TEST-014`, `TEST-020`, `TEST-022`, `TEST-023` and `TEST-025` have passed. Frontend CI passed on `31daf77` (run `46785796994`).
 - A red CI run went unnoticed for a week: the first backend failure was on 2026-11-25. Every task that depends on CI should record the run ID and its result.
 
 ### P4. Defects cluster together
@@ -97,11 +97,12 @@ Software with almost no defects still fails if it does not do what its users nee
 |---|---|---|---|---|---|
 | A1 | Check the GitHub Actions result for `31daf77` (backend verify with PostgreSQL, frontend Playwright) and record it as evidence in TEST_CASES.md. | P1, P3 | qa-engineer / devops-engineer | – | Done: backend failed before tests (`BUG-004`), frontend passed. |
 | A2 | Apply the P1 status rule to the cases listed in P1: `AUTOMATED` until CI has run the missing level. | P1 | qa-engineer | Owner agreement on the rule | Done: owner chose "A"; nine cases changed. |
-| A3 | Split the combined `FlowerChainPostgreSqlIT` methods into one method per TEST case. | P1 | qa-engineer | Feature branch | Waiting for `BUG-004`: the result cannot be run until CI works. |
-| A4 | For `TEST-012`, add a concurrent duplicate-delivery test and a direct test of the `UNIQUE` constraint. | P1, P6 | qa-engineer | Feature branch | Waiting for `BUG-004`. |
-| A5 | Add boundary tests for quantity 0, 1 and a negative value, and for ordering exactly the available stock and one more. | P2 | qa-engineer | Feature branch | Done at unit level: `TEST-027`, `TEST-028` (TASK-022); found `BUG-005`. |
+| A3 | Split the combined `FlowerChainPostgreSqlIT` methods into one method per TEST case. | P1 | qa-engineer | Feature branch | Ready once `fix/BUG-004-backend-ci` is merged. |
+| A4 | For `TEST-012`, add a concurrent duplicate-delivery test and a direct test of the `UNIQUE` constraint. | P1, P6 | qa-engineer | Feature branch | Ready once `fix/BUG-004-backend-ci` is merged. |
+| A5 | Add boundary tests for quantity 0, 1 and a negative value, and for ordering exactly the available stock and one more. | P2 | qa-engineer | Feature branch | Done at unit level: `TEST-027`, `TEST-028` (TASK-022); found `BUG-005`, fixed on `fix/BUG-005-stock-overflow` (`TEST-029`). |
 | A6 | Ask the owner whether an order quantity needs a maximum. | P2 | business-analyst | Owner answer | Done: `B23` answered (a), no limit beyond available stock. |
 | A7 | Backfill BUG entries for the three `TASK-018` defects. | P4 | qa-engineer | – | Done: `BUG-001` to `BUG-003`. |
 | A8 | Add a register review to each phase-end checklist. | P5 | Orchestrator | – | Open. |
 | A9 | Run an owner acceptance session before release and record the result. | P7 | Owner | Test environment | Open. |
-| A10 | Fix Backend CI so that the PostgreSQL tests run (`BUG-004`). Read the failing step's log first. | P1, P3 | devops-engineer | GitHub sign-in to read the log | Open; highest priority, because A3, A4 and every `INTEGRATION` case depend on it. |
+| A10 | Fix Backend CI so that the PostgreSQL tests run (`BUG-004`). | P1, P3 | devops-engineer | – | Done on branch `fix/BUG-004-backend-ci` (run `46800967777`: 6 integration tests run, 0 skipped); waiting for merge. |
+| A11 | Write the PostgreSQL parts that do not exist yet: `TEST-004`, `-005`, `-016`, `-017`, `-018`, plus a rollback test for a rejected overflow receipt (`BUG-005` follow-up). | P1, P4 | qa-engineer | Feature branch | Open. |

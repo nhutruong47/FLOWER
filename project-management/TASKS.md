@@ -89,7 +89,7 @@ Every new task must specify:
 - **Dependencies:** Existing order and delivery APIs and owner-approved `REQ-018`. The PostgreSQL integration verification for TASK-018 remains a release dependency.
 - **Files affected:** Storefront and shared API client, order contract and tests as needed, storefront routing, and requirements/testing/deployment documentation.
 - **Acceptance criteria:** `REQ-018` criteria; existing catalog, order ownership and staff branch scope remain enforced by the backend.
-- **Test cases:** `TEST-024` (storefront quote/retry/receipt); `TEST-025` (PostgreSQL / API placement and staff visibility); `TEST-026` (browser checkout and workbench against stubbed responses).
+- **Test cases:** `TEST-024` (storefront quote/retry/receipt); `TEST-025` (PostgreSQL / API placement and staff visibility), passed in CI run `46800967777` (2026-12-02); `TEST-026` (browser checkout and workbench against stubbed responses).
 
 ### TASK-018: Priority correctness fixes
 - **Objective:** Prevent empty checkout orders, process-local number collisions, and repeated stock movement on a transfer; make the test runners reproducible.
@@ -97,7 +97,7 @@ Every new task must specify:
 - **Dependencies:** TASK-014 through TASK-017 and the existing order and inventory contracts (`FR-018`, `FR-020`, `FR-021`).
 - **Files affected:** Backend order and inventory repositories/services, forward Flyway migration and tests; storefront, frontend tests, CI workflows, and supporting docs.
 - **Acceptance criteria:** Empty checkout has no submit action; all three document types receive persistent unique numbers; two simultaneous requests to dispatch or receive one transfer affect stock once and respect existing branch scope; CI runs backend verification and frontend Playwright.
-- **Test cases:** `TEST-021` passed; `TEST-022` and PostgreSQL execution of `TEST-023` pending. Local browser demo journeys passed; verify both GitHub Actions jobs on the eventual PR.
+- **Test cases:** `TEST-021` passed; `TEST-022` and `TEST-023` passed on PostgreSQL in CI run `46800967777` (2026-12-02, branch `fix/BUG-004-backend-ci`). Local browser demo journeys passed. Remaining for the CI criterion: merge `fix/BUG-004-backend-ci` (`BUG-004`), then confirm both GitHub Actions jobs on `main`.
 
 ### TASK-001: Workspace inspection
 - **Acceptance criteria**

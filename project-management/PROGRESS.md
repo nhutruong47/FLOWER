@@ -2,6 +2,14 @@
 
 Newest entries first. Each entry gives the date, what was done (with task IDs), the evidence, and what's next.
 
+## 2026-12-02: PostgreSQL tests run in CI for the first time; stock overflow fixed (BUG-004, BUG-005)
+
+- Owner answered `B23`: (a) no limit beyond available stock. Owner chose to commit documentation to `main` and push the test branch (`dbd01bd` on `main`; `chore/TASK-022-boundary-tests` at `063680a`).
+- `BUG-004` root cause: Testcontainers 1.20.5 could not reach the GitHub runner's Docker Engine, so `FlowerChainPostgreSqlIT` (`disabledWithoutDocker = true`) skipped all 6 tests while the job stayed green. Found by making CI publish its test totals and fail on skipped integration tests. Fixed by `testcontainers.version` 1.21.4 on branch `fix/BUG-004-backend-ci` (`b6a0848`, `5b39038`, `f7a0baa`, `28c5088`). CI run `46800967777`: unit 12 run, 0 failures; integration 6 run, 0 failures, 0 skipped. TEST-001..003, 006..011, 013, 014, 020, 022, 023 and 025 are now `PASSING`; `BUG-002` and `BUG-003` are CLOSED.
+- `BUG-005` fixed on branch `fix/BUG-005-stock-overflow` (`678e1cb`, `ff0a79f`, based on the TASK-022 branch): on-hand stock (available + reserved) may not exceed `Integer.MAX_VALUE`, and stock additions over it get `400 QUANTITY_TOO_LARGE`. Security review: APPROVE (second pass). `sh ./mvnw -o -B test`: 46 run, 0 failures, 0 skipped. New `TEST-029`.
+- Pushed branches: `chore/TASK-022-boundary-tests`, `fix/BUG-004-backend-ci`, `fix/BUG-005-stock-overflow`. Pull requests are not opened yet (no `gh` CLI).
+- Next: open and merge pull requests, `fix/BUG-004-backend-ci` first, then `chore/TASK-022-boundary-tests`, then `fix/BUG-005-stock-overflow`. Then test strategy A3, A4 and A11. TASK-021 (Spring Boot 4.2) must keep a Testcontainers version that includes the Docker API fix.
+
 ## 2026-12-02: Test strategy, CI finding and boundary tests (TASK-020 → CODE_REVIEW, TASK-022 → CODE_REVIEW)
 
 - Wrote `docs/testing/test-strategy.md`: the seven ISTQB principles with project rules, gaps in the current suite, and actions A1–A10 with their status.

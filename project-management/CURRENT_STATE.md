@@ -17,10 +17,10 @@
 
 - `BLK-003` is resolved for the first live slice: cash on delivery only. Online payment and recording cash collection are deferred.
 - PostgreSQL verification for document numbering, transfer concurrency, and COD persistence and branch scope still needs a Docker-capable CI run.
-- **Backend CI has never run a test (`BUG-004`, HIGH).** Every run since 2026-11-25 has failed about 1 second into the Maven step, before compilation (latest run `46785797037` on `31daf77`). No PostgreSQL integration test has ever run, so all `INTEGRATION` test cases are unverified. See [test-strategy.md](../docs/testing/test-strategy.md).
+- **Backend CI on `main` still skips every PostgreSQL test (`BUG-004`, HIGH, fix waiting for merge).** Testcontainers 1.20.5 cannot reach the runner's Docker, and the integration tests skip themselves while the job stays green. On branch `fix/BUG-004-backend-ci` (Testcontainers 1.21.4, plus a guard that fails the job on skipped integration tests), CI run `46800967777` ran all 6 PostgreSQL tests: 0 failures. See [test-strategy.md](../docs/testing/test-strategy.md).
 
 ## Next step
 
-1. Read the failing Backend CI step log (needs a GitHub sign-in) and fix `BUG-004`.
-2. Then verify `TASK-018` and `TASK-019` on that runner before release. Do not run the new sequence migration while older application instances are still writing documents.
-3. Fix `BUG-005` (`B23` answered: no limit beyond available stock). Review TASK-020 and TASK-022.
+1. Open and merge pull requests in this order: `fix/BUG-004-backend-ci`, `chore/TASK-022-boundary-tests`, `fix/BUG-005-stock-overflow` (security review APPROVE). Confirm that `main`'s Backend CI shows 6 integration tests run, 0 skipped.
+2. Then finish `TASK-018` and `TASK-019`: their PostgreSQL tests (`TEST-022`, `TEST-023`, `TEST-025`) passed on the fix branch. Do not run the new sequence migration while older application instances are still writing documents.
+3. Test strategy A3, A4, A11; review TASK-020 and TASK-022.
