@@ -109,6 +109,13 @@ describe("Live Storefront catalog, product detail, and shared cart", () => {
     expect(await screen.findByTestId("live-catalog-card-FC-ROSE-RED-12")).toBeInTheDocument();
     expect(screen.getByTestId("live-catalog-card-FC-BOX-PEONY")).toBeInTheDocument();
 
+    // Search without diacritics: "hong do" finds "Bó hồng đỏ 12 bông" (vietnamese-glossary.md §1)
+    fireEvent.change(screen.getByLabelText("Tìm theo tên hoa hoặc mã SKU"), { target: { value: "hong do" } });
+    expect(screen.getByTestId("live-catalog-card-FC-ROSE-RED-12")).toBeInTheDocument();
+    expect(screen.queryByTestId("live-catalog-card-FC-BOX-PEONY")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Tìm theo tên hoa hoặc mã SKU"), { target: { value: "" } });
+    expect(screen.getByTestId("live-catalog-card-FC-BOX-PEONY")).toHaveTextContent("FC-BOX-PEONY · Đơn vị: Hộp");
+
     // Filter to in-stock only
     fireEvent.click(screen.getByLabelText("Chỉ hiện sản phẩm còn hàng tại chi nhánh này"));
     expect(screen.queryByTestId("live-catalog-card-FC-BOX-PEONY")).not.toBeInTheDocument();
@@ -129,7 +136,7 @@ describe("Live Storefront catalog, product detail, and shared cart", () => {
     const table = within(detail).getByRole("table");
     expect(within(table).getByText("FlowerChain Quận 1")).toBeInTheDocument();
     expect(within(table).getByText("FlowerChain Hoàn Kiếm")).toBeInTheDocument();
-    expect(within(table).getByText("450,000 VND")).toBeInTheDocument();
-    expect(within(table).getByText("480,000 VND")).toBeInTheDocument();
+    expect(within(table).getByText("450.000 ₫")).toBeInTheDocument();
+    expect(within(table).getByText("480.000 ₫")).toBeInTheDocument();
   });
 });

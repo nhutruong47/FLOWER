@@ -623,6 +623,19 @@ public class OrderService implements OrderApi {
         OrderEntity order = orderRepository
                 .findById(orderId)
                 .orElseThrow(() -> FlowerChainException.notFound("Order " + orderId + " not found."));
+        return toOrderForPaymentDto(order);
+    }
+
+    @Override
+    @Transactional
+    public OrderForPaymentDto lockOrderForPaymentOrThrow(UUID orderId) {
+        OrderEntity order = orderRepository
+                .findByIdForUpdate(orderId)
+                .orElseThrow(() -> FlowerChainException.notFound("Order " + orderId + " not found."));
+        return toOrderForPaymentDto(order);
+    }
+
+    private static OrderForPaymentDto toOrderForPaymentDto(OrderEntity order) {
         return new OrderForPaymentDto(
                 order.getId(),
                 order.getOrderNumber(),

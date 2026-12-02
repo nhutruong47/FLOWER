@@ -51,6 +51,7 @@ import com.flowerchain.order.internal.OrderRepository;
 import com.flowerchain.order.internal.OrderStatusHistoryRepository;
 import com.flowerchain.payment.api.PaymentApi.WebhookAckDto;
 import com.flowerchain.payment.application.PaymentService;
+import com.flowerchain.payment.internal.PaymentEntity;
 import com.flowerchain.payment.internal.PaymentRefundRepository;
 import com.flowerchain.payment.internal.PaymentRepository;
 import com.flowerchain.payment.internal.PaymentWebhookEventEntity;
@@ -262,7 +263,7 @@ class FlowerChainBaselineRulesUnitTest {
                 """.formatted(orderId);
         String validSignature = paymentService.computeHmacSignature(rawPayload);
 
-        when(orderApi.getOrderForPaymentOrThrow(orderId))
+        when(orderApi.lockOrderForPaymentOrThrow(orderId))
                 .thenReturn(new OrderForPaymentDto(
                         orderId,
                         "ORD-2002",
@@ -317,7 +318,7 @@ class FlowerChainBaselineRulesUnitTest {
                 "test-webhook-secret-key");
 
         UUID orderId = UUID.randomUUID();
-        when(orderApi.getOrderForPaymentOrThrow(orderId))
+        when(orderApi.lockOrderForPaymentOrThrow(orderId))
                 .thenReturn(new OrderForPaymentDto(
                         orderId,
                         "ORD-3003",
@@ -356,6 +357,108 @@ class FlowerChainBaselineRulesUnitTest {
                         "sandbox-hmac", paymentService.computeHmacSignature(otherPayload), otherPayload))
                 .isInstanceOf(DataIntegrityViolationException.class);
         verify(paymentRepo, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void test012_bug007_secondCapturedWebhookForAlreadyPaidOrderIsFlaggedStaleAndNotRecordedAsSecondPayment() {
+        PaymentRepository paymentRepo = mock(PaymentRepository.class);
+        PaymentWebhookEventRepository webhookRepo = mock(PaymentWebhookEventRepository.class);
+        OrderApi orderApi = mock(OrderApi.class);
+        ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
+        PaymentService paymentService = new PaymentService(
+                paymentRepo,
+                webhookRepo,
+                mock(PaymentRefundRepository.class),
+                orderApi,
+                mock(AuditApi.class),
+                new ObjectMapper().registerModule(new JavaTimeModule()),
+                publisher,
+                FIXED_CLOCK,
+                TransactionOperations.withoutTransaction(),
+                "test-webhook-secret-key");
+
+        UUID orderId = UUID.randomUUID();
+        when(orderApi.lockOrderForPaymentOrThrow(orderId))
+                .thenReturn(new OrderForPaymentDto(
+                        orderId,
+                        "ORD-7007",
+                        UUID.randomUUID(),
+                        UUID.randomUUID(),
+                        "CONFIRMED",
+                        "PAID",
+                        new BigDecimal("535000.00"),
+                        "VND"));
+
+        String secondCapture = webhookPayload("evt_7007_b", "txn_7007_b", orderId);
+        WebhookAckDto ack = paymentService.processWebhook(
+                "sandbox-hmac", paymentService.computeHmacSignature(secondCapture), secondCapture);
+
+        assertThat(ack.outcome()).isEqualTo("IGNORED_STALE");
+        verify(orderApi, times(1)).lockOrderForPaymentOrThrow(orderId);
+        verify(webhookRepo, times(1)).saveAndFlush(any(PaymentWebhookEventEntity.class));
+        verify(paymentRepo, never()).saveAndFlush(any());
+        verify(orderApi, never()).markOrderPaidByVerifiedWebhook(any(), any(), any());
+        verify(publisher, never()).publishEvent(any(Object.class));
+    }
+
+    @Test
+    void test012_bug008_laterCapturedEventForFailedTransactionUpdatesPaymentAndMarksOrderPaid() {
+        PaymentRepository paymentRepo = mock(PaymentRepository.class);
+        PaymentWebhookEventRepository webhookRepo = mock(PaymentWebhookEventRepository.class);
+        OrderApi orderApi = mock(OrderApi.class);
+        ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
+        PaymentService paymentService = new PaymentService(
+                paymentRepo,
+                webhookRepo,
+                mock(PaymentRefundRepository.class),
+                orderApi,
+                mock(AuditApi.class),
+                new ObjectMapper().registerModule(new JavaTimeModule()),
+                publisher,
+                FIXED_CLOCK,
+                TransactionOperations.withoutTransaction(),
+                "test-webhook-secret-key");
+
+        UUID orderId = UUID.randomUUID();
+        UUID existingPaymentId = UUID.randomUUID();
+        PaymentEntity failedPayment = new PaymentEntity(
+                existingPaymentId,
+                orderId,
+                "sandbox-hmac",
+                "ONLINE_GATEWAY",
+                "txn_8008",
+                "FAILED",
+                new BigDecimal("535000.00"),
+                "VND",
+                null,
+                Instant.now(FIXED_CLOCK));
+
+        when(webhookRepo.findByProviderAndProviderEventId("sandbox-hmac", "evt_8008_captured"))
+                .thenReturn(Optional.empty());
+        when(paymentRepo.findByProviderAndProviderTransactionId("sandbox-hmac", "txn_8008"))
+                .thenReturn(Optional.of(failedPayment));
+        when(orderApi.lockOrderForPaymentOrThrow(orderId))
+                .thenReturn(new OrderForPaymentDto(
+                        orderId,
+                        "ORD-8008",
+                        UUID.randomUUID(),
+                        UUID.randomUUID(),
+                        "PENDING_PAYMENT",
+                        "UNPAID",
+                        new BigDecimal("535000.00"),
+                        "VND"));
+
+        String capturedPayload = webhookPayload("evt_8008_captured", "txn_8008", orderId);
+        WebhookAckDto ack = paymentService.processWebhook(
+                "sandbox-hmac", paymentService.computeHmacSignature(capturedPayload), capturedPayload);
+
+        assertThat(ack.outcome()).isEqualTo("PROCESSED");
+        assertThat(failedPayment.getStatus()).isEqualTo("CAPTURED");
+        assertThat(failedPayment.getCapturedAt()).isNotNull();
+        verify(webhookRepo, times(1)).saveAndFlush(any(PaymentWebhookEventEntity.class));
+        verify(paymentRepo, times(1)).saveAndFlush(failedPayment);
+        verify(orderApi, times(1)).markOrderPaidByVerifiedWebhook(orderId, existingPaymentId, "txn_8008");
+        verify(publisher, times(1)).publishEvent(any(Object.class));
     }
 
     private static String webhookPayload(String eventId, String transactionId, UUID orderId) {

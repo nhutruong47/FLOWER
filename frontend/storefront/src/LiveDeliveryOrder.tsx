@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
-  ApiProblemError, Button, createApiClient, FormField, StateFeedbackBlock,
+  ApiProblemError, Button, createApiClient, formatVnd, FormField, orderStatusLabel, paymentMethodLabel, StateFeedbackBlock,
   type CustomerAuthResponse, type OrderDetailResponse, type OrderItemInput,
   type OrderQuoteRequest, type OrderQuoteResponse, type PageResponse, type PlaceOrderRequest,
   type PublicBranchResponse, type StorefrontProductResponse,
@@ -9,17 +9,15 @@ import "./live-delivery-order.css";
 
 const storefront = "/storefront";
 const publicApi = createApiClient({ sameOriginOnly: true });
-const amountFormatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
-const money = (amount: string, currency: string) => `${amountFormatter.format(Number(amount))} ${currency}`;
 const isAmount = (amount: string) => typeof amount === "string" && /^\d+(\.\d{1,2})?$/.test(amount) && Number.isFinite(Number(amount));
 const fieldValue = (data: FormData, name: string) => String(data.get(name) ?? "").trim();
 
 const deliveryFields = [
-  { name: "recipientName", label: "Recipient name", type: "text", autoComplete: "section-delivery shipping name", minLength: 2, maxLength: 150 },
-  { name: "recipientPhone", label: "Recipient phone", type: "tel", autoComplete: "section-delivery shipping tel", minLength: 8, maxLength: 32 },
-  { name: "deliveryStreetAddress", label: "Street address", type: "text", autoComplete: "section-delivery shipping street-address", minLength: 1, maxLength: 255 },
-  { name: "deliveryDistrict", label: "District", type: "text", autoComplete: "section-delivery shipping address-level3", minLength: 1, maxLength: 100 },
-  { name: "deliveryCity", label: "City", type: "text", autoComplete: "section-delivery shipping address-level2", minLength: 1, maxLength: 100 },
+  { name: "recipientName", label: "Tên người nhận", type: "text", autoComplete: "section-delivery shipping name", minLength: 2, maxLength: 150 },
+  { name: "recipientPhone", label: "Số điện thoại người nhận", type: "tel", autoComplete: "section-delivery shipping tel", minLength: 8, maxLength: 32 },
+  { name: "deliveryStreetAddress", label: "Số nhà, tên đường", type: "text", autoComplete: "section-delivery shipping street-address", minLength: 1, maxLength: 255 },
+  { name: "deliveryDistrict", label: "Quận/huyện", type: "text", autoComplete: "section-delivery shipping address-level3", minLength: 1, maxLength: 100 },
+  { name: "deliveryCity", label: "Tỉnh/thành phố", type: "text", autoComplete: "section-delivery shipping address-level2", minLength: 1, maxLength: 100 },
 ] as const;
 
 type DeliveryAddress = Record<(typeof deliveryFields)[number]["name"], string> & {
@@ -59,27 +57,39 @@ function readDeliveryAddress(form: HTMLFormElement): DeliveryAddress | null {
   return { ...textFields, deliveryLatitude, deliveryLongitude };
 }
 
-function orderProblem(error: unknown): { message: string; action: "sign-in" | "requote" | "retry" | "edit" | "blocked" } {
+type OrderProblem = { message: string; action: "sign-in" | "requote" | "retry" | "edit" | "blocked" };
+
+// The messages are specific to this page, so they are written here rather than taken from problemText; the
+// error code is shown beside them for support (problemReference).
+function orderProblem(error: unknown): OrderProblem {
   if (error instanceof ApiProblemError) {
     const { errorCode, status } = error.problem;
-    if (status === 401 || status === 403) return { message: "Sign in again to continue with this order.", action: "sign-in" };
+    if (status === 401 || status === 403) return { message: "Vui lòng đăng nhập lại để tiếp tục đặt đơn này.", action: "sign-in" };
     if (errorCode === "ORDER_PRICE_MISMATCH" || errorCode === "ORDER_BRANCH_MISMATCH") {
-      return { message: "The price or allocated shop changed. Please get a new quote and confirm it before ordering.", action: "requote" };
+      return { message: "Giá hoặc chi nhánh xử lý đã thay đổi. Vui lòng lấy báo giá mới và xác nhận trước khi đặt hàng.", action: "requote" };
     }
     if (errorCode === "INVENTORY_INSUFFICIENT_STOCK" || status === 404) {
-      return { message: "The quoted items may no longer be available. Adjust your selection if needed, then get a new quote.", action: "requote" };
+      return { message: "Một số mẫu hoa trong báo giá có thể đã hết. Bạn hãy điều chỉnh lựa chọn nếu cần, rồi lấy báo giá mới.", action: "requote" };
     }
     if (errorCode === "DELIVERY_OUT_OF_COVERAGE") {
-      return { message: "No shop can deliver to those coordinates. Check the delivery location and get a new quote.", action: "edit" };
+      return { message: "Chưa có chi nhánh nào giao được tới tọa độ này. Vui lòng kiểm tra lại vị trí giao hàng và lấy báo giá mới.", action: "edit" };
     }
     if (errorCode === "IDEMPOTENCY_KEY_PAYLOAD_MISMATCH") {
-      return { message: "The shop could not verify this order attempt. Do not submit a new order until you have checked whether it was received.", action: "blocked" };
+      return { message: "Chúng tôi chưa xác minh được lần đặt hàng này. Bạn vui lòng chưa đặt đơn mới cho tới khi kiểm tra xem đơn đã được nhận hay chưa.", action: "blocked" };
     }
     if (status === 400 || status === 422) {
-      return { message: "The shop could not accept these details. Check the delivery address and item quantities and try again.", action: "edit" };
+      return { message: "Chúng tôi chưa thể nhận các thông tin này. Vui lòng kiểm tra lại địa chỉ giao hàng và số lượng hoa, rồi thử lại.", action: "edit" };
     }
   }
-  return { message: "We could not verify whether the shop received your order. Retry the same order without changing its details.", action: "retry" };
+  return { message: "Chúng tôi chưa xác minh được cửa hàng đã nhận đơn của bạn hay chưa. Vui lòng thử lại đúng đơn này, không thay đổi thông tin.", action: "retry" };
+}
+
+/** "Mã lỗi: ORDER_PRICE_MISMATCH (409). Mã tham chiếu: req_…" for a Problem response; empty for other failures. */
+function problemReference(error: unknown): string {
+  if (!(error instanceof ApiProblemError)) return "";
+  const { errorCode, status, requestId } = error.problem;
+  const code = errorCode ? `${errorCode} (${status})` : `HTTP ${status}`;
+  return `Mã lỗi: ${code}${requestId ? `. Mã tham chiếu: ${requestId}` : ""}`;
 }
 
 import type { LiveCartItem } from "./liveCartAndAuth";
@@ -117,6 +127,7 @@ export function LiveDeliveryOrder({
   const [busy, setBusy] = useState<"auth" | "quote" | "order" | null>(null);
   const [authMessage, setAuthMessage] = useState("");
   const [message, setMessage] = useState("");
+  const [messageCode, setMessageCode] = useState("");
   const [review, setReview] = useState<Review | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [retry, setRetry] = useState<"available" | "blocked" | null>(null);
@@ -133,7 +144,7 @@ export function LiveDeliveryOrder({
       setShops({ data: branches });
       setBranchId(branches[0]?.id ?? "");
     }).catch(() => {
-      if (active) setShops({ data: [], error: "We could not load shops. Please try again." });
+      if (active) setShops({ data: [], error: "Chưa tải được danh sách chi nhánh. Vui lòng thử lại." });
     });
     return () => { active = false; };
   }, [shopReload]);
@@ -144,7 +155,7 @@ export function LiveDeliveryOrder({
     getBranchProducts(branchId).then((rows) => {
       if (active) setProducts({ data: rows });
     }).catch(() => {
-      if (active) setProducts({ data: [], error: "We could not load live availability. Please try again." });
+      if (active) setProducts({ data: [], error: "Chưa tải được số hàng hiện có. Vui lòng thử lại." });
     });
     return () => { active = false; };
   }, [branchId, productReload]);
@@ -166,6 +177,7 @@ export function LiveDeliveryOrder({
     setReview(null);
     setConfirmed(false);
     setMessage("");
+    setMessageCode("");
   }
 
   async function authenticate(event: FormEvent<HTMLFormElement>) {
@@ -178,7 +190,7 @@ export function LiveDeliveryOrder({
     const fullName = fieldValue(data, "fullName");
     const phone = fieldValue(data, "phone");
     if (!email || password.length < 8 || password.length > 128 || (register && (fullName.length < 2 || phone.length < 8))) {
-      setAuthMessage("Check your email, password and any required account details.");
+      setAuthMessage("Vui lòng kiểm tra email, mật khẩu (ít nhất 8 ký tự) và các thông tin tài khoản bắt buộc.");
       return;
     }
     inFlight.current = true;
@@ -192,13 +204,13 @@ export function LiveDeliveryOrder({
       if (!result?.accessToken || !result.customer?.id) throw new Error("Invalid session response");
       setSession(result);
       if (retry && latestAttempt.current?.customerId !== result.customer.id) {
-        setAuthMessage("Sign in with the same account that started the order to retry it.");
+        setAuthMessage("Vui lòng đăng nhập đúng tài khoản đã bắt đầu đặt đơn này để thử lại.");
       }
     } catch (error) {
       const status = error instanceof ApiProblemError ? error.problem.status : undefined;
-      setAuthMessage(status === 401 ? "Incorrect email or password." : status === 409 && register
-        ? "This email is already registered. Sign in instead."
-        : "We could not complete your request. Check the account details and try again.");
+      setAuthMessage(status === 401 ? "Email hoặc mật khẩu chưa đúng." : status === 409 && register
+        ? "Email này đã được đăng ký. Vui lòng đăng nhập."
+        : "Chưa thể hoàn tất yêu cầu. Vui lòng kiểm tra thông tin tài khoản và thử lại.");
     } finally {
       const passwordInput = form.elements.namedItem("password");
       if (passwordInput instanceof HTMLInputElement) passwordInput.value = "";
@@ -212,7 +224,8 @@ export function LiveDeliveryOrder({
     if (inFlight.current || retry || !session || !branchId || !items.length || invalidQuantity) return;
     const address = readDeliveryAddress(event.currentTarget);
     if (!address) {
-      setMessage("Enter the recipient, complete street address, district, city and valid latitude and longitude.");
+      setMessage("Vui lòng nhập người nhận, địa chỉ đầy đủ (số nhà, tên đường, quận/huyện, tỉnh/thành phố), cùng vĩ độ và kinh độ hợp lệ.");
+      setMessageCode("");
       return;
     }
     inFlight.current = true;
@@ -236,7 +249,8 @@ export function LiveDeliveryOrder({
     } catch (error) {
       const problem = orderProblem(error);
       if (problem.action === "sign-in") setSession(null);
-      setMessage(problem.action === "retry" ? "We could not get a delivery quote. Please try again." : problem.message);
+      setMessage(problem.action === "retry" ? "Chưa lấy được báo giá giao hàng. Vui lòng thử lại." : problem.message);
+      setMessageCode(problemReference(error));
     } finally {
       inFlight.current = false;
       setBusy(null);
@@ -257,6 +271,7 @@ export function LiveDeliveryOrder({
     inFlight.current = true;
     setBusy("order");
     setMessage("");
+    setMessageCode("");
     try {
       const sameAttempt = previous?.customerId === session.customer.id && JSON.stringify(previous.body) === JSON.stringify(body);
       // Never persist the address, token or key. Freeze uncertain attempts until safely replayed.
@@ -274,11 +289,12 @@ export function LiveDeliveryOrder({
       onOrderPlaced?.();
     } catch (error) {
       if (!latestAttempt.current) {
-        setMessage("Your browser could not prepare the order securely. No order was sent.");
+        setMessage("Trình duyệt chưa thể chuẩn bị đơn hàng an toàn. Chưa có đơn nào được gửi.");
         return;
       }
       const problem = orderProblem(error);
       setMessage(problem.message);
+      setMessageCode(problemReference(error));
       if (problem.action === "sign-in") {
         setSession(null);
         setRetry("available");
@@ -300,15 +316,15 @@ export function LiveDeliveryOrder({
       ?? (review?.quote.processingBranchId === receipt.processingBranchId ? review.quote.processingBranchName : receipt.processingBranchId);
     return (
       <div className="live-delivery">
-        <h1 tabIndex={-1} ref={receiptHeading}>Order received</h1>
-        <section className="live-delivery-panel" aria-label="Order receipt">
-          <h2>Order <span>{receipt.orderNumber}</span></h2>
-          <p>Preparing shop: {branch}</p>
-          <p>Order status: {receipt.status.toLowerCase().replaceAll("_", " ")}. Payment: cash on delivery.</p>
+        <h1 tabIndex={-1} ref={receiptHeading}>Đã nhận đơn</h1>
+        <section className="live-delivery-panel" aria-label="Biên nhận đơn hàng">
+          <h2>Đơn hàng <span>{receipt.orderNumber}</span></h2>
+          <p>Chi nhánh xử lý: {branch}</p>
+          <p>Trạng thái đơn: {orderStatusLabel(receipt.status)}. Phương thức thanh toán: {paymentMethodLabel("COD")}.</p>
           <ul>{receipt.lines.map((line) => <li key={line.productId}>
-            {line.quantity} × {line.productNameSnapshot} — {money(line.lineTotalSnapshot, receipt.currencyCode)}
+            {line.quantity} × {line.productNameSnapshot}: {formatVnd(line.lineTotalSnapshot)}
           </li>)}</ul>
-          <p>Total to pay: <strong>{money(receipt.totalAmount, receipt.currencyCode)}</strong></p>
+          <p>Tổng cộng: <strong>{formatVnd(receipt.totalAmount)}</strong></p>
         </section>
       </div>
     );
@@ -317,19 +333,19 @@ export function LiveDeliveryOrder({
   return (
     <div className="live-delivery">
       <header>
-        <p className="shop-hero-location">Cash on delivery</p>
-        <h1>Order flowers for delivery</h1>
-        <p>Choose from live shop stock, then enter your delivery location. Pay in cash when your flowers arrive.</p>
+        <p className="shop-hero-location">Thanh toán khi nhận hàng</p>
+        <h1>Đặt giao hoa tận nơi</h1>
+        <p>Chọn hoa từ hàng hiện có của chi nhánh, rồi nhập vị trí giao hàng. Bạn trả tiền mặt khi nhận hoa.</p>
       </header>
 
       <section className="live-delivery-panel" aria-labelledby="live-catalog-title" aria-busy={!shops || (!!branchId && !products)}>
-        <h2 id="live-catalog-title">Browse live bouquets</h2>
-        {!shops && <p role="status">Loading shops…</p>}
-        {shops?.error && <StateFeedbackBlock state="error" title="Shops unavailable" message={shops.error}
-          actionLabel="Retry shops" onAction={() => { setShops(null); setShopReload((value) => value + 1); }} />}
-        {shops && !shops.error && !shops.data.length && <p>No shops are available for ordering right now.</p>}
+        <h2 id="live-catalog-title">Chọn hoa</h2>
+        {!shops && <p role="status">Đang tải danh sách chi nhánh…</p>}
+        {shops?.error && <StateFeedbackBlock state="error" title="Chưa tải được chi nhánh" message={shops.error}
+          actionLabel="Tải lại chi nhánh" onAction={() => { setShops(null); setShopReload((value) => value + 1); }} />}
+        {shops && !shops.error && !shops.data.length && <p>Hiện chưa có chi nhánh nào nhận đặt hàng.</p>}
         {shops && shops.data.length > 0 && <>
-          <FormField id="live-browsing-shop" label="Browsing shop">
+          <FormField id="live-browsing-shop" label="Chi nhánh đang xem">
             <select id="live-browsing-shop" className="fc-input" value={branchId} disabled={locked} onChange={(event) => {
               setBranchId(event.target.value);
               setProducts(null);
@@ -339,109 +355,115 @@ export function LiveDeliveryOrder({
               {shops.data.map((shop) => <option key={shop.id} value={shop.id}>{shop.name}</option>)}
             </select>
           </FormField>
-          <p>Changing shops clears your selection. Your delivery quote may assign a different shop.</p>
-          {!products && <p role="status">Loading live availability…</p>}
-          {products?.error && <StateFeedbackBlock state="error" title="Bouquets unavailable" message={products.error}
-            actionLabel="Retry availability" onAction={() => { setProducts(null); setProductReload((value) => value + 1); }} />}
-          {products && !products.error && !products.data.some(({ inStock }) => inStock) && <p>No bouquets are in stock at this shop.</p>}
+          <p>Đổi chi nhánh sẽ xóa các mẫu hoa bạn đã chọn. Khi báo giá, đơn có thể do một chi nhánh khác xử lý.</p>
+          {!products && <p role="status">Đang tải số hàng hiện có…</p>}
+          {products?.error && <StateFeedbackBlock state="error" title="Chưa tải được danh sách hoa" message={products.error}
+            actionLabel="Tải lại" onAction={() => { setProducts(null); setProductReload((value) => value + 1); }} />}
+          {products && !products.error && !products.data.some(({ inStock }) => inStock) && <p>Chi nhánh này hiện không còn mẫu hoa nào.</p>}
           {products && products.data.length > 0 && <ul className="live-delivery-products">
             {products.data.map((product) => <li key={product.productId}>
               <div>
                 <strong>{product.name}</strong>
-                <p>{product.sku} · {money(product.unitPrice, product.currencyCode)}</p>
-                <p>{product.inStock ? `${product.availableStock} available at this shop` : "Out of stock at this shop"}</p>
+                <p>{product.sku} · {formatVnd(product.unitPrice)}</p>
+                <p>{product.inStock ? `Còn ${product.availableStock} tại chi nhánh này` : "Hết hàng tại chi nhánh này"}</p>
               </div>
-              <FormField id={`live-qty-${product.productId}`} label={`Quantity for ${product.name}`}>
+              <FormField id={`live-qty-${product.productId}`} label={`Số lượng ${product.name}`}>
                 <input id={`live-qty-${product.productId}`} className="fc-input" type="number" min="0" step="1" max={product.availableStock}
                   disabled={locked || !product.inStock} value={quantities[product.productId] ?? "0"}
                   onChange={(event) => { setQuantities({ ...quantities, [product.productId]: event.target.value }); clearReview(); }} />
               </FormField>
             </li>)}
           </ul>}
-          {invalidQuantity && <p role="alert">Enter a whole quantity within the stock shown for each bouquet.</p>}
-          {!items.length && products?.data.some(({ inStock }) => inStock) && <p>Choose a quantity above zero to add a bouquet to this order.</p>}
+          {invalidQuantity && <p role="alert">Vui lòng nhập số lượng là số nguyên, không vượt quá số hàng còn của từng mẫu hoa.</p>}
+          {!items.length && products?.data.some(({ inStock }) => inStock) && <p>Nhập số lượng lớn hơn 0 để thêm mẫu hoa vào đơn.</p>}
         </>}
       </section>
 
       <section className="live-delivery-panel" aria-labelledby="live-account-title">
-        <h2 id="live-account-title">Customer account</h2>
+        <h2 id="live-account-title">Tài khoản của bạn</h2>
         {authMessage && <p role="alert">{authMessage}</p>}
         {session ? <>
-          <p>Signed in as {session.customer.fullName}</p>
+          <p>Đang đăng nhập: {session.customer.fullName}</p>
           <Button variant="secondary" disabled={busy !== null} onClick={() => {
             setSession(null);
             setRegister(false);
             setAuthMessage("");
             if (!retry) clearReview();
-          }}>Sign out</Button>
+          }}>Đăng xuất</Button>
         </> : <form method="post" className="live-delivery-form" onSubmit={authenticate} aria-busy={busy === "auth"}>
           <FormField id="live-email" label="Email">
             <input id="live-email" className="fc-input" name="email" type="email" autoComplete="email" required />
           </FormField>
-          <FormField id="live-password" label="Password">
+          <FormField id="live-password" label="Mật khẩu">
             <input id="live-password" className="fc-input" name="password" type="password" minLength={8} maxLength={128}
               autoComplete={register ? "new-password" : "current-password"} required />
           </FormField>
           {register && <>
-            <FormField id="live-full-name" label="Full name">
+            <FormField id="live-full-name" label="Họ và tên">
               <input id="live-full-name" className="fc-input" name="fullName" autoComplete="name" minLength={2} maxLength={150} required />
             </FormField>
-            <FormField id="live-phone" label="Phone">
+            <FormField id="live-phone" label="Số điện thoại">
               <input id="live-phone" className="fc-input" name="phone" type="tel" autoComplete="tel" minLength={8} maxLength={32} required />
             </FormField>
           </>}
           <div className="live-delivery-actions">
-            <Button type="submit" loading={busy === "auth"}>{register ? "Register" : "Sign in"}</Button>
+            <Button type="submit" loading={busy === "auth"}>{register ? "Đăng ký" : "Đăng nhập"}</Button>
             <Button variant="secondary" disabled={busy !== null || retry !== null} onClick={() => {
               setAuthMessage("");
               setRegister((value) => !value);
-            }}>{register ? "Use an existing account" : "Create an account"}</Button>
+            }}>{register ? "Tôi đã có tài khoản" : "Tạo tài khoản"}</Button>
           </div>
         </form>}
       </section>
 
       <section className="live-delivery-panel" aria-labelledby="live-address-title">
-        <h2 id="live-address-title">Delivery details</h2>
-        {!session && <p>Sign in to check delivery availability and get a quote.</p>}
+        <h2 id="live-address-title">Thông tin giao hàng</h2>
+        {!session && <p>Vui lòng đăng nhập để kiểm tra khả năng giao hàng và lấy báo giá.</p>}
         <form method="post" onChange={clearReview} onSubmit={requestQuote} aria-busy={busy === "quote"}>
-          <fieldset className="live-delivery-form" aria-label="Recipient and address" disabled={locked}>
+          <fieldset className="live-delivery-form" aria-label="Người nhận và địa chỉ" disabled={locked}>
             {deliveryFields.map(({ name, label, ...props }) => <FormField key={name} id={`live-${name}`} label={label}>
               <input id={`live-${name}`} className="fc-input" name={name} required {...props} />
             </FormField>)}
-            <p id="live-coordinates-help" className="live-delivery-actions">Enter the decimal coordinates for this address so we can check which shop can deliver.</p>
-            <FormField id="live-latitude" label="Latitude">
+            <p id="live-coordinates-help" className="live-delivery-actions">
+              Nhập tọa độ của địa chỉ này dưới dạng số thập phân, dùng dấu chấm (ví dụ vĩ độ 10.7769, kinh độ 106.7009),
+              để chúng tôi kiểm tra chi nhánh nào giao được. Bạn có thể xem tọa độ khi nhấn giữ vào vị trí trên ứng dụng bản đồ.
+            </p>
+            <FormField id="live-latitude" label="Vĩ độ">
               <input id="live-latitude" className="fc-input" name="deliveryLatitude" type="number" inputMode="decimal"
                 min={-90} max={90} step="any" aria-describedby="live-coordinates-help" required />
             </FormField>
-            <FormField id="live-longitude" label="Longitude">
+            <FormField id="live-longitude" label="Kinh độ">
               <input id="live-longitude" className="fc-input" name="deliveryLongitude" type="number" inputMode="decimal"
                 min={-180} max={180} step="any" aria-describedby="live-coordinates-help" required />
             </FormField>
             <div className="live-delivery-actions">
-              <Button type="submit" disabled={!session || !items.length || invalidQuantity} loading={busy === "quote"}>Get delivery quote</Button>
+              <Button type="submit" disabled={!session || !items.length || invalidQuantity} loading={busy === "quote"}>Lấy báo giá giao hàng</Button>
             </div>
           </fieldset>
         </form>
-        {message && <p className="live-delivery-error" role="alert">{message}</p>}
+        {message && <div className="live-delivery-error" role="alert">
+          <p>{message}</p>
+          {messageCode && <p className="live-delivery-error-code">{messageCode}</p>}
+        </div>}
       </section>
 
       {review && <section className="live-delivery-panel" aria-labelledby="live-review-title" aria-busy={busy === "order"}>
-        <h2 id="live-review-title" ref={reviewHeading} tabIndex={-1}>Review your quote</h2>
-        <p>Allocated shop: {review.quote.processingBranchName}</p>
-        {review.quote.priceChangedFromBrowsingBranch && <p>Prices differ from your browsing shop. Review the updated total below.</p>}
+        <h2 id="live-review-title" ref={reviewHeading} tabIndex={-1}>Kiểm tra báo giá</h2>
+        <p>Chi nhánh xử lý: {review.quote.processingBranchName}</p>
+        {review.quote.priceChangedFromBrowsingBranch && <p>Giá ở chi nhánh này khác với chi nhánh bạn đang xem. Vui lòng xem lại tổng tiền mới bên dưới.</p>}
         <ul>{review.quote.lines.map((line) => <li key={line.productId}>
-          {line.quantity} × {line.productNameSnapshot} — {money(line.lineTotalSnapshot, review.quote.currencyCode)}
+          {line.quantity} × {line.productNameSnapshot}: {formatVnd(line.lineTotalSnapshot)}
         </li>)}</ul>
-        <p>Items: {money(review.quote.itemsSubtotal, review.quote.currencyCode)} · Delivery: {money(review.quote.deliveryFee, review.quote.currencyCode)}</p>
-        <p>Cash on delivery total: <strong>{money(review.quote.totalAmount, review.quote.currencyCode)}</strong></p>
-        <p>Deliver to {review.address.deliveryStreetAddress}, {review.address.deliveryDistrict}, {review.address.deliveryCity}.</p>
+        <p>Tạm tính: {formatVnd(review.quote.itemsSubtotal)}. Phí giao hàng: {formatVnd(review.quote.deliveryFee)}.</p>
+        <p>Tổng cộng, thanh toán khi nhận hàng: <strong>{formatVnd(review.quote.totalAmount)}</strong></p>
+        <p>Giao tới: {review.address.deliveryStreetAddress}, {review.address.deliveryDistrict}, {review.address.deliveryCity}.</p>
         <label className="live-delivery-confirm">
           <input type="checkbox" disabled={locked} checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
-          I confirm the total and allocated shop shown above.
+          Tôi xác nhận tổng tiền và chi nhánh xử lý ở trên.
         </label>
         <Button loading={busy === "order"} disabled={!confirmed || !session || retry === "blocked"
           || (retry !== null && latestAttempt.current?.customerId !== session?.customer.id)} onClick={placeOrder}>
-          {retry ? "Retry same order" : "Place cash-on-delivery order"}
+          {retry ? "Thử lại đúng đơn này" : "Đặt hàng, thanh toán khi nhận"}
         </Button>
       </section>}
     </div>

@@ -6,10 +6,10 @@ import "./storefront-landing.css";
 // Only facts that the live cash-on-delivery checkout already does (REQ-005, REQ-014, REQ-016, REQ-018).
 // No delivery times or fees are promised here: those are not decided yet.
 const deliverySteps = [
-  ["Choose your flowers", "Pick bouquets from the seasonal collection."],
-  ["Add your address", "Your order goes to the nearest FlowerChain shop that has every item in stock."],
-  ["Check the total", "You see that shop's prices and the delivery fee, and confirm the total before you order."],
-  ["Pay on arrival", "Pay in cash when your flowers arrive."],
+  ["Chọn hoa", "Chọn mẫu hoa bạn thích trong bộ sưu tập theo mùa."],
+  ["Nhập địa chỉ", "Đơn hàng được chuyển tới cửa hàng FlowerChain gần nhất có đủ mọi món bạn chọn."],
+  ["Kiểm tra tổng tiền", "Bạn xem giá của cửa hàng đó cùng phí giao hàng, và xác nhận tổng tiền trước khi đặt."],
+  ["Trả tiền khi nhận hoa", "Bạn thanh toán bằng tiền mặt khi hoa được giao tới."],
 ] as const;
 
 export function DeliveryStepsSection({ action }: { action: ReactNode }) {
@@ -18,8 +18,8 @@ export function DeliveryStepsSection({ action }: { action: ReactNode }) {
       <div className="shop-wrap">
         <div className="shop-section-head">
           <div>
-            <h2 id="shop-delivery-title">How delivery <em>works</em></h2>
-            <p>Every order is handled by one of our own shops, never a warehouse.</p>
+            <h2 id="shop-delivery-title">Cách chúng tôi <em>giao hoa</em></h2>
+            <p>Mỗi đơn hàng do chính một cửa hàng của chúng tôi chuẩn bị, không qua kho trung gian.</p>
           </div>
           <div className="shop-delivery-action">{action}</div>
         </div>
@@ -66,28 +66,28 @@ export function FlowerShopsSection({
     >
       <div className="shop-section-head">
         <div>
-          <Title id="shop-locations-title">Our flower <em>shops</em></Title>
-          <p>Find a FlowerChain shop near you.</p>
+          <Title id="shop-locations-title">Hệ thống <em>cửa hàng</em></Title>
+          <p>Tìm cửa hàng FlowerChain gần bạn.</p>
         </div>
         {shops.status === "ready" && shops.data.length > 0 && (
           <p className="shop-locations-count">
-            {shops.data.length} {shops.data.length === 1 ? "shop" : "shops"} in {cities} {cities === 1 ? "city" : "cities"}
+            {shops.data.length} cửa hàng tại {cities} tỉnh/thành
           </p>
         )}
       </div>
 
-      {shops.status === "loading" && <p className="shop-locations-note">Loading our shops…</p>}
+      {shops.status === "loading" && <p className="shop-locations-note">Đang tải danh sách cửa hàng…</p>}
       {shops.status === "error" && (
         <StateFeedbackBlock
           state="error"
-          title="Shops unavailable"
-          message="We could not load our shops. Please try again."
-          actionLabel="Try again"
+          title="Chưa tải được danh sách cửa hàng"
+          message="Đã có lỗi khi tải danh sách cửa hàng. Vui lòng thử lại."
+          actionLabel="Thử lại"
           onAction={live.retry}
         />
       )}
       {shops.status === "ready" && shops.data.length === 0 && (
-        <p className="shop-locations-note">Our shop list will appear here soon.</p>
+        <p className="shop-locations-note">Danh sách cửa hàng sẽ sớm có ở đây.</p>
       )}
       {shops.status === "ready" && shops.data.length > 0 && (
         <ul className="shop-locations-list">
@@ -95,7 +95,8 @@ export function FlowerShopsSection({
             <li key={branch.id} className="shop-locations-item" data-testid="landing-shop">
               <ShopName className="shop-locations-name">{branch.name}</ShopName>
               <p>{[branch.streetAddress, branch.district, branch.city].filter(Boolean).join(", ")}</p>
-              <p className="shop-locations-hours">{branch.operatingHours ? `Open ${branch.operatingHours.replace("-", "–")}` : ""}</p>
+              {/* Opening hours as "07:00–21:00": an en dash without spaces (vietnamese-glossary.md §2). */}
+              <p className="shop-locations-hours">{branch.operatingHours ? `Mở cửa ${branch.operatingHours.replace(/\s*[-–]\s*/, "–")}` : ""}</p>
               {branch.phone ? (
                 <a className="shop-locations-phone" href={`tel:${branch.phone.replace(/[^\d+]/g, "")}`}>{branch.phone}</a>
               ) : <span />}
@@ -109,11 +110,11 @@ export function FlowerShopsSection({
 
 // Answers state only what the live cash-on-delivery checkout does (REQ-004, REQ-014, REQ-018).
 const questions = [
-  ["How do I pay?", "In cash, when your flowers arrive. We don't take payment online."],
-  ["Which shop prepares my order?", "The nearest FlowerChain shop that has every item you chose in stock. You see its name before you place the order."],
-  ["Why can prices differ between shops?", "Each of our shops has its own prices. Your total uses the prices of the shop that prepares your order, and you confirm it before you order."],
-  ["Is there a delivery fee?", "Any delivery fee is shown with your total before you place the order."],
-  ["Do I need an account?", "Yes. You sign in or create an account before you get a delivery quote."],
+  ["Tôi thanh toán bằng cách nào?", "Bạn trả tiền mặt khi nhận hoa. Hiện chúng tôi chưa nhận thanh toán trực tuyến."],
+  ["Cửa hàng nào chuẩn bị đơn của tôi?", "Cửa hàng FlowerChain gần bạn nhất có đủ mọi món bạn chọn. Bạn sẽ thấy tên cửa hàng trước khi đặt hàng."],
+  ["Vì sao giá ở mỗi cửa hàng có thể khác nhau?", "Mỗi cửa hàng của chúng tôi có bảng giá riêng. Tổng tiền tính theo giá của cửa hàng chuẩn bị đơn, và bạn xác nhận trước khi đặt."],
+  ["Có tính phí giao hàng không?", "Nếu có phí giao hàng, phí sẽ hiện cùng tổng tiền trước khi bạn đặt."],
+  ["Tôi có cần tài khoản không?", "Có. Bạn đăng nhập hoặc tạo tài khoản trước khi lấy báo giá giao hàng."],
 ] as const;
 
 /** Every answer is shown open: nothing to expand, nothing that animates height. */
@@ -122,8 +123,8 @@ export function OrderQuestionsSection() {
     <section className="shop-wrap shop-faq" aria-labelledby="shop-faq-title" data-testid="landing-faq">
       <div className="shop-section-head">
         <div>
-          <h2 id="shop-faq-title">Questions before you <em>order</em></h2>
-          <p>Paying, prices and the shop that prepares your flowers.</p>
+          <h2 id="shop-faq-title">Câu hỏi trước khi <em>đặt hoa</em></h2>
+          <p>Về thanh toán, giá và cửa hàng chuẩn bị hoa cho bạn.</p>
         </div>
       </div>
       <ul className="shop-faq-list">
@@ -138,7 +139,8 @@ export function OrderQuestionsSection() {
   );
 }
 
-const statement = "Flowers from our own shops, paid for in cash at your door.".split(" ");
+// Twelve words, as before: the scroll moment lights one word per 5% of the section's entry.
+const statement = "Hoa từ cửa hàng của chúng tôi, trả tiền mặt tại nhà.".split(" ");
 
 /**
  * The closing statement. Its words light up from muted to ink as the section scrolls through the

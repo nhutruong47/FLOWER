@@ -2,6 +2,19 @@
 
 Newest entries first. Each entry gives the date, what was done (with task IDs), the evidence, and what's next.
 
+## 2026-12-02: Whole user interface in Vietnamese (TASK-032)
+
+- The owner answered B7a with "DỊCH TOÀN BỘ". The admin app and the storefront are now fully in Vietnamese: pages, states, errors, SEO, and `lang="vi"`.
+- Three agents did the work on separate branches:
+  - shared parts: glossary, `450.000 ₫`, dates, labels, `problemText`, demo data;
+  - the admin app;
+  - the storefront, rebased on `main` after the outside storefront rework `9860cb8`.
+- The orchestrator merged the three branches with the latest `main`, resolved one e2e conflict, and fixed a review finding: the demo password was shown in production builds.
+- Evidence: typecheck 0 errors; 46/46 unit tests with webstorage off (the 5 known failures are local to Node 26); build and prerender passed; 3/3 e2e passed in Chrome; screenshots checked.
+- New open questions:
+  - B7d: a font file that covers Vietnamese, because the current fonts miss most Vietnamese letters;
+  - B7e: Vietnamese URL paths.
+
 ## 2026-12-02: Fix branches merged into main; PostgreSQL tests run on main
 
 - Another session merged `fix/BUG-004-backend-ci`, `chore/TASK-022-boundary-tests`, `fix/BUG-005-stock-overflow`, `fix/TASK-023-postgresql-scenarios` and `feat/TASK-026-storefront-landing` into `main` (`4635fb0`). The merges were made locally, without pull requests, and pushed.

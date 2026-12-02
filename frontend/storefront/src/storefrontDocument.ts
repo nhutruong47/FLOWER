@@ -19,11 +19,14 @@ function setMeta(attribute: "name" | "property", key: string, value: string | nu
 export function updateStorefrontDocument(pathname: string) {
   const seo = getStorefrontSeo(pathname);
   const canonical = seo.path && siteRoot ? getStorefrontCanonicalUrl(siteRoot, seo.path) : null;
+  // The storefront is Vietnamese only (TASK-032); index.html and the prerender set the same language.
+  document.documentElement.lang = "vi";
   document.title = seo.title;
   setMeta("name", "description", seo.description);
   setMeta("name", "robots", canonical ? "index, follow" : "noindex, follow");
   setMeta("property", "og:title", seo.title);
   setMeta("property", "og:description", seo.description);
+  setMeta("property", "og:locale", "vi_VN");
   setMeta("property", "og:type", canonical ? "website" : null);
   setMeta("property", "og:url", canonical);
   setMeta("property", "og:image", canonical && siteRoot ? new URL("images/hero-roses.webp", siteRoot).href : null);

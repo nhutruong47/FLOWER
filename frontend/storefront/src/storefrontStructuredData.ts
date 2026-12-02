@@ -21,18 +21,19 @@ export function getStorefrontStructuredData(siteRoot: string | URL, path: string
       "@id": `${home}#website`,
       name: "FlowerChain",
       url: home,
-      inLanguage: "en",
+      inLanguage: "vi",
       publisher: { "@id": organization },
     },
   ];
 
   const breadcrumb = [{ name: "FlowerChain", path: "/" }];
+  // Breadcrumb names match the storefront navigation labels.
   if (path === "/branches") {
-    breadcrumb.push({ name: "Branches", path });
+    breadcrumb.push({ name: "Chi nhánh", path });
   } else if (path === "/flower-care") {
-    breadcrumb.push({ name: "Flower care", path });
+    breadcrumb.push({ name: "Chăm sóc hoa", path });
   } else if (path === "/bouquets" || path.startsWith("/bouquets/")) {
-    breadcrumb.push({ name: "Bouquets", path: "/bouquets" });
+    breadcrumb.push({ name: "Danh mục hoa", path: "/bouquets" });
     const product = DEMO_PRODUCT_SEEDS.find(({ sku }) => path === `/bouquets/${sku.toLowerCase()}`);
     if (product) breadcrumb.push({ name: product.name, path });
   }

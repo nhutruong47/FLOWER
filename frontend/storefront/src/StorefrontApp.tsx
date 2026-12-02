@@ -5,13 +5,18 @@ import {
   DEMO_BRANCHES,
   DEMO_CATEGORIES,
   DEMO_ORDERS,
+  DEMO_PRODUCT_SEEDS,
   formatVnd,
   FormField,
+  fulfilmentLabel,
   getStorefrontProductsForBranch,
   OrderDetailResponse,
   OrderQuoteResponse,
   OrderSnapshotReceiptTable,
+  orderStatusLabel,
   OrderStatusTimeline,
+  paymentMethodLabel,
+  paymentStatusLabel,
   ProblemAlertBanner,
   ProblemDetail,
   PublicBranchResponse,
@@ -30,6 +35,7 @@ import {
   LiveCatalogPage,
   LiveOrdersPage,
   LiveProductDetailPage,
+  unitLabelText,
 } from "./LiveStorefrontPages";
 import { StorefrontAdsPreferences } from "./StorefrontAdsPreferences";
 import { copyGoogleAdsClickIds, isGoogleAdsConfigured, trackGoogleAdsCallClick } from "./googleAds";
@@ -67,13 +73,13 @@ const storefrontLinks = [
 ] as const satisfies readonly (readonly [StorefrontRoute, string])[];
 
 const demoStorefrontLinks = [
-  ["catalog", "Shop bouquets"],
-  ["branches", "Our branches"],
-  ["promotions", "Seasonal notes"],
-  ["support", "Flower care"],
-  ["order-delivery", "Order delivery"],
-  ["orders", "My orders"],
-  ["account", "Account"],
+  ["catalog", "Danh mục hoa"],
+  ["branches", "Chi nhánh"],
+  ["promotions", "Mùa hoa"],
+  ["support", "Chăm sóc hoa"],
+  ["order-delivery", "Đặt giao hoa"],
+  ["orders", "Đơn hàng"],
+  ["account", "Tài khoản"],
 ] as const satisfies readonly (readonly [StorefrontRoute, string])[];
 
 const demoOnlyRoutes: ReadonlySet<StorefrontRoute> = new Set(["payment-status", "order-detail"]);
@@ -131,7 +137,7 @@ function HomeHero({ children }: { children: ReactNode }) {
 
 function StorefrontWordmark({ onClick }: { onClick: () => void }) {
   return (
-    <ShopLink path="/" className="shop-wordmark" onFollow={onClick} aria-label="FlowerChain home">
+    <ShopLink path="/" className="shop-wordmark" onFollow={onClick} aria-label="Trang chủ FlowerChain">
       <FlowerMark />
       <span>FlowerChain</span>
     </ShopLink>
@@ -149,7 +155,7 @@ export function BranchPriceSelectorBar({
 }) {
   return (
     <div className="shop-branch-select" data-testid="branch-price-selector-bar">
-      <label htmlFor="storefront-branch-selector">Shop by branch</label>
+      <label htmlFor="storefront-branch-selector">Xem giá theo chi nhánh</label>
       <select
         id="storefront-branch-selector"
         data-testid="branch-selector-select"
@@ -188,7 +194,7 @@ export function ProductBouquetCard({
       <ShopLink
         className="shop-product-photo"
         path={productPath(product.sku)}
-        aria-label={`View ${product.name}`}
+        aria-label={`Xem ${product.name}`}
         onFollow={() => onOpenDetail(product)}
       >
         {product.imageUrl && (
@@ -203,7 +209,7 @@ export function ProductBouquetCard({
       <button
         type="button"
         className="shop-product-save"
-        aria-label={`Wishlist ${product.name}`}
+        aria-label={`Lưu ${product.name}`}
         aria-pressed={isWishlisted}
         onClick={() => onToggleWishlist(product.productId)}
       >
@@ -220,7 +226,7 @@ export function ProductBouquetCard({
           data-testid={`product-stock-${product.sku}`}
           data-available={product.inStock}
         >
-          {product.inStock ? `${product.availableStock} available here` : "Out of stock at this branch"}
+          {product.inStock ? `Còn ${product.availableStock} tại chi nhánh này` : "Hết hàng tại chi nhánh này"}
         </span>
         <div className="shop-product-purchase">
           <div className="shop-product-price tabular-nums" data-testid={`product-price-${product.sku}`}>
@@ -228,11 +234,11 @@ export function ProductBouquetCard({
           </div>
           {onAddToCart ? (
             <Button variant="secondary" disabled={!product.inStock} onClick={() => onAddToCart(product)}>
-              {product.inStock ? "Add to bag" : "Unavailable here"}
+              {product.inStock ? "Thêm vào giỏ" : "Hết hàng tại đây"}
             </Button>
           ) : (
             <ShopLink path="/order-delivery" className="fc-btn fc-btn-secondary" onFollow={onOrderDelivery}>
-              Check live stock
+              Xem hàng hiện có
             </ShopLink>
           )}
         </div>
@@ -252,7 +258,7 @@ export function FulfilmentModeSwitcher({
   return (
     <div
       role="group"
-      aria-label="Fulfilment method"
+      aria-label="Hình thức nhận hàng"
       style={{
         display: "grid",
         gridTemplateColumns: "1fr 1fr",
@@ -275,11 +281,12 @@ export function FulfilmentModeSwitcher({
           fontFamily: "var(--font-body)",
         }}
       >
+        {/* REQ-014: the server picks the nearest branch with full stock. */}
         <div style={{ fontWeight: 600, fontSize: "var(--text-sm)" }}>
-          Home delivery (Automatic nearest stocked branch)
+          {fulfilmentLabel("DELIVERY")}
         </div>
         <div style={{ fontSize: "var(--text-xs)", color: "var(--color-muted)" }}>
-          System assigns the closest branch with full stock (REQ-014)
+          Hệ thống tự chọn chi nhánh gần bạn nhất có đủ hàng
         </div>
       </button>
 
@@ -299,11 +306,12 @@ export function FulfilmentModeSwitcher({
           fontFamily: "var(--font-body)",
         }}
       >
+        {/* REQ-013: pickup at an active branch that has the items in stock. */}
         <div style={{ fontWeight: 600, fontSize: "var(--text-sm)" }}>
-          In-store pickup (Choose your collection shop)
+          {fulfilmentLabel("PICKUP")}
         </div>
         <div style={{ fontSize: "var(--text-xs)", color: "var(--color-muted)" }}>
-          Collect directly from an active stocked branch (REQ-013)
+          Bạn chọn chi nhánh còn hàng để tới nhận hoa
         </div>
       </button>
     </div>
@@ -339,13 +347,14 @@ export function CheckoutPriceReconciliationNotice({
         gap: "var(--space-xs)",
       }}
     >
+      {/* REQ-004 / REQ-017: the customer confirms the processing branch's prices before ordering. */}
       <strong style={{ fontSize: "var(--text-sm)" }}>
-        Branch price reconciliation required (REQ-004 / REQ-017)
+        Vui lòng xác nhận giá theo chi nhánh
       </strong>
       <p style={{ margin: 0, fontSize: "var(--text-sm)", color: "var(--color-ink-2)" }}>
-        You browsed prices under <strong>{browsingBranchName}</strong>, while your order will be
-        fulfilled by <strong>{quote.processingBranchName}</strong> (nearest active branch holding
-        full stock for your items). That branch has a different price schedule.
+        Bạn đang xem giá của <strong>{browsingBranchName}</strong>, nhưng đơn hàng sẽ do{" "}
+        <strong>{quote.processingBranchName}</strong> xử lý (chi nhánh gần nhất đang hoạt động có đủ
+        hàng bạn chọn). Chi nhánh này có bảng giá khác.
       </p>
       <label
         style={{
@@ -364,7 +373,7 @@ export function CheckoutPriceReconciliationNotice({
           checked={confirmed}
           onChange={(e) => onToggleConfirmed(e.target.checked)}
         />
-        I confirm the updated total of {formatVnd(quote.totalAmount)} from{" "}
+        Tôi xác nhận tổng tiền mới {formatVnd(quote.totalAmount)} của{" "}
         {quote.processingBranchName}
       </label>
     </div>
@@ -403,9 +412,9 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
   ]);
   const [cart, setCart] = useState<CartLine[]>([
     {
-      productId: "550e8400-e29b-41d4-a716-446655440010",
-      sku: "RRB-01",
-      name: "Da Lat Crimson Garden Rose Bouquet",
+      productId: DEMO_PRODUCT_SEEDS[0].productId,
+      sku: DEMO_PRODUCT_SEEDS[0].sku,
+      name: DEMO_PRODUCT_SEEDS[0].name,
       quantity: 2,
     },
   ]);
@@ -414,11 +423,11 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
   const [fulfilmentType, setFulfilmentType] = useState<"DELIVERY" | "PICKUP">("DELIVERY");
   const [pickupBranchId, setPickupBranchId] = useState<string>(DEMO_BRANCHES[0].id);
   const [deliveryZonePreset, setDeliveryZonePreset] = useState<"NEAR_D1" | "NEAR_BT" | "OUT_OF_RANGE">("NEAR_D1");
-  const [recipientName, setRecipientName] = useState<string>("Nguyen Thi Lan");
+  const [recipientName, setRecipientName] = useState<string>("Nguyễn Thị Lan");
   const [recipientPhone, setRecipientPhone] = useState<string>("0909123456");
-  const [streetAddress, setStreetAddress] = useState<string>("123 Dien Bien Phu");
-  const [district, setDistrict] = useState<string>("Binh Thanh");
-  const [city, setCity] = useState<string>("Ho Chi Minh City");
+  const [streetAddress, setStreetAddress] = useState<string>("123 Điện Biên Phủ");
+  const [district, setDistrict] = useState<string>("Bình Thạnh");
+  const [city, setCity] = useState<string>("TP. Hồ Chí Minh");
   const [paymentMethod, setPaymentMethod] = useState<"ONLINE_GATEWAY" | "COD" | "PAY_AT_PICKUP">(
     "ONLINE_GATEWAY"
   );
@@ -550,6 +559,8 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
   function handlePlaceOrder() {
     if (!currentQuote) return;
     setProblemError(null);
+    // The demo problems below mimic the server's Problem Details, whose title and detail are English. They are
+    // never shown: ProblemAlertBanner shows the Vietnamese text for the error code (TASK-032).
     if (fulfilmentType === "DELIVERY" && deliveryZonePreset === "OUT_OF_RANGE") {
       setProblemError({
         type: "https://flowerchain.com/problems/delivery-out-of-coverage",
@@ -572,9 +583,10 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
         errorCode: "VALIDATION_FAILED",
         requestId: "req_01JDF9Z9A1",
         timestamp: new Date().toISOString(),
+        // Field messages are shown as written, so they are Vietnamese.
         errors: {
-          recipientName: "Recipient name is required",
-          recipientPhone: "Recipient phone is required",
+          recipientName: "Vui lòng nhập tên người nhận.",
+          recipientPhone: "Vui lòng nhập số điện thoại người nhận.",
         },
       });
       return;
@@ -674,11 +686,11 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
 
   return (
     <div className="flower-shop">
-      <a className="shop-skip" href="#shop-content">Skip to content</a>
+      <a className="shop-skip" href="#shop-content">Bỏ qua, tới nội dung chính</a>
       <header className="shop-header">
         <div className="shop-wrap shop-header-inner">
           <StorefrontWordmark onClick={() => setRoute("home")} />
-          <nav className="shop-desktop-nav" aria-label="Storefront navigation">
+          <nav className="shop-desktop-nav" aria-label="Điều hướng chính">
             {links.slice(0, demoMode ? 3 : 5).map(([target, label]) => (
               <ShopLink
                 key={target}
@@ -708,9 +720,9 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
             >
               <summary>
                 <span className="shop-menu-compact">Menu</span>
-                <span className="shop-menu-wide">More</span>
+                <span className="shop-menu-wide">Xem thêm</span>
               </summary>
-              <nav className="shop-menu-panel" aria-label="More storefront pages">
+              <nav className="shop-menu-panel" aria-label="Các trang khác">
                 {links.map(([target, label], index) => (
                   <ShopLink
                     key={target}
@@ -733,14 +745,14 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                     setRoute("wishlist");
                   }}
                 >
-                  Saved arrangements
+                  Mẫu hoa đã lưu
                 </button>
               </nav>
             </details>
             <button
               type="button"
               className="shop-saved-button"
-              aria-label={`Saved arrangements (${wishlistIds.length})`}
+              aria-label={`Mẫu hoa đã lưu (${wishlistIds.length})`}
               onClick={() => setRoute("wishlist")}
             >
               <span aria-hidden="true">♡</span>
@@ -761,7 +773,7 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
             >
               <span className="shop-bag-icon" aria-hidden="true" />
               {demoMode ? (
-                <>Bag <span className="shop-bag-count" aria-live="polite">{totalBagCount}</span></>
+                <>Giỏ hàng <span className="shop-bag-count" aria-live="polite">{totalBagCount}</span></>
               ) : liveCart.totalCount > 0 ? (
                 <>Giỏ hàng <span className="shop-bag-count" aria-live="polite">{liveCart.totalCount}</span></>
               ) : (
@@ -796,10 +808,10 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
 
         {route === "not-found" && (
           <section className="shop-not-found">
-            <h1>Page not found</h1>
-            <p>Browse seasonal bouquets or find a FlowerChain branch near you.</p>
+            <h1>Không tìm thấy trang</h1>
+            <p>Trang bạn tìm không có hoặc đã được chuyển. Bạn có thể xem các mẫu hoa theo mùa hoặc tìm chi nhánh FlowerChain gần bạn.</p>
             <ShopLink path="/bouquets" className="fc-btn fc-btn-primary" onFollow={() => setRoute("catalog")}>
-              Browse bouquets
+              Xem các mẫu hoa
             </ShopLink>
           </section>
         )}
@@ -809,18 +821,18 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
             <HomeHero>
               <div className="shop-wrap shop-hero-inner">
                 <div className="shop-hero-copy">
-                  <p className="shop-hero-location">Cash on delivery</p>
+                  <p className="shop-hero-location">Thanh toán khi nhận hàng</p>
                   <h1 id="shop-hero-title">
-                    <span className="shop-hero-line"><span>Flowers for</span></span>{" "}
-                    <span className="shop-hero-line"><em>the occasion.</em></span>
+                    <span className="shop-hero-line"><span>Hoa tươi</span></span>{" "}
+                    <span className="shop-hero-line"><em>cho mọi dịp.</em></span>
                   </h1>
-                  <p className="shop-hero-description">Seasonal bouquets and arrangements from our own flower shops. Order for delivery and pay in cash when your flowers arrive.</p>
+                  <p className="shop-hero-description">Bó hoa và bình hoa theo mùa, cắm tại chính các cửa hàng của chúng tôi. Bạn đặt giao tận nơi và trả tiền mặt khi nhận hoa.</p>
                   <div className="shop-hero-actions">
                     <ShopLink path="/order-delivery" className="fc-btn fc-btn-primary" onFollow={() => setRoute("order-delivery")}>
-                      Order delivery <span aria-hidden="true">→</span>
+                      Đặt giao hoa <span aria-hidden="true">→</span>
                     </ShopLink>
                     <ShopLink path="/bouquets" className="shop-text-button" onFollow={() => setRoute("catalog")}>
-                      Browse bouquets <span aria-hidden="true">→</span>
+                      Xem các mẫu hoa <span aria-hidden="true">→</span>
                     </ShopLink>
                   </div>
                 </div>
@@ -832,8 +844,8 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
               <section className="shop-wrap shop-collection" aria-labelledby="shop-collection-title">
                 <div className="shop-section-head">
                   <div>
-                    <h2 id="shop-collection-title">The seasonal <em>collection</em></h2>
-                    <p>Choose a branch to see its prices and availability.</p>
+                    <h2 id="shop-collection-title">Bộ sưu tập <em>theo mùa</em></h2>
+                    <p>Chọn chi nhánh để xem giá và số hàng còn lại.</p>
                   </div>
                   {branchSelector}
                 </div>
@@ -846,13 +858,13 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
             <DeliveryStepsSection
               action={
                 <ShopLink path="/order-delivery" className="fc-btn fc-btn-primary" onFollow={() => setRoute("order-delivery")}>
-                  Order delivery <span aria-hidden="true">→</span>
+                  Đặt giao hoa <span aria-hidden="true">→</span>
                 </ShopLink>
               }
             />
             <FlowerShopsSection branches={demoMode ? DEMO_BRANCHES : undefined} source={demoMode ? undefined : homeShops} />
             <OrderQuestionsSection />
-            <ClosingSection action={renderOrderLink({ className: "fc-btn fc-btn-primary", children: <>Order delivery <span aria-hidden="true">→</span></> })} />
+            <ClosingSection action={renderOrderLink({ className: "fc-btn fc-btn-primary", children: <>Đặt giao hoa <span aria-hidden="true">→</span></> })} />
           </>
         )}
 
@@ -871,20 +883,20 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
           <section className="shop-catalog" aria-labelledby="shop-catalog-title">
             <div className="shop-catalog-head">
               <div>
-                <h1 id="shop-catalog-title">Bouquets &amp; <em>arrangements</em></h1>
-                <p>{demoMode ? `Prices and availability at ${selectedBranch.name}.` : "Browse seasonal examples here, then choose from current shop stock when you order."}</p>
+                <h1 id="shop-catalog-title">Danh mục <em>hoa tươi</em></h1>
+                <p>{demoMode ? `Giá và số hàng còn lại tại ${selectedBranch.name}.` : "Xem các mẫu hoa theo mùa tại đây, rồi chọn từ hàng hiện có của chi nhánh khi đặt hoa."}</p>
                 {!demoMode && <ShopLink path="/order-delivery" className="fc-btn fc-btn-primary" onFollow={() => setRoute("order-delivery")}>
-                  Order from live stock
+                  Đặt từ hàng hiện có
                 </ShopLink>}
               </div>
               <div className="shop-catalog-fields">
                 <div className="shop-catalog-search">
-                  <FormField id="catalog-search-input" label="Search bouquets by flower or SKU">
+                  <FormField id="catalog-search-input" label="Tìm theo tên hoa hoặc mã SKU">
                     <input
                       id="catalog-search-input"
                       className="fc-input"
                       type="search"
-                      placeholder="e.g. Rose, Lily, RRB-01"
+                      placeholder="VD: hồng, ly, RRB-01"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                     />
@@ -895,13 +907,13 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
             </div>
 
             <div className="shop-catalog-toolbar">
-              <div className="shop-catalog-filters" role="group" aria-label="Filter by arrangement type">
+              <div className="shop-catalog-filters" role="group" aria-label="Lọc theo danh mục hoa">
                 <Button
                   variant={selectedCategoryId === "" ? "primary" : "secondary"}
                   aria-pressed={selectedCategoryId === ""}
                   onClick={() => setSelectedCategoryId("")}
                 >
-                  All arrangements
+                  Tất cả
                 </Button>
                 {DEMO_CATEGORIES.map((cat) => (
                   <Button
@@ -915,16 +927,16 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                 ))}
               </div>
               <p role="status" className="shop-catalog-count">
-                {catalogProducts.length} {catalogProducts.length === 1 ? "arrangement" : "arrangements"}
+                {catalogProducts.length} mẫu hoa
               </p>
             </div>
 
             {catalogProducts.length === 0 ? (
               <StateFeedbackBlock
                 state="empty"
-                title="No arrangements match your filter"
-                message="Try clearing your search query or switching to another product category."
-                actionLabel="Reset filters"
+                title="Không tìm thấy mẫu hoa phù hợp"
+                message="Hãy thử xóa từ khóa tìm kiếm hoặc chọn danh mục khác."
+                actionLabel="Đặt lại bộ lọc"
                 onAction={() => {
                   setSearchQuery("");
                   setSelectedCategoryId("");
@@ -953,9 +965,9 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
             {!activeProduct ? (
               <StateFeedbackBlock
                 state="empty"
-                title="Select a bouquet to inspect"
-                message="Return to the catalog to view bouquet details and cross-branch availability."
-                actionLabel="Back to catalog"
+                title="Không tìm thấy mẫu hoa"
+                message="Bạn hãy quay lại danh mục để xem chi tiết mẫu hoa và số hàng tại từng chi nhánh."
+                actionLabel="Quay lại danh mục"
                 onAction={() => setRoute("catalog")}
               />
             ) : (
@@ -986,7 +998,7 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
 
                 <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-md)" }}>
                   <div style={{ fontSize: "var(--text-sm)", color: "var(--color-muted)" }}>
-                    SKU: {activeProduct.sku} · Unit: {activeProduct.unitLabel ?? "BOUQUET"}
+                    SKU: {activeProduct.sku} · Đơn vị: {unitLabelText(activeProduct.unitLabel ?? "BOUQUET")}
                   </div>
                   <h1 style={{ fontSize: "var(--text-3xl)" }}>{activeProduct.name}</h1>
                   <p style={{ margin: 0 }}>{activeProduct.description}</p>
@@ -1001,7 +1013,7 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                     }}
                   >
                     <div style={{ fontSize: "var(--text-sm)", color: "var(--color-muted)" }}>
-                      Price at {selectedBranch.name}:
+                      Giá tại {selectedBranch.name}:
                     </div>
                     <div style={{ fontSize: "var(--text-2xl)", fontWeight: 600, color: "var(--color-ink)" }}>
                       {formatVnd(activeProduct.unitPrice)}
@@ -1016,23 +1028,23 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                       }}
                     >
                       {activeProduct.inStock
-                        ? `${activeProduct.availableStock} units available at this branch`
-                        : "Currently out of stock at this branch"}
+                        ? `Còn ${activeProduct.availableStock} tại chi nhánh này`
+                        : "Hiện đã hết hàng tại chi nhánh này"}
                     </div>
                   </div>
 
                   <div style={{ display: "flex", gap: "var(--space-sm)" }}>
                     {demoMode ? (
                       <Button variant="primary" disabled={!activeProduct.inStock} onClick={() => handleAddToCart(activeProduct)}>
-                        Add to bag
+                        Thêm vào giỏ
                       </Button>
                     ) : (
                       <ShopLink path="/order-delivery" className="fc-btn fc-btn-primary" onFollow={() => setRoute("order-delivery")}>
-                        Check live stock
+                        Xem hàng hiện có
                       </ShopLink>
                     )}
                     <Button variant="secondary" onClick={() => setRoute("catalog")}>
-                      Back to catalog
+                      Quay lại danh mục
                     </Button>
                   </div>
 
@@ -1044,7 +1056,8 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                     }}
                   >
                     <h2 style={{ fontSize: "var(--text-lg)", marginBottom: "var(--space-xs)" }}>
-                      Price & stock across all active branches (REQ-002, REQ-004)
+                      {/* REQ-002, REQ-004: each branch has its own stock and prices. */}
+                      Giá và số hàng tại các chi nhánh
                     </h2>
                     <table
                       className="tabular-nums"
@@ -1052,9 +1065,9 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                     >
                       <thead>
                         <tr style={{ borderBottom: "var(--rule-hair) solid var(--color-rule-2)", textAlign: "left" }}>
-                          <th style={{ padding: "8px 4px" }}>Branch</th>
-                          <th style={{ padding: "8px 4px", textAlign: "right" }}>Branch price</th>
-                          <th style={{ padding: "8px 4px", textAlign: "right" }}>Available stock</th>
+                          <th style={{ padding: "8px 4px" }}>Chi nhánh</th>
+                          <th style={{ padding: "8px 4px", textAlign: "right" }}>Giá theo chi nhánh</th>
+                          <th style={{ padding: "8px 4px", textAlign: "right" }}>Có sẵn</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1069,10 +1082,10 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                             >
                               <td style={{ padding: "8px 4px", fontWeight: 500 }}>{b.name}</td>
                               <td style={{ padding: "8px 4px", textAlign: "right" }}>
-                                {snap ? formatVnd(snap.unitPrice) : "—"}
+                                {snap ? formatVnd(snap.unitPrice) : "Không bán"}
                               </td>
                               <td style={{ padding: "8px 4px", textAlign: "right" }}>
-                                {snap ? `${snap.availableStock} units` : "0"}
+                                {snap ? (snap.inStock ? `Còn ${snap.availableStock}` : "Hết hàng") : "—"}
                               </td>
                             </tr>
                           );
@@ -1090,9 +1103,9 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
         {route === "branches" && !demoMode && <FlowerShopsSection variant="page" />}
         {route === "branches" && demoMode && (
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-lg)" }}>
-            <h1 style={{ fontSize: "var(--text-3xl)" }}>Our flower shop branches</h1>
+            <h1 style={{ fontSize: "var(--text-3xl)" }}>Các chi nhánh FlowerChain</h1>
             <p style={{ margin: 0, fontSize: "var(--text-sm)", color: "var(--color-muted)" }}>
-              Every branch holds its own physical flower inventory and branch price schedule.
+              Mỗi chi nhánh có kho hoa và bảng giá riêng.
             </p>
             <div
               style={{
@@ -1115,14 +1128,14 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                   }}
                 >
                   <div style={{ fontSize: "var(--text-xs)", color: "var(--color-muted)" }}>
-                    Branch code: {branch.code} · Delivery radius: {branch.maxDeliveryRadiusKm} km
+                    Mã chi nhánh: {branch.code} · Bán kính giao hàng: {branch.maxDeliveryRadiusKm} km
                   </div>
                   <h3 style={{ fontSize: "var(--text-xl)" }}>{branch.name}</h3>
                   <p style={{ margin: 0, fontSize: "var(--text-sm)" }}>
                     {branch.streetAddress}, {branch.district}, {branch.city}
                   </p>
                   <div style={{ fontSize: "var(--text-xs)", color: "var(--color-muted)" }}>
-                    Hours: {branch.operatingHours} · Phone: {branch.phone}
+                    Giờ mở cửa: {branch.operatingHours} · Điện thoại: {branch.phone}
                   </div>
                   <div style={{ marginTop: "var(--space-sm)" }}>
                     <Button
@@ -1133,8 +1146,8 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                       }}
                     >
                       {selectedBranchId === branch.id
-                        ? "Currently viewing this branch"
-                        : "Shop this branch's prices"}
+                        ? "Đang xem chi nhánh này"
+                        : "Xem giá chi nhánh này"}
                     </Button>
                   </div>
                 </div>
@@ -1146,13 +1159,13 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
         {/* 5. SHOPPING CART */}
         {demoMode && (route === "cart" || (route === "checkout" && !currentQuote)) && (
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-lg)" }}>
-            <h1 style={{ fontSize: "var(--text-3xl)" }}>Shopping bag</h1>
+            <h1 style={{ fontSize: "var(--text-3xl)" }}>Giỏ hàng</h1>
             {cart.length === 0 ? (
               <StateFeedbackBlock
                 state="empty"
-                title="Your flower bag is empty"
-                message="Browse our seasonal arrangements to add fresh stems to your bag."
-                actionLabel="Browse bouquets"
+                title="Giỏ hàng của bạn đang trống"
+                message="Bạn hãy xem các mẫu hoa theo mùa và thêm hoa tươi vào giỏ."
+                actionLabel="Xem các mẫu hoa"
                 onAction={() => setRoute("catalog")}
               />
             ) : (
@@ -1187,7 +1200,7 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                       <div>
                         <div style={{ fontWeight: 600, color: "var(--color-ink)" }}>{item.name}</div>
                         <div style={{ fontSize: "var(--text-xs)", color: "var(--color-muted)" }}>
-                          SKU: {item.sku} · {formatVnd(unitPrice)} at {selectedBranch.name}
+                          SKU: {item.sku} · {formatVnd(unitPrice)} tại {selectedBranch.name}
                         </div>
                       </div>
                       <div style={{ display: "flex", alignItems: "center", gap: "var(--space-sm)" }}>
@@ -1234,14 +1247,14 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
 
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <Button variant="secondary" onClick={() => setRoute("catalog")}>
-                    Continue shopping
+                    Tiếp tục chọn hoa
                   </Button>
                   <Button
                     variant="primary"
                     data-testid="proceed-to-checkout-btn"
                     onClick={() => setRoute("checkout")}
                   >
-                    Proceed to checkout
+                    Đặt hàng
                   </Button>
                 </div>
               </div>
@@ -1252,7 +1265,7 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
         {/* 6. CHECKOUT (REQ-005, REQ-006, REQ-012, REQ-013, REQ-014, REQ-017) */}
         {demoMode && route === "checkout" && currentQuote && (
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-lg)" }}>
-            <h1 style={{ fontSize: "var(--text-3xl)" }}>Checkout & branch allocation</h1>
+            <h1 style={{ fontSize: "var(--text-3xl)" }}>Đặt hàng</h1>
 
             <div
               style={{
@@ -1274,7 +1287,7 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                   gap: "var(--space-md)",
                 }}
               >
-                <h2 style={{ fontSize: "var(--text-xl)" }}>1. Fulfilment method (REQ-013)</h2>
+                <h2 style={{ fontSize: "var(--text-xl)" }}>1. Hình thức nhận hàng</h2>
                 <FulfilmentModeSwitcher
                   mode={fulfilmentType}
                   onChangeMode={(m) => {
@@ -1294,14 +1307,14 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                         color: "var(--color-ink)",
                       }}
                     >
-                      Automatic branch allocation (REQ-012, REQ-014): The fulfilling branch is
-                      resolved on the server by distance and stock availability—no manual fulfilling
-                      branch selection is permitted for delivery orders.
+                      {/* REQ-012, REQ-014: the server picks the processing branch; the browser cannot choose it. */}
+                      Hệ thống tự chọn chi nhánh xử lý theo khoảng cách và số hàng còn lại. Với đơn
+                      giao tận nơi, bạn không cần chọn chi nhánh.
                     </div>
 
                     <FormField
                       id="delivery-zone-preset"
-                      label="Delivery destination coordinates preset (Demo test selector)"
+                      label="Vị trí giao hàng mẫu (chỉ dùng trong bản demo)"
                     >
                       <select
                         id="delivery-zone-preset"
@@ -1316,18 +1329,18 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                         }}
                       >
                         <option value="NEAR_D1">
-                          District 1 address (10.7735, 106.7032 — closest to District 1 Flagship)
+                          Địa chỉ ở Quận 1 (10.7735, 106.7032), gần FlowerChain Quận 1 nhất
                         </option>
                         <option value="NEAR_BT">
-                          Binh Thanh address (10.7995, 106.7060 — closest to Binh Thanh Branch)
+                          Địa chỉ ở Bình Thạnh (10.7995, 106.7060), gần FlowerChain Bình Thạnh nhất
                         </option>
                         <option value="OUT_OF_RANGE">
-                          Outside coverage radius (11.5500, 107.2500 — triggers 422 Problem Details)
+                          Ngoài phạm vi giao hàng (11.5500, 107.2500), báo lỗi 422
                         </option>
                       </select>
                     </FormField>
 
-                    <FormField id="checkout-street" label="Delivery street address">
+                    <FormField id="checkout-street" label="Địa chỉ giao hàng">
                       <input
                         id="checkout-street"
                         className="fc-input"
@@ -1337,7 +1350,7 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                     </FormField>
 
                     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "var(--space-sm)" }}>
-                      <FormField id="checkout-district" label="District">
+                      <FormField id="checkout-district" label="Quận/huyện">
                         <input
                           id="checkout-district"
                           className="fc-input"
@@ -1345,7 +1358,7 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                           onChange={(e) => setDistrict(e.target.value)}
                         />
                       </FormField>
-                      <FormField id="checkout-city" label="City">
+                      <FormField id="checkout-city" label="Tỉnh/thành phố">
                         <input
                           id="checkout-city"
                           className="fc-input"
@@ -1358,7 +1371,7 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                 ) : (
                   <FormField
                     id="pickup-branch-select"
-                    label="Select active pickup branch with stock (REQ-013)"
+                    label="Chi nhánh nhận hàng"
                   >
                     <select
                       id="pickup-branch-select"
@@ -1380,7 +1393,7 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                 )}
 
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "var(--space-sm)" }}>
-                  <FormField id="recipient-name" label="Recipient full name">
+                  <FormField id="recipient-name" label="Họ và tên người nhận">
                     <input
                       id="recipient-name"
                       className="fc-input"
@@ -1388,7 +1401,7 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                       onChange={(e) => setRecipientName(e.target.value)}
                     />
                   </FormField>
-                  <FormField id="recipient-phone" label="Recipient phone">
+                  <FormField id="recipient-phone" label="Số điện thoại người nhận">
                     <input
                       id="recipient-phone"
                       className="fc-input"
@@ -1398,7 +1411,7 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                   </FormField>
                 </div>
 
-                <FormField id="payment-method-select" label="2. Payment method (REQ-009, REQ-010)">
+                <FormField id="payment-method-select" label="2. Phương thức thanh toán">
                   <select
                     id="payment-method-select"
                     className="fc-input"
@@ -1409,11 +1422,10 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                       )
                     }
                   >
-                    <option value="ONLINE_GATEWAY">
-                      Online payment gateway (Server HMAC webhook verified)
-                    </option>
-                    <option value="COD">Cash on delivery (COD)</option>
-                    <option value="PAY_AT_PICKUP">Pay at store counter on pickup</option>
+                    {/* REQ-009, REQ-010: an online payment counts only after the server verifies the webhook. */}
+                    <option value="ONLINE_GATEWAY">{paymentMethodLabel("ONLINE_GATEWAY")}</option>
+                    <option value="COD">{paymentMethodLabel("COD")}</option>
+                    <option value="PAY_AT_PICKUP">{paymentMethodLabel("PAY_AT_PICKUP")}</option>
                   </select>
                 </FormField>
               </div>
@@ -1431,7 +1443,8 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                 }}
               >
                 <h2 style={{ fontSize: "var(--text-xl)" }}>
-                  Server quote & processing branch (REQ-005, REQ-006)
+                  {/* REQ-005, REQ-006: the server quote names the processing branch and snapshots prices. */}
+                  Báo giá & chi nhánh xử lý
                 </h2>
 
                 <div
@@ -1444,7 +1457,7 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                   }}
                 >
                   <div style={{ fontSize: "var(--text-xs)", color: "var(--color-muted)" }}>
-                    Allocated processing branch:
+                    Chi nhánh xử lý:
                   </div>
                   <div style={{ fontSize: "var(--text-base)", fontWeight: 600, color: "var(--color-ink)" }}>
                     {currentQuote.processingBranchName}
@@ -1477,11 +1490,11 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                     </div>
                   ))}
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: "var(--text-sm)" }}>
-                    <span>Items subtotal</span>
+                    <span>Tạm tính</span>
                     <span>{formatVnd(currentQuote.itemsSubtotal)}</span>
                   </div>
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: "var(--text-sm)" }}>
-                    <span>Delivery fee</span>
+                    <span>Phí giao hàng</span>
                     <span>{formatVnd(currentQuote.deliveryFee)}</span>
                   </div>
                   <div
@@ -1496,7 +1509,7 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                       borderTop: "var(--rule-hair) solid var(--color-rule-2)",
                     }}
                   >
-                    <span>Total to pay</span>
+                    <span>Tổng cộng</span>
                     <span>{formatVnd(currentQuote.totalAmount)}</span>
                   </div>
                 </div>
@@ -1509,7 +1522,7 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                   }
                   onClick={handlePlaceOrder}
                 >
-                  Place order · {formatVnd(currentQuote.totalAmount)}
+                  Đặt hàng · {formatVnd(currentQuote.totalAmount)}
                 </Button>
               </div>
             </div>
@@ -1531,16 +1544,17 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                 gap: "var(--space-md)",
               }}
             >
+              {/* REQ-009: a browser redirect never proves payment; only the server-verified webhook does. */}
               <h1 style={{ fontSize: "var(--text-2xl)" }}>
                 {selectedOrder.paymentStatus === "PAID"
-                  ? "Payment verified by server webhook"
-                  : "Awaiting server payment verification (REQ-009)"}
+                  ? "Máy chủ đã xác nhận thanh toán"
+                  : "Đang chờ máy chủ xác nhận thanh toán"}
               </h1>
               <p style={{ margin: 0, fontSize: "var(--text-sm)" }}>
-                Browser redirects are never trusted as proof of payment. Order{" "}
-                <strong>{selectedOrder.orderNumber}</strong> remains{" "}
-                <strong>{selectedOrder.paymentStatus}</strong> until the backend verifies the
-                cryptographic HMAC-SHA256 webhook from the payment provider.
+                Việc trình duyệt quay về trang này chưa chứng minh bạn đã thanh toán. Đơn{" "}
+                <strong>{selectedOrder.orderNumber}</strong> ở trạng thái{" "}
+                <strong>{paymentStatusLabel(selectedOrder.paymentStatus)}</strong> cho tới khi máy chủ
+                xác minh thông báo có chữ ký từ cổng thanh toán.
               </p>
 
               <div style={{ display: "flex", gap: "var(--space-sm)", flexWrap: "wrap" }}>
@@ -1550,11 +1564,11 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                     data-testid="simulate-verified-webhook-btn"
                     onClick={handleSimulateVerifiedServerWebhook}
                   >
-                    Simulate signed server webhook delivery (HMAC verified)
+                    Mô phỏng thông báo thanh toán có chữ ký
                   </Button>
                 )}
                 <Button variant="secondary" onClick={() => setRoute("order-detail")}>
-                  Inspect order receipt & snapshot
+                  Xem biên nhận đơn hàng
                 </Button>
               </div>
             </div>
@@ -1566,10 +1580,10 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-lg)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <h1 style={{ fontSize: "var(--text-3xl)" }}>
-                Order tracking & snapshot receipt
+                Theo dõi đơn hàng
               </h1>
               <Button variant="secondary" onClick={() => setRoute("orders")}>
-                All my orders
+                Xem tất cả đơn hàng
               </Button>
             </div>
 
@@ -1598,7 +1612,7 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                   variant="danger"
                   onClick={() => handleCancelOrder(selectedOrder.id)}
                 >
-                  Cancel order before preparation (releases reserved branch stock)
+                  Hủy đơn trước khi cửa hàng chuẩn bị hoa
                 </Button>
               </div>
             )}
@@ -1615,7 +1629,7 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
         )}
         {route === "orders" && demoMode && (
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-lg)" }}>
-            <h1 style={{ fontSize: "var(--text-3xl)" }}>My order history (BRULE-027)</h1>
+            <h1 style={{ fontSize: "var(--text-3xl)" }}>Lịch sử đơn hàng</h1>
             <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-md)" }}>
               {orders.map((ord) => {
                 const branchName =
@@ -1639,10 +1653,10 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                   >
                     <div>
                       <div style={{ fontWeight: 600, color: "var(--color-ink)" }}>
-                        {ord.orderNumber} · {ord.status} ({ord.paymentStatus})
+                        {ord.orderNumber} · {orderStatusLabel(ord.status)} ({paymentStatusLabel(ord.paymentStatus)})
                       </div>
                       <div style={{ fontSize: "var(--text-xs)", color: "var(--color-muted)" }}>
-                        Processing branch: {branchName} · Fulfilment: {ord.fulfilmentType}
+                        Chi nhánh xử lý: {branchName} · Hình thức nhận hàng: {fulfilmentLabel(ord.fulfilmentType)}
                       </div>
                     </div>
                     <div style={{ display: "flex", alignItems: "center", gap: "var(--space-md)" }}>
@@ -1654,7 +1668,7 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                           setRoute("order-detail");
                         }}
                       >
-                        View snapshot receipt
+                        Xem biên nhận
                       </Button>
                     </div>
                   </div>
@@ -1674,7 +1688,7 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
         )}
         {route === "account" && demoMode && (
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-lg)" }}>
-            <h1 style={{ fontSize: "var(--text-3xl)" }}>Customer profile & addresses</h1>
+            <h1 style={{ fontSize: "var(--text-3xl)" }}>Thông tin tài khoản & địa chỉ</h1>
             <div
               style={{
                 padding: "var(--space-lg)",
@@ -1683,12 +1697,12 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                 backgroundColor: "var(--color-surface-elevated)",
               }}
             >
-              <h3 style={{ fontSize: "var(--text-xl)" }}>Nguyen Thi Lan</h3>
+              <h3 style={{ fontSize: "var(--text-xl)" }}>Nguyễn Thị Lan</h3>
               <p style={{ fontSize: "var(--text-sm)", color: "var(--color-muted)" }}>
                 lan.nguyen@example.com · 0909123456
               </p>
               <p style={{ fontSize: "var(--text-sm)", margin: 0 }}>
-                Default delivery address: 123 Nguyen Hue Boulevard, District 1, Ho Chi Minh City
+                Địa chỉ giao hàng mặc định: 123 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh
               </p>
             </div>
           </div>
@@ -1698,14 +1712,14 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
         {route === "wishlist" && (
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-lg)" }}>
             <h1 style={{ fontSize: "var(--text-3xl)" }}>
-              Saved arrangements — priced for {selectedBranch.name}
+              Mẫu hoa đã lưu, giá tại {selectedBranch.name}
             </h1>
             {savedProducts.length === 0 ? (
               <StateFeedbackBlock
                 state="empty"
-                title="No saved arrangements yet"
-                message="Save your favourite bouquets while browsing to compare prices across branches."
-                actionLabel="Explore catalog"
+                title="Bạn chưa lưu mẫu hoa nào"
+                message="Khi xem hoa, bạn hãy lưu những mẫu mình thích để so sánh giá giữa các chi nhánh."
+                actionLabel="Xem danh mục hoa"
                 onAction={() => setRoute("catalog")}
               />
             ) : (
@@ -1717,7 +1731,7 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
         {/* 12. PROMOTIONS */}
         {route === "promotions" && (
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-lg)" }}>
-            <h1 style={{ fontSize: "var(--text-3xl)" }}>Seasonal floral notes & promotions</h1>
+            <h1 style={{ fontSize: "var(--text-3xl)" }}>Tin mùa hoa & ưu đãi</h1>
             <div
               style={{
                 padding: "var(--space-lg)",
@@ -1726,10 +1740,11 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                 backgroundColor: "var(--color-surface-elevated)",
               }}
             >
-              <h3 style={{ fontSize: "var(--text-xl)" }}>Highland Rose Harvest Week</h3>
+              {/* REQ-016 */}
+              <h3 style={{ fontSize: "var(--text-xl)" }}>Tuần lễ hồng Đà Lạt vào mùa</h3>
               <p style={{ fontSize: "var(--text-sm)" }}>
-                Fresh morning cuts arrive daily at our District 1, Binh Thanh, and Thao Dien
-                ateliers directly from Da Lat farms (REQ-016).
+                Mỗi sáng, hoa cắt từ các vườn Đà Lạt được đưa thẳng về cửa hàng Quận 1, Bình Thạnh
+                và Thảo Điền.
               </p>
             </div>
           </div>
@@ -1738,7 +1753,7 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
         {/* 13. SUPPORT */}
         {route === "support" && (
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-lg)" }}>
-            <h1 style={{ fontSize: "var(--text-3xl)" }}>Floral care & customer support</h1>
+            <h1 style={{ fontSize: "var(--text-3xl)" }}>Chăm sóc hoa & hỗ trợ khách hàng</h1>
             <div
               style={{
                 padding: "var(--space-lg)",
@@ -1750,10 +1765,10 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                 gap: "var(--space-sm)",
               }}
             >
-              <h2 style={{ fontSize: "var(--text-xl)" }}>Stem care instructions</h2>
+              <h2 style={{ fontSize: "var(--text-xl)" }}>Cách chăm sóc cành hoa</h2>
               <p style={{ margin: 0, fontSize: "var(--text-sm)" }}>
-                Trim 2 cm from each stem at a 45-degree angle under cool water every two days and
-                keep arrangements out of direct afternoon sun.
+                Hai ngày một lần, bạn cắt vát 2 cm ở gốc mỗi cành (góc 45 độ) dưới vòi nước mát, và để
+                hoa tránh nắng chiều chiếu trực tiếp.
               </p>
               {storefrontContactPhone && (
                 <a
@@ -1761,7 +1776,7 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                   href={`tel:${storefrontContactPhone}`}
                   onClick={trackGoogleAdsCallClick}
                 >
-                  Call FlowerChain
+                  Gọi FlowerChain
                 </a>
               )}
             </div>
@@ -1775,9 +1790,9 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
           <div className="shop-footer-inner">
             <div className="shop-footer-brand">
               <StorefrontWordmark onClick={() => setRoute("home")} />
-              <p>Seasonal flowers from our own shops.</p>
+              <p>Hoa theo mùa từ chính các cửa hàng của chúng tôi.</p>
             </div>
-            <nav className="shop-footer-links" aria-label="Storefront footer">
+            <nav className="shop-footer-links" aria-label="Liên kết cuối trang">
               {links.map(([target, label]) => (
                 <ShopLink key={target} path={pathForStorefrontRoute(target)} onFollow={() => setRoute(target)}>
                   <span>{label}</span>
@@ -1786,11 +1801,11 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
             </nav>
           </div>
           <div className="shop-footer-meta">
-            <span className="shop-footer-currency">All prices in VND</span>
+            <span className="shop-footer-currency">Giá tính bằng đồng Việt Nam (₫)</span>
             <div className="shop-footer-utilities">
               {!isLiveOrder && <StorefrontAdsPreferences publicPage={isPublicPage} />}
               <details className="shop-footer-photography">
-                <summary>Illustrative photography</summary>
+                <summary>Ảnh minh họa</summary>
                 <div className="shop-photo-credits">
                   <a href="https://www.pexels.com/photo/red-roses-in-a-vase-10781678/">Skyler Ewing</a>
                   <a href="https://unsplash.com/photos/a-bouquet-of-red-roses-with-green-leaves-2-1f9wyjES0">Aleyna Çatak</a>

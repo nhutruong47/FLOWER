@@ -10,7 +10,7 @@ export function FloralHeroArtwork() {
       <div className="floral-hero-bloom">
         <img
           src={roseArtworkUrl}
-          alt="Deep red roses arranged in a matte black vase"
+          alt="Bó hồng đỏ thẫm cắm trong bình đen mờ"
           width={930}
           height={1028}
           fetchPriority="high"

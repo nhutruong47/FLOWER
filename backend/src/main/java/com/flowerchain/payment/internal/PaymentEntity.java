@@ -116,6 +116,12 @@ public class PaymentEntity {
         return updatedAt;
     }
 
+    public void markCaptured(Instant now) {
+        this.status = "CAPTURED";
+        this.capturedAt = now;
+        this.updatedAt = now;
+    }
+
     public void markRefunded(Instant now) {
         this.status = "REFUNDED";
         this.updatedAt = now;

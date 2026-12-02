@@ -59,33 +59,35 @@ test("TEST-026: live COD checkout receipt and staff cash-due detail agree", asyn
   });
 
   await page.goto("/order-delivery");
-  await expect(page.getByRole("heading", { name: "Order flowers for delivery" })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang", "vi");
+  await expect(page.getByRole("heading", { name: "Đặt giao hoa tận nơi" })).toBeVisible();
   await expect(page.getByTestId("simulate-verified-webhook-btn")).toHaveCount(0);
-  await page.getByLabel("Quantity for Test live bouquet").fill("1");
+  await page.getByLabel("Số lượng Test live bouquet").fill("1");
   await page.getByLabel("Email", { exact: true }).fill(customer.email);
-  await page.getByLabel("Password", { exact: true }).fill("test-only-password");
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByText("Signed in as Test Customer")).toBeVisible();
-  const fields = { "Recipient name": order.recipientName, "Recipient phone": order.recipientPhone,
-    "Street address": order.deliveryStreetAddress, District: branch.district, City: branch.city,
-    Latitude: "10.8", Longitude: "106.7" };
+  await page.getByLabel("Mật khẩu", { exact: true }).fill("test-only-password");
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  await expect(page.getByText("Đang đăng nhập: Test Customer")).toBeVisible();
+  const fields = { "Tên người nhận": order.recipientName, "Số điện thoại người nhận": order.recipientPhone,
+    "Số nhà, tên đường": order.deliveryStreetAddress, "Quận/huyện": branch.district, "Tỉnh/thành phố": branch.city,
+    "Vĩ độ": "10.8", "Kinh độ": "106.7" };
   for (const [name, value] of Object.entries(fields)) await page.getByLabel(name, { exact: true }).fill(value);
-  await page.getByRole("button", { name: "Get delivery quote" }).click();
-  await expect(page.getByRole("heading", { name: "Review your quote" })).toBeVisible();
-  await page.getByRole("checkbox", { name: /I confirm the total/ }).check();
-  await page.getByRole("button", { name: "Place cash-on-delivery order" }).click();
-  await expect(page.getByRole("heading", { name: "Order received" })).toBeVisible();
+  await page.getByRole("button", { name: "Lấy báo giá giao hàng" }).click();
+  await expect(page.getByRole("heading", { name: "Kiểm tra báo giá" })).toBeVisible();
+  await expect(page.getByText("235.000 ₫", { exact: true })).toBeVisible();
+  await page.getByRole("checkbox", { name: /Tôi xác nhận tổng tiền/ }).check();
+  await page.getByRole("button", { name: "Đặt hàng, thanh toán khi nhận" }).click();
+  await expect(page.getByRole("heading", { name: "Đã nhận đơn" })).toBeVisible();
   await expect(page.getByText(order.orderNumber, { exact: true })).toBeVisible();
 
   await page.goto("http://127.0.0.1:15174");
   await page.getByRole("button", { name: "Giao hàng trực tiếp", exact: true }).click();
   await page.getByLabel("Email", { exact: true }).fill("staff@example.test");
-  await page.getByLabel("Password", { exact: true }).fill("test-only-password");
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByLabel("Mật khẩu", { exact: true }).fill("test-only-password");
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
   await page.getByRole("button", { name: /ORD-TEST-026/ }).click();
-  await expect(page.getByRole("heading", { name: `Order ${order.orderNumber}` })).toBeVisible();
-  await expect(page.getByText("Cash on delivery", { exact: true })).toBeVisible();
-  await expect(page.getByText("235,000 VND")).toBeVisible();
-  await expect(page.getByText("Collection not recorded")).toBeVisible();
+  await expect(page.getByRole("heading", { name: `Đơn hàng ${order.orderNumber}` })).toBeVisible();
+  await expect(page.getByText("Thanh toán khi nhận hàng (COD)", { exact: true })).toBeVisible();
+  await expect(page.getByText("235.000 ₫")).toBeVisible();
+  await expect(page.getByText("Chưa ghi nhận thu tiền")).toBeVisible();
   expect(placeCount).toBe(1);
 });

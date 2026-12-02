@@ -1,10 +1,14 @@
 import React from "react";
 import { formatVnd } from "./apiClient";
+import { fieldLabel, fulfilmentLabel, orderStatusLabel, problemText, validationMessage } from "./labels";
 import type {
+  FulfilmentType,
   OrderLineSnapshotResponse,
   OrderStatus,
   ProblemDetail,
 } from "./types";
+
+// User-visible texts are Vietnamese (TASK-032); terms follow docs/ui-ux/vietnamese-glossary.md.
 
 /* CMP-01: Button */
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -33,7 +37,7 @@ export function Button({
       className={`fc-btn ${variantClass} ${className}`.trim()}
       {...rest}
     >
-      {loading ? "Processing…" : children}
+      {loading ? "Đang xử lý…" : children}
     </button>
   );
 }
@@ -78,17 +82,26 @@ export function FormField({ id, label, error, hint, children }: FormFieldProps) 
   );
 }
 
-/* CMP-03: ProblemAlertBanner (RFC 9457 application/problem+json) */
+/* CMP-03: ProblemAlertBanner (RFC 9457 application/problem+json)
+   The server's `title` and `detail` are English, so the banner shows the Vietnamese text for `errorCode`
+   (or for the HTTP status when the code is unknown) and keeps the code and reference visible for support. */
 export function ProblemAlertBanner({
   problem,
   onDismiss,
+  title,
+  message,
 }: {
   problem: ProblemDetail | null;
   onDismiss?: () => void;
+  /** A Vietnamese title that replaces the one chosen by `errorCode`. */
+  title?: string;
+  /** A Vietnamese message that replaces the one chosen by `errorCode`, when the caller knows a more specific one. */
+  message?: string;
 }) {
   if (!problem) {
     return null;
   }
+  const text = problemText(problem);
   const fieldErrors = problem.errors ? Object.entries(problem.errors) : [];
   return (
     <div
@@ -107,12 +120,13 @@ export function ProblemAlertBanner({
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <strong style={{ fontSize: "var(--text-base)" }}>
-          {problem.title} ({problem.status})
+          {title ?? text.title}
         </strong>
         {onDismiss && (
           <button
             type="button"
             onClick={onDismiss}
+            aria-label="Đóng thông báo lỗi"
             style={{
               background: "transparent",
               border: "none",
@@ -122,16 +136,16 @@ export function ProblemAlertBanner({
               fontWeight: 500,
             }}
           >
-            Dismiss
+            Đóng
           </button>
         )}
       </div>
-      <p style={{ margin: 0, fontSize: "var(--text-sm)" }}>{problem.detail}</p>
+      <p style={{ margin: 0, fontSize: "var(--text-sm)" }}>{message ?? text.message}</p>
       {fieldErrors.length > 0 && (
         <ul style={{ margin: 0, paddingLeft: "var(--space-lg)", fontSize: "var(--text-xs)" }}>
           {fieldErrors.map(([field, msg]) => (
             <li key={field}>
-              <strong>{field}:</strong> {msg}
+              <strong>{fieldLabel(field)}:</strong> {validationMessage(msg)}
             </li>
           ))}
         </ul>
@@ -144,8 +158,10 @@ export function ProblemAlertBanner({
           opacity: 0.85,
         }}
       >
-        {problem.errorCode && <span>Code: {problem.errorCode}</span>}
-        {problem.requestId && <span>Reference ID: {problem.requestId}</span>}
+        <span>
+          Mã lỗi: {problem.errorCode ? `${problem.errorCode} (${problem.status})` : `HTTP ${problem.status}`}
+        </span>
+        {problem.requestId && <span>Mã tham chiếu: {problem.requestId}</span>}
       </div>
     </div>
   );
@@ -163,7 +179,7 @@ export function OrderSnapshotReceiptTable({
 }: {
   orderNumber: string;
   processingBranchName: string;
-  fulfilmentType: "DELIVERY" | "PICKUP";
+  fulfilmentType: FulfilmentType;
   lines: OrderLineSnapshotResponse[];
   itemsSubtotal: string;
   deliveryFee: string;
@@ -190,17 +206,17 @@ export function OrderSnapshotReceiptTable({
         }}
       >
         <div>
-          <h3 style={{ fontSize: "var(--text-xl)" }}>Order {orderNumber}</h3>
+          <h3 style={{ fontSize: "var(--text-xl)" }}>Đơn hàng {orderNumber}</h3>
           <p style={{ margin: "4px 0 0 0", fontSize: "var(--text-xs)", color: "var(--color-muted)" }}>
-            Historical product & price snapshot preserved at order time (REQ-006)
+            Tên và giá sản phẩm được giữ nguyên như lúc đặt hàng.
           </p>
         </div>
         <div style={{ textAlign: "right" }}>
           <div style={{ fontSize: "var(--text-sm)", fontWeight: 500, color: "var(--color-ink)" }}>
-            Processing branch: {processingBranchName}
+            Chi nhánh xử lý: {processingBranchName}
           </div>
           <div style={{ fontSize: "var(--text-xs)", color: "var(--color-muted)" }}>
-            Fulfilment: {fulfilmentType === "DELIVERY" ? "Home delivery" : "In-store pickup"}
+            Hình thức nhận hàng: {fulfilmentLabel(fulfilmentType)}
           </div>
         </div>
       </div>
@@ -221,11 +237,11 @@ export function OrderSnapshotReceiptTable({
               textAlign: "left",
             }}
           >
-            <th style={{ padding: "8px 4px", fontWeight: 500 }}>Product snapshot</th>
-            <th style={{ padding: "8px 4px", fontWeight: 500 }}>SKU snapshot</th>
-            <th style={{ padding: "8px 4px", fontWeight: 500, textAlign: "right" }}>Unit price</th>
-            <th style={{ padding: "8px 4px", fontWeight: 500, textAlign: "right" }}>Qty</th>
-            <th style={{ padding: "8px 4px", fontWeight: 500, textAlign: "right" }}>Line total</th>
+            <th scope="col" style={{ padding: "8px 4px", fontWeight: 500 }}>Sản phẩm</th>
+            <th scope="col" style={{ padding: "8px 4px", fontWeight: 500 }}>SKU</th>
+            <th scope="col" style={{ padding: "8px 4px", fontWeight: 500, textAlign: "right" }}>Đơn giá</th>
+            <th scope="col" style={{ padding: "8px 4px", fontWeight: 500, textAlign: "right" }}>Số lượng</th>
+            <th scope="col" style={{ padding: "8px 4px", fontWeight: 500, textAlign: "right" }}>Thành tiền</th>
           </tr>
         </thead>
         <tbody className="tabular-nums">
@@ -263,8 +279,8 @@ export function OrderSnapshotReceiptTable({
           fontSize: "var(--text-sm)",
         }}
       >
-        <div>Items subtotal: {formatVnd(itemsSubtotal)}</div>
-        <div>Delivery fee: {formatVnd(deliveryFee)}</div>
+        <div>Tạm tính: {formatVnd(itemsSubtotal)}</div>
+        <div>Phí giao hàng: {formatVnd(deliveryFee)}</div>
         <div
           style={{
             fontSize: "var(--text-lg)",
@@ -273,7 +289,7 @@ export function OrderSnapshotReceiptTable({
             marginTop: "4px",
           }}
         >
-          Total snapshot: {formatVnd(totalAmount)}
+          Tổng cộng: {formatVnd(totalAmount)}
         </div>
       </div>
     </div>
@@ -303,7 +319,7 @@ export function OrderStatusTimeline({
   fulfilmentType,
 }: {
   status: OrderStatus;
-  fulfilmentType: "DELIVERY" | "PICKUP";
+  fulfilmentType: FulfilmentType;
 }) {
   if (status === "CANCELLED") {
     return (
@@ -317,7 +333,7 @@ export function OrderStatusTimeline({
           fontWeight: 500,
         }}
       >
-        Order status: Cancelled (reserved branch stock released)
+        Trạng thái đơn: {orderStatusLabel("CANCELLED")} (hàng đang giữ đã được trả lại kho chi nhánh)
       </div>
     );
   }
@@ -338,6 +354,7 @@ export function OrderStatusTimeline({
         return (
           <span
             key={step}
+            aria-current={idx === activeIdx ? "step" : undefined}
             style={{
               padding: "4px 12px",
               borderRadius: "var(--radius-pill)",
@@ -348,7 +365,7 @@ export function OrderStatusTimeline({
               color: done ? "var(--color-ink)" : "var(--color-muted)",
             }}
           >
-            {idx + 1}. {step.replace(/_/g, " ")}
+            {idx + 1}. {orderStatusLabel(step)}
           </span>
         );
       })}

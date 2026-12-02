@@ -67,6 +67,9 @@ public interface OrderApi {
 
     OrderForPaymentDto getOrderForPaymentOrThrow(UUID orderId);
 
+    /** Acquires a pessimistic write lock on the order row before recording a verified payment (BUG-007). */
+    OrderForPaymentDto lockOrderForPaymentOrThrow(UUID orderId);
+
     OrderDetailDto getAdminOrderOrThrow(
             UUID orderId, boolean callerHasGlobalAccess, Set<UUID> callerAuthorizedBranchIds);
 

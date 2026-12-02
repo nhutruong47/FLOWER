@@ -13,9 +13,13 @@
 | BUG-004 | Backend CI never ran the PostgreSQL integration tests | HIGH | Claude (QA), TASK-020 (2026-12-02) | `DEC-015`, TASK-018 | CLOSED |
 | BUG-005 | A very large received quantity overflows the stock counter and returns 500 | LOW | Claude (QA), TASK-022 (2026-12-02) | `REQ-007`, `FR-015`, `FR-018`, `B23`, TASK-022 | CLOSED |
 | BUG-006 | Concurrent duplicate payment webhooks get HTTP 500 | CRITICAL | Claude (QA), TASK-024 (2026-12-02) | `REQ-010`, `FR-026`, TASK-024 | CLOSED |
-| BUG-007 | Two different captured payments for one order can both be recorded (suspected) | CRITICAL | security-reviewer, BUG-006 review (2026-12-02) | `REQ-010`, `FR-025`, `FR-026` | OPEN |
-| BUG-008 | A later webhook for an already recorded transaction is acknowledged and dropped | CRITICAL | security-reviewer, BUG-006 review (2026-12-02) | `REQ-010`, `FR-026` | OPEN |
+| BUG-007 | Two different captured payments for one order can both be recorded (suspected) | CRITICAL | security-reviewer, BUG-006 review (2026-12-02) | `REQ-010`, `FR-025`, `FR-026` | VERIFYING |
+| BUG-008 | A later webhook for an already recorded transaction is acknowledged and dropped | CRITICAL | security-reviewer, BUG-006 review (2026-12-02) | `REQ-010`, `FR-026` | VERIFYING |
 | BUG-009 | Every prerendered storefront page contained the homepage | MEDIUM | Claude, TASK-026 (2026-12-02) | `FR-009`, `NFR-002`, TASK-026 | CLOSED |
+| BUG-010 | Coming back to the homepage resets the chosen shop and reloads the bouquets | LOW | Claude, monitoring TASK-030 on main (2026-12-02) | TASK-026, TASK-030, `NFR-013` | VERIFYING |
+| BUG-011 | The order API accepts online-payment orders although checkout is cash on delivery only | HIGH | security-reviewer, review of `2bdefa5` (2026-12-02) | `DEC-026`, `REQ-018`, `REQ-010` | OPEN |
+| BUG-012 | A customer cancel and a payment webhook can overwrite each other's order update | HIGH | security-reviewer, review of `2bdefa5` (2026-12-02) | `REQ-010`, `REQ-005`, `FR-026` | OPEN |
+| BUG-013 | A webhook is not checked against the recorded payment's order, amount and currency | MEDIUM | security-reviewer, review of `2bdefa5` (2026-12-02) | `REQ-009`, `REQ-010`, `FR-026` | OPEN |
 
 Entries BUG-001 to BUG-003 were logged on 2026-12-02 (TASK-020) from the TASK-018 records in TASKS.md and PROGRESS.md. Their steps are reconstructed from those records, and their severities were assigned by QA and have not been reviewed yet.
 
@@ -101,6 +105,16 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
 - Expected: one payment is recorded and the order becomes paid once; the second capture is flagged.
 - Actual (inferred from the code): the "already paid" check reads the order without a lock (`PaymentService`, `OrderService.markOrderPaidByVerifiedWebhook`; `OrderEntity` has no `@Version`). Both deliveries can record a payment, move the order to PAID and publish `PaymentVerifiedEvent`.
 - Fix: not started. Lock the order row (or use a conditional update) before the check, and add a PostgreSQL concurrency test. What happens to the second capture (refund or manual review) is a business decision.
+- Fix attempt: `2bdefa5` (2026-12-02), committed straight to `main` without a pull request or review. The webhook now locks the order row (`findByIdForUpdate`), so two webhooks for one order run one after the other. CI passed.
+- Security review of `2bdefa5` (2026-12-02, security-reviewer, run by Claude while monitoring `main`): REQUEST CHANGES. Keep this bug at VERIFYING, not CLOSED:
+  - The lock orders webhooks only against each other. Other order writes still have no lock and no `@Version` (`BUG-012`).
+  - The database does not prevent a second CAPTURED payment for one order, although CLAUDE.md §6 asks for the rule in the database too. It needs a partial unique index on `payments(order_id) WHERE status = 'CAPTURED'`, and the code should refuse to mark an order paid twice.
+  - The new tests do not prove the lock:
+    - The unit test fails on the old code only because a mocked method was renamed.
+    - The PostgreSQL test passes without the lock whenever one request commits before the other reads.
+    - Force the interleaving with a latch.
+  - The lock method silently releases its lock outside a transaction; use `Propagation.MANDATORY`. No lock timeout is set.
+  - Found before this commit: all providers share one HMAC secret, and the signature covers neither the provider nor a timestamp. A signed body can be replayed to another provider's URL as a new event.
 
 ### BUG-008: A later webhook for an already recorded transaction is acknowledged and dropped
 - Severity: CRITICAL (payments). CONFIRMED by reading the code (`PaymentService`, lookup by transaction ID before the event is recorded); no test yet.
@@ -110,6 +124,12 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
 - Expected: E2 is recorded; the payment becomes captured and the order paid, or E2 is flagged if that transition is not allowed.
 - Actual: E2 matches the existing payment by transaction ID, gets `200 ALREADY_PROCESSED_IDEMPOTENT` and is not recorded. The order stays unpaid although the money was captured, and no webhook event row exists for E2.
 - Fix: not started. Needs the allowed payment status transitions, which depend on the payment provider (not decided yet).
+- Fix attempt: `2bdefa5` (2026-12-02) handles FAILED→CAPTURED for the same order. CI passed, and the review found its BUG-008 tests valid.
+- Security review of `2bdefa5` (2026-12-02, security-reviewer, run by Claude while monitoring `main`): REQUEST CHANGES. Still open:
+  - A CAPTURED webhook for an order already PAID under another transaction (a real double charge), or for a CANCELLED order, is stored only as an `IGNORED_STALE` event.
+  - Neither case gets a payment row, an audit entry or an alert. A refund needs a payment ID, so the money cannot be returned.
+  - The owner decides what happens to such money (`B25`).
+  - Keep this bug at VERIFYING.
 
 ### BUG-009: Every prerendered storefront page contained the homepage
 - Severity: MEDIUM. Search engines and first page loads got the homepage body under the metadata of another page, and the browser then hit a hydration mismatch and re-rendered.
@@ -121,6 +141,61 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
 - Fix (branch `feat/TASK-026-storefront-landing`, `46031e0`): on the server the path comes from `initialPath`.
 - Fix verified by: `TEST-031`: 2 of 3 cases fail with the old line and all 3 pass with the fix; after `npm run build`, `/branches` holds the shop list and no hero. Moves to CLOSED when merged.
 - Closed: Merged to `main` in `4635fb0` (2026-12-02, merged locally by another session without a pull request, then pushed). `main` Frontend CI run `46830178322` passed.
+
+### BUG-010: Coming back to the homepage resets the chosen shop and reloads the bouquets
+- Severity: LOW. A visitor who chose a shop on the homepage, went to another page and came back saw the first shop again and a loading grid. The loading placeholders also tilted on hover and flipped in like real cards.
+- Found: 2026-12-02, Claude, while checking `main` after TASK-030 (3D page transitions) and TASK-026 (live homepage bouquets) were both merged.
+- Related: TASK-026, TASK-030, `NFR-013`
+- Steps to reproduce: 1. Open `/` and choose another shop under "Browsing shop". 2. Open the catalog. 3. Return to the homepage.
+- Expected: the same shop, with its bouquets shown at once.
+- Actual: the first shop and a loading grid. TASK-030 remounts the page area on every page change, so the bouquet section's own state (the chosen shop and the last answer) was lost.
+- Fix (branch `fix/BUG-010-home-shop-reset`, `f7f906c`):
+  - The chosen shop and the product answers live at app level (`useHomeCollection`). Coming back shows the last answer for that shop at once and refreshes it.
+  - Placeholders keep still: no hover tilt and no flip-in.
+  - Real cards keep TASK-030's 3D motion; the owner chose this on 2026-12-02.
+- Fix verified by:
+  - `TEST-032` (new case): it fails on `main` without the fix and passes with it.
+  - Chrome 158 against the local backend: the shop is kept and 4 cards show at once; the placeholders have `transform: none` and no animation; real cards still tilt.
+- Moves to CLOSED when merged.
+
+### BUG-011: The order API accepts online-payment orders although checkout is cash on delivery only
+- Severity: HIGH. CONFIRMED by reading the code (2026-12-02).
+- Found: 2026-12-02, security-reviewer (review of `2bdefa5`), confirmed by Claude.
+- Related: `DEC-026` (live checkout accepts cash on delivery only), `REQ-018`, `REQ-010`
+- Steps to reproduce: as a signed-in customer, `POST` an order with `paymentMethod: "ONLINE_GATEWAY"` and no `confirmedProcessingBranchId`.
+- Expected: rejected, because only cash on delivery is offered.
+- Actual:
+  - `OrderController.PlaceOrderRequest` allows `ONLINE_GATEWAY|COD|PAY_AT_PICKUP`.
+  - `OrderService` enforces cash on delivery only when `confirmedProcessingBranchId` is sent, so an `ONLINE_GATEWAY` order is accepted and left in `PENDING_PAYMENT`.
+  - No payment provider is connected, so such an order is never paid.
+  - It is also the entry point for the race in `BUG-012`.
+- Fix: not started. Reject every payment method except `COD` at the API until online payment is approved, and add a test.
+
+### BUG-012: A customer cancel and a payment webhook can overwrite each other's order update
+- Severity: HIGH. CONFIRMED by reading the code; not reproduced yet.
+- Found: 2026-12-02, security-reviewer, review of `2bdefa5`.
+- Related: `REQ-010`, `REQ-005`, `FR-026`
+- Steps to reproduce:
+  1. Place an unpaid `ONLINE_GATEWAY` order (`BUG-011`).
+  2. The customer cancels it. The cancel reads the order without a lock.
+  3. Meanwhile a verified CAPTURED webhook locks the order, marks it PAID and CONFIRMED, and commits.
+  4. The cancel then writes its copy of the order.
+- Expected: one of the two wins cleanly; the other is refused or flagged.
+- Actual (inferred from the code): `OrderEntity` has no `@Version`, and only the webhook path locks the order (`OrderService`). The cancel overwrites every column, so the order ends CANCELLED and UNPAID with its stock released, while the payment row says CAPTURED. The customer is charged and no refund is raised.
+- Fix: not started. Lock the order in every path that writes it, or add optimistic locking, and add a PostgreSQL race test.
+
+### BUG-013: A webhook is not checked against the recorded payment's order, amount and currency
+- Severity: MEDIUM. CONFIRMED by reading the code.
+- Found: 2026-12-02, security-reviewer, review of `2bdefa5`.
+- Related: `REQ-009`, `REQ-010`, `FR-026`
+- Steps to reproduce:
+  - Case (a): transaction T is recorded FAILED for order X, then a signed CAPTURED webhook for T names order Y.
+  - Case (b): a signed webhook carries the right amount in another currency (`USD` for a VND order).
+- Expected: both are rejected and audited.
+- Actual:
+  - Case (a): order Y is locked and marked PAID using X's payment row, and X's payment row turns CAPTURED.
+  - Case (b): the currency is never compared, so the order is paid.
+- Fix: not started. Require the webhook to match the recorded payment's order, amount and currency, and the order's currency.
 
 ## Template
 

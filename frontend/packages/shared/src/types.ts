@@ -126,6 +126,10 @@ export type OrderStatus =
 
 export type PaymentStatus = "UNPAID" | "PAID" | "PARTIALLY_REFUNDED" | "REFUNDED";
 
+export type FulfilmentType = OrderDetailResponse["fulfilmentType"];
+
+export type PaymentMethod = PlaceOrderRequest["paymentMethod"];
+
 export interface OrderDetailResponse {
   id: string;
   orderNumber: string;

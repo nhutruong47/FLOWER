@@ -37,20 +37,20 @@ export function LiveCollectionSection({ collection, renderOrderLink }: { collect
   let body: ReactNode;
   if (shops.state.status === "error") {
     body = (
-      <StateFeedbackBlock state="error" title="Bouquets unavailable" message="We could not load our shops. Please try again."
-        actionLabel="Try again" onAction={shops.retry} />
+      <StateFeedbackBlock state="error" title="Chưa tải được danh sách hoa" message="Chưa tải được danh sách cửa hàng. Vui lòng thử lại."
+        actionLabel="Thử lại" onAction={shops.retry} />
     );
   } else if (shops.state.status === "ready" && !branch) {
-    body = <p className="shop-live-note">Our bouquets will appear here soon.</p>;
+    body = <p className="shop-live-note">Các mẫu hoa sẽ sớm có mặt ở đây.</p>;
   } else if (products.state.status === "error") {
     body = (
-      <StateFeedbackBlock state="error" title="Bouquets unavailable" message="We could not load this shop's bouquets. Please try again."
-        actionLabel="Try again" onAction={products.retry} />
+      <StateFeedbackBlock state="error" title="Chưa tải được danh sách hoa" message="Chưa tải được hoa của chi nhánh này. Vui lòng thử lại."
+        actionLabel="Thử lại" onAction={products.retry} />
     );
   } else if (loading || products.state.status !== "ready") {
     body = (
       <>
-        <p className="shop-visually-hidden" role="status">Loading bouquets…</p>
+        <p className="shop-visually-hidden" role="status">Đang tải danh sách hoa…</p>
         <ul className="shop-product-grid shop-live-grid" aria-hidden="true">
           {Array.from({ length: SHOWN }, (_, index) => (
             <li key={index} className="shop-product shop-product--placeholder">
@@ -72,13 +72,13 @@ export function LiveCollectionSection({ collection, renderOrderLink }: { collect
         </ul>
         <div className="shop-live-foot">
           <p className="shop-live-count">
-            {shown.length} of {page.totalElements} {page.totalElements === 1 ? "bouquet" : "bouquets"} at {branch?.name}
+            Đang hiện {shown.length} trong {page.totalElements} mẫu hoa tại {branch?.name}
           </p>
-          {renderOrderLink({ className: "fc-btn fc-btn-secondary", children: <>See every bouquet <span aria-hidden="true">→</span></> })}
+          {renderOrderLink({ className: "fc-btn fc-btn-secondary", children: <>Xem tất cả mẫu hoa <span aria-hidden="true">→</span></> })}
         </div>
       </>
     ) : (
-      <p className="shop-live-note">No bouquets are in stock at this shop right now. Choose another shop to see its stock.</p>
+      <p className="shop-live-note">Chi nhánh này hiện đã hết hoa. Bạn hãy chọn chi nhánh khác để xem hoa còn sẵn.</p>
     );
   }
 
@@ -86,12 +86,12 @@ export function LiveCollectionSection({ collection, renderOrderLink }: { collect
     <section className="shop-wrap shop-collection" aria-labelledby="shop-collection-title" aria-busy={loading} data-testid="landing-collection">
       <div className="shop-section-head">
         <div>
-          <h2 id="shop-collection-title">Bouquets in <em>stock now</em></h2>
-          <p>Live stock and prices at the shop you choose. Your delivery quote may assign a different shop.</p>
+          <h2 id="shop-collection-title">Hoa <em>đang có sẵn</em></h2>
+          <p>Giá và số hàng thực tế tại chi nhánh bạn chọn. Khi báo giá giao hàng, đơn có thể do một chi nhánh khác xử lý.</p>
         </div>
         {branches.length > 0 && (
           <div className="shop-branch-select">
-            <label htmlFor="home-browsing-shop">Browsing shop</label>
+            <label htmlFor="home-browsing-shop">Chi nhánh đang xem</label>
             <select id="home-browsing-shop" data-testid="home-shop-select" value={branch?.id ?? ""} onChange={(event) => collection.choose(event.target.value)}>
               {branches.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
@@ -112,11 +112,11 @@ function LiveProductCard({ product, renderOrderLink }: { product: StorefrontProd
       <div className="shop-product-info">
         {/* The name is the card's one link; its area covers the whole card. */}
         <h3 className="shop-product-title">
-          {renderOrderLink({ label: `Order ${product.name}`, children: product.name })}
+          {renderOrderLink({ label: `Đặt ${product.name}`, children: product.name })}
         </h3>
         {product.description && <p className="shop-product-description">{product.description}</p>}
         <span className="shop-product-stock" data-available={product.inStock}>
-          {product.inStock ? `${product.availableStock} in stock` : "Out of stock at this shop"}
+          {product.inStock ? `Còn ${product.availableStock}` : "Hết hàng tại chi nhánh này"}
         </span>
         <div className="shop-product-purchase">
           <span className="shop-product-price tabular-nums">{formatVnd(product.unitPrice)}</span>
