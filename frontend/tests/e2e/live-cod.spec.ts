@@ -80,12 +80,12 @@ test("TEST-026: live COD checkout receipt and staff cash-due detail agree", asyn
   await page.goto("http://127.0.0.1:15174");
   await page.getByRole("button", { name: "Giao hàng trực tiếp", exact: true }).click();
   await page.getByLabel("Email", { exact: true }).fill("staff@example.test");
-  await page.getByLabel("Password", { exact: true }).fill("test-only-password");
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByLabel("Mật khẩu", { exact: true }).fill("test-only-password");
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
   await page.getByRole("button", { name: /ORD-TEST-026/ }).click();
-  await expect(page.getByRole("heading", { name: `Order ${order.orderNumber}` })).toBeVisible();
-  await expect(page.getByText("Cash on delivery", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: `Đơn hàng ${order.orderNumber}` })).toBeVisible();
+  await expect(page.getByText("Thanh toán khi nhận hàng (COD)", { exact: true })).toBeVisible();
   await expect(page.getByText("235.000 ₫")).toBeVisible();
-  await expect(page.getByText("Collection not recorded")).toBeVisible();
+  await expect(page.getByText("Chưa ghi nhận thu tiền")).toBeVisible();
   expect(placeCount).toBe(1);
 });

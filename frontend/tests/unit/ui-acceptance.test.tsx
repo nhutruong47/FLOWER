@@ -102,7 +102,7 @@ describe("FlowerChain UI Acceptance Criteria (UI-AC-01 to UI-AC-11)", () => {
     fireEvent.change(qtyInput, { target: { value: "25" } });
 
     expect(screen.getByTestId("resulting-stock-preview")).toHaveTextContent(
-      "Resulting available stock: -13"
+      "Có sẵn sau điều chỉnh: -13"
     );
     expect(screen.getByTestId("submit-spoilage-btn")).toBeDisabled();
   });

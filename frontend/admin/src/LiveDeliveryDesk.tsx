@@ -11,29 +11,30 @@ import {
   type StaffAuthResponse,
   type StaffRole,
 } from "@flowerchain/shared";
+import { orderStatusLabels, paymentStatusLabels, problemMessage } from "./adminLabels";
 import { staffRoleLabels, WorkbenchIcon } from "./workbenchNavigation";
 import "./live-delivery-desk.css";
 
 const courierOptions = {
   GrabExpress: {
     href: "https://express.grab.com/vi",
-    label: "Open GrabExpress booking",
-    instruction: "Create the shipment in GrabExpress, then enter its reference here.",
+    label: "Mở trang đặt giao GrabExpress",
+    instruction: "Tạo đơn giao trên GrabExpress, rồi nhập mã vận đơn vào đây.",
   },
   beDelivery: {
     href: "https://be.com.vn/khach-hang-ca-nhan/dich-vu-giao-hang/",
-    label: "Open beDelivery service",
-    instruction: "Create the shipment in the be app, then enter its reference here.",
+    label: "Mở dịch vụ beDelivery",
+    instruction: "Tạo đơn giao trên ứng dụng be, rồi nhập mã vận đơn vào đây.",
   },
   "SPX Express": {
     href: "https://spx.vn/vi/service/dich-vu-gui-hang.html",
-    label: "Open SPX Express sending options",
-    instruction: "Confirm SPX accepts the parcel and service window, then record the waybill here.",
+    label: "Mở các hình thức gửi hàng SPX Express",
+    instruction: "Kiểm tra SPX nhận kiện hàng này và khung giờ phục vụ, rồi ghi mã vận đơn vào đây.",
   },
   ShopeeFood: {
     href: "https://shopeefood.vn/lien-he",
-    label: "Open ShopeeFood partner information",
-    instruction: "Use this only for an existing ShopeeFood partner order. Enter its order reference here.",
+    label: "Mở thông tin đối tác ShopeeFood",
+    instruction: "Chỉ dùng cho đơn đối tác ShopeeFood đã có. Nhập mã đơn đó vào đây.",
   },
 } as const;
 
@@ -62,16 +63,6 @@ const queueStatuses: readonly OrderStatus[] = [
   "READY_FOR_DELIVERY", "OUT_FOR_DELIVERY", "PREPARING", "CONFIRMED",
   "PENDING_PAYMENT", "COMPLETED", "CANCELLED",
 ];
-const orderStatusLabels: Record<OrderStatus, string> = {
-  PENDING_PAYMENT: "Awaiting payment",
-  CONFIRMED: "Confirmed",
-  PREPARING: "Preparing",
-  READY_FOR_DELIVERY: "Ready for delivery",
-  OUT_FOR_DELIVERY: "Out for delivery",
-  READY_FOR_PICKUP: "Ready for pickup",
-  COMPLETED: "Completed",
-  CANCELLED: "Cancelled",
-};
 const statusTone: Record<OrderStatus, "warning" | "success" | "info" | "neutral" | "danger"> = {
   PENDING_PAYMENT: "warning",
   CONFIRMED: "info",
@@ -82,7 +73,7 @@ const statusTone: Record<OrderStatus, "warning" | "success" | "info" | "neutral"
   COMPLETED: "neutral",
   CANCELLED: "danger",
 };
-const localDate = new Intl.DateTimeFormat("en-GB", {
+const localDate = new Intl.DateTimeFormat("vi-VN", {
   timeZone: "Asia/Ho_Chi_Minh",
   day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
 });
@@ -97,12 +88,6 @@ function address(place: {
   city?: string | null;
 }) {
   return [place.streetAddress, place.district, place.city].filter(Boolean).join(", ");
-}
-
-function apiErrorMessage(error: unknown, fallback: string) {
-  return error instanceof ApiProblemError && error.problem.status < 500
-    ? error.problem.detail || error.problem.title
-    : fallback;
 }
 
 function isSessionExpired(error: unknown) {
@@ -151,7 +136,7 @@ export function LiveDeliveryDesk() {
       });
       if (mounted.current) setSession(result);
     } catch (error) {
-      if (mounted.current) setMessage(apiErrorMessage(error, "Could not connect to the staff login service. Try again."));
+      if (mounted.current) setMessage(problemMessage(error, "Không kết nối được dịch vụ đăng nhập nhân viên. Hãy thử lại."));
     } finally {
       form.reset();
       signInPending.current = false;
@@ -161,7 +146,7 @@ export function LiveDeliveryDesk() {
 
   const expireSession = useCallback(() => {
     setSession(null);
-    setMessage("Your staff session expired. Sign in again to continue.");
+    setMessage("Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại để tiếp tục.");
   }, []);
 
   function signOut() {
@@ -177,15 +162,15 @@ export function LiveDeliveryDesk() {
       <section className="admin-panel live-delivery-login" aria-labelledby="live-delivery-login-title">
         <div className="admin-panel-heading">
           <div>
-            <h2 id="live-delivery-login-title">Staff sign-in</h2>
-            <p>Access delivery orders for the branches assigned to your account.</p>
+            <h2 id="live-delivery-login-title">Đăng nhập nhân viên</h2>
+            <p>Xem đơn giao hàng của các chi nhánh được giao cho tài khoản của bạn.</p>
           </div>
         </div>
         <form className="live-delivery-form" onSubmit={signIn}>
           <label>Email<input className="fc-input" name="email" type="email" autoComplete="username" required /></label>
-          <label>Password<input className="fc-input" name="password" type="password" autoComplete="current-password" required minLength={8} maxLength={128} /></label>
+          <label>Mật khẩu<input className="fc-input" name="password" type="password" autoComplete="current-password" required minLength={8} maxLength={128} /></label>
           {message && <p className="live-delivery-error" role="alert">{message}</p>}
-          <Button type="submit" disabled={signingIn}>{signingIn ? "Signing in…" : "Sign in"}</Button>
+          <Button type="submit" disabled={signingIn}>{signingIn ? "Đang đăng nhập…" : "Đăng nhập"}</Button>
         </form>
       </section>
     );
@@ -193,15 +178,15 @@ export function LiveDeliveryDesk() {
 
   return (
     <div className="admin-page live-delivery-desk">
-      <section className="admin-panel live-delivery-profile" aria-label="Live staff session">
+      <section className="admin-panel live-delivery-profile" aria-label="Phiên đăng nhập nhân viên">
         <div>
           <strong>{session.staff.fullName}</strong>
           <p>{session.staff.roles.map((role) => staffRoleLabels[role]).join(", ")}</p>
         </div>
         <span className="admin-status" data-tone="success">
-          {session.staff.globalAccess ? "All branches" : "Assigned branches"}
+          {session.staff.globalAccess ? "Tất cả chi nhánh" : "Chi nhánh được giao"}
         </span>
-        <Button variant="secondary" onClick={signOut}>Sign out</Button>
+        <Button variant="secondary" onClick={signOut}>Đăng xuất</Button>
       </section>
       {session.staff.roles.some((role) => deliveryRoles.includes(role)) ? (
         <DeliveryQueue
@@ -212,7 +197,7 @@ export function LiveDeliveryDesk() {
       ) : (
         <section className="admin-panel">
           <div className="admin-panel-heading">
-            <div><h2>Delivery access required</h2><p>This staff account does not have a delivery role.</p></div>
+            <div><h2>Cần quyền giao hàng</h2><p>Tài khoản nhân viên này không có vai trò giao hàng.</p></div>
           </div>
         </section>
       )}
@@ -240,7 +225,7 @@ function DeliveryQueue({ api, canPrepare, onExpire }: { api: ApiClient; canPrepa
       .catch((error: unknown) => {
         if (!current) return;
         if (isSessionExpired(error)) onExpire();
-        else setBranchError(apiErrorMessage(error, "Pickup branch details could not be loaded."));
+        else setBranchError(problemMessage(error, "Không tải được thông tin chi nhánh lấy hàng."));
       });
     return () => { current = false; };
   }, [api, onExpire, revision]);
@@ -259,7 +244,7 @@ function DeliveryQueue({ api, canPrepare, onExpire }: { api: ApiClient; canPrepa
       .catch((error: unknown) => {
         if (!current) return;
         if (isSessionExpired(error)) onExpire();
-        else setQueue({ loading: false, error: apiErrorMessage(error, "Delivery orders could not be loaded. Try refreshing.") });
+        else setQueue({ loading: false, error: problemMessage(error, "Không tải được đơn giao hàng. Hãy tải lại.") });
       });
     return () => { current = false; };
   }, [api, branchId, status, page, revision, onExpire]);
@@ -277,8 +262,8 @@ function DeliveryQueue({ api, canPrepare, onExpire }: { api: ApiClient; canPrepa
       <section className="admin-panel" aria-labelledby="live-delivery-queue-title">
         <div className="admin-panel-heading">
           <div>
-            <h2 id="live-delivery-queue-title">Delivery order queue</h2>
-            <p>{result ? `${result.totalElements} matching ${result.totalElements === 1 ? "order" : "orders"}` : "Orders in your authorized branch scope"}</p>
+            <h2 id="live-delivery-queue-title">Hàng đợi đơn giao hàng</h2>
+            <p>{result ? `${result.totalElements} đơn phù hợp` : "Đơn trong phạm vi chi nhánh bạn được phép xem"}</p>
           </div>
           <Button
             variant="secondary"
@@ -289,36 +274,36 @@ function DeliveryQueue({ api, canPrepare, onExpire }: { api: ApiClient; canPrepa
             }}
             disabled={queue.loading}
           >
-            Refresh
+            Tải lại
           </Button>
         </div>
         <div className="live-delivery-filters">
           <label>
-            Branch
+            Chi nhánh
             <select className="fc-input" value={branchId} onChange={(event) => {
               setBranchId(event.target.value);
               setPage(0);
               selectOrder("");
             }}>
-              <option value="">All authorized branches</option>
+              <option value="">Tất cả chi nhánh được phép</option>
               {branches.map((branch) => <option value={branch.id} key={branch.id}>{branch.name}</option>)}
             </select>
           </label>
           <label>
-            Order status
+            Trạng thái đơn
             <select className="fc-input" value={status} onChange={(event) => {
               setStatus(event.target.value);
               setPage(0);
               selectOrder("");
             }}>
-              <option value="">All statuses</option>
+              <option value="">Tất cả trạng thái</option>
               {queueStatuses.map((value) => <option value={value} key={value}>{orderStatusLabels[value]}</option>)}
             </select>
           </label>
         </div>
         {branchError && <p className="live-delivery-error" role="alert">{branchError}</p>}
         {queue.loading ? (
-          <p className="live-delivery-empty" role="status">Loading delivery orders…</p>
+          <p className="live-delivery-empty" role="status">Đang tải đơn giao hàng…</p>
         ) : queue.error ? (
           <p className="live-delivery-error" role="alert">{queue.error}</p>
         ) : result?.items.length ? (
@@ -336,18 +321,18 @@ function DeliveryQueue({ api, canPrepare, onExpire }: { api: ApiClient; canPrepa
                 </li>
               ))}
             </ul>
-            <div className="live-delivery-pagination" aria-label="Queue pagination">
+            <div className="live-delivery-pagination" aria-label="Phân trang hàng đợi">
               <Button variant="secondary" disabled={result.page === 0} onClick={() => { selectOrder(""); setPage(result.page - 1); }}>
-                Previous
+                Trang trước
               </Button>
-              <span>Page {result.page + 1} of {result.totalPages}</span>
+              <span>Trang {result.page + 1}/{result.totalPages}</span>
               <Button variant="secondary" disabled={result.page + 1 >= result.totalPages} onClick={() => { selectOrder(""); setPage(result.page + 1); }}>
-                Next
+                Trang sau
               </Button>
             </div>
           </>
         ) : (
-          <p className="live-delivery-empty" role="status">No delivery orders match these filters.</p>
+          <p className="live-delivery-empty" role="status">Không có đơn giao hàng nào khớp bộ lọc.</p>
         )}
       </section>
       {activeOrder ? (
@@ -366,7 +351,7 @@ function DeliveryQueue({ api, canPrepare, onExpire }: { api: ApiClient; canPrepa
       ) : (
         <section className="admin-panel">
           <div className="admin-panel-heading">
-            <div><h2>Order handoff</h2><p>Select a delivery order to view its details and carrier record.</p></div>
+            <div><h2>Bàn giao đơn</h2><p>Chọn một đơn giao hàng để xem chi tiết và thông tin vận chuyển.</p></div>
           </div>
         </section>
       )}
@@ -417,7 +402,7 @@ function DeliveryDetails({
         } else if (error instanceof ApiProblemError && error.problem.status === 404) {
           setState({ loading: false });
         } else {
-          setState({ loading: false, error: apiErrorMessage(error, "The carrier record could not be loaded.") });
+          setState({ loading: false, error: problemMessage(error, "Không tải được thông tin vận chuyển.") });
         }
       });
     return () => { current = false; };
@@ -443,7 +428,7 @@ function DeliveryDetails({
     } catch (error) {
       if (!mounted.current) return;
       if (isSessionExpired(error)) onExpire();
-      else setTransitionError(apiErrorMessage(error, "The order status could not be updated. Refresh the queue before trying again."));
+      else setTransitionError(problemMessage(error, "Không cập nhật được trạng thái đơn. Hãy tải lại hàng đợi rồi thử lại."));
     } finally {
       statusPending.current = false;
       if (mounted.current) setTransitionBusy(false);
@@ -458,32 +443,32 @@ function DeliveryDetails({
   return (
     <section className="admin-panel" aria-labelledby="live-delivery-details-title">
       <div className="admin-panel-heading">
-        <div><h2 id="live-delivery-details-title">Order {order.orderNumber}</h2><p>Pickup and recipient details</p></div>
+        <div><h2 id="live-delivery-details-title">Đơn hàng {order.orderNumber}</h2><p>Thông tin lấy hàng và người nhận</p></div>
         <OrderStatusBadge status={order.status} />
       </div>
       <dl className="live-delivery-addresses">
         <div>
-          <dt>Pickup branch</dt>
+          <dt>Chi nhánh lấy hàng</dt>
           <dd>
-            {branch?.name ?? "Branch details unavailable"}
+            {branch?.name ?? "Chưa có thông tin chi nhánh"}
             {branch && <small>{address(branch)}</small>}
             {branch?.phone && <small>{branch.phone}</small>}
           </dd>
         </div>
         <div>
-          <dt>Recipient</dt>
+          <dt>Người nhận</dt>
           <dd>
             {order.recipientName}
             {order.recipientPhone && <small>{order.recipientPhone}</small>}
-            <small>{recipientAddress || "Delivery address unavailable"}</small>
+            <small>{recipientAddress || "Chưa có địa chỉ giao hàng"}</small>
           </dd>
         </div>
         {order.paymentMethod === "COD" && (
           <div>
-            <dt>Cash on delivery</dt>
+            <dt>Thanh toán khi nhận hàng (COD)</dt>
             <dd>
               {formatVnd(order.totalAmount)}
-              <small>{order.paymentStatus === "UNPAID" ? "Collection not recorded" : order.paymentStatus}</small>
+              <small>{order.paymentStatus === "UNPAID" ? "Chưa ghi nhận thu tiền" : paymentStatusLabels[order.paymentStatus]}</small>
             </dd>
           </div>
         )}
@@ -491,19 +476,19 @@ function DeliveryDetails({
       {transition && (
         <div className="live-delivery-transition">
           <Button variant="secondary" onClick={advanceStatus} disabled={transitionBusy}>
-            {transitionBusy ? "Updating…" : transition.label}
+            {transitionBusy ? "Đang cập nhật…" : transition.label}
           </Button>
           {transitionError && <p className="live-delivery-error" role="alert">{transitionError}</p>}
         </div>
       )}
       <div className="live-delivery-handoff">
-        <h3>Carrier handoff record</h3>
+        <h3>Thông tin bàn giao vận chuyển</h3>
         {state.loading ? (
-          <p className="live-delivery-empty" role="status">Loading carrier record…</p>
+          <p className="live-delivery-empty" role="status">Đang tải thông tin vận chuyển…</p>
         ) : state.error ? (
           <>
             <p className="live-delivery-error" role="alert">{state.error}</p>
-            <Button variant="secondary" onClick={() => setRevision((value) => value + 1)}>Retry carrier record</Button>
+            <Button variant="secondary" onClick={() => setRevision((value) => value + 1)}>Tải lại thông tin vận chuyển</Button>
           </>
         ) : (
           <CarrierRecordForm
@@ -522,23 +507,23 @@ function DeliveryDetails({
 
 function getDeliveryTransition(status: OrderStatus, canPrepare: boolean, hasSavedReference: boolean) {
   if (status === "CONFIRMED" && canPrepare) {
-    return { to: "PREPARING", label: "Start preparing" };
+    return { to: "PREPARING", label: "Bắt đầu chuẩn bị" };
   }
   if (status === "PREPARING" && canPrepare) {
-    return { to: "READY_FOR_DELIVERY", label: "Mark ready for delivery" };
+    return { to: "READY_FOR_DELIVERY", label: "Đánh dấu sẵn sàng giao" };
   }
   if (status === "READY_FOR_DELIVERY" && hasSavedReference) {
     return {
       to: "OUT_FOR_DELIVERY",
-      label: "Mark handed to courier",
-      confirmation: "Confirm this order has been physically handed to the courier.",
+      label: "Đánh dấu đã bàn giao cho tài xế",
+      confirmation: "Xác nhận đơn này đã được trao tận tay tài xế giao hàng.",
     };
   }
   if (status === "OUT_FOR_DELIVERY") {
     return {
       to: "COMPLETED",
-      label: "Mark delivered",
-      confirmation: "Confirm the courier has handed this order to the recipient.",
+      label: "Đánh dấu đã giao",
+      confirmation: "Xác nhận tài xế đã giao đơn này cho người nhận.",
     };
   }
   return null;
@@ -595,12 +580,12 @@ function CarrierRecordForm({
       });
       if (mounted.current) {
         onSaved(saved);
-        setFeedback({ error: false, text: "Carrier reference saved to this order." });
+        setFeedback({ error: false, text: "Đã lưu mã vận đơn cho đơn này." });
       }
     } catch (error) {
       if (!mounted.current) return;
       if (isSessionExpired(error)) onExpire();
-      else setFeedback({ error: true, text: apiErrorMessage(error, "The carrier record could not be saved. Try again.") });
+      else setFeedback({ error: true, text: problemMessage(error, "Không lưu được thông tin vận chuyển. Hãy thử lại.") });
     } finally {
       savePending.current = false;
       if (mounted.current) setSaving(false);
@@ -610,12 +595,12 @@ function CarrierRecordForm({
   if (!canEdit) {
     return (
       <>
-        <p className="live-delivery-empty">Carrier references can be edited while an order is ready for delivery or out for delivery.</p>
+        <p className="live-delivery-empty">Chỉ sửa được mã vận đơn khi đơn ở trạng thái Sẵn sàng giao hoặc Đang giao.</p>
         {record?.courierName && (
           <dl className="live-delivery-record">
-            <div><dt>Carrier</dt><dd>{record.courierName}</dd></div>
-            {record.trackingReference && <div><dt>Reference</dt><dd>{record.trackingReference}</dd></div>}
-            {record.handoverNote && <div><dt>Handover note</dt><dd>{record.handoverNote}</dd></div>}
+            <div><dt>Đơn vị vận chuyển</dt><dd>{record.courierName}</dd></div>
+            {record.trackingReference && <div><dt>Mã vận đơn</dt><dd>{record.trackingReference}</dd></div>}
+            {record.handoverNote && <div><dt>Ghi chú bàn giao</dt><dd>{record.handoverNote}</dd></div>}
           </dl>
         )}
       </>
@@ -624,20 +609,20 @@ function CarrierRecordForm({
 
   return (
     <>
-      <p className="live-delivery-empty">Book with the carrier and save its reference in FlowerChain.</p>
+      <p className="live-delivery-empty">Đặt giao với đơn vị vận chuyển, rồi lưu mã vận đơn vào FlowerChain.</p>
       <form className="live-delivery-form" onSubmit={save}>
         <label>
-          Carrier
+          Đơn vị vận chuyển
           <select className="fc-input" value={provider} onChange={(event) => { setProvider(event.target.value); setFeedback(null); }} required disabled={saving}>
-            <option value="">Choose carrier</option>
+            <option value="">Chọn đơn vị vận chuyển</option>
             {Object.keys(courierOptions).map((name) => (
-              <option value={name} key={name}>{name === "ShopeeFood" ? "ShopeeFood partner order" : name}</option>
+              <option value={name} key={name}>{name === "ShopeeFood" ? "Đơn đối tác ShopeeFood" : name}</option>
             ))}
-            <option value="other">Other carrier</option>
+            <option value="other">Đơn vị khác</option>
           </select>
         </label>
         {provider === "other" && (
-          <label>Carrier name<input className="fc-input" value={otherName} onChange={(event) => { setOtherName(event.target.value); setFeedback(null); }} required maxLength={150} disabled={saving} /></label>
+          <label>Tên đơn vị vận chuyển<input className="fc-input" value={otherName} onChange={(event) => { setOtherName(event.target.value); setFeedback(null); }} required maxLength={150} disabled={saving} /></label>
         )}
         {providerInfo && (
           <div className="live-delivery-provider">
@@ -648,11 +633,11 @@ function CarrierRecordForm({
           </div>
         )}
         <label>
-          Carrier reference
+          Mã vận đơn
           <input className="fc-input" value={reference} onChange={(event) => { setReference(event.target.value); setFeedback(null); }} required maxLength={128} disabled={saving} />
         </label>
         <label>
-          Handover note
+          Ghi chú bàn giao
           <textarea className="fc-input" rows={3} value={note} onChange={(event) => { setNote(event.target.value); setFeedback(null); }} maxLength={500} disabled={saving} />
         </label>
         {feedback && (
@@ -661,11 +646,11 @@ function CarrierRecordForm({
           </p>
         )}
         <Button type="submit" disabled={saving || !name || !reference.trim()}>
-          {saving ? "Saving…" : "Save carrier reference"}
+          {saving ? "Đang lưu…" : "Lưu mã vận đơn"}
         </Button>
       </form>
       {record?.courierName && (
-        <p className="live-delivery-last-update">Recorded <time dateTime={record.updatedAt}>{orderDate(record.updatedAt)}</time> ICT</p>
+        <p className="live-delivery-last-update">Ghi nhận lúc <time dateTime={record.updatedAt}>{orderDate(record.updatedAt)}</time> (giờ Việt Nam)</p>
       )}
     </>
   );

@@ -29,6 +29,14 @@ import {
   AdminSettings,
   AdminStaffDirectory,
 } from "./AdminGovernance";
+import {
+  codeLabel,
+  fulfilmentLabels,
+  movementReasonLabels,
+  orderStatusLabels,
+  paymentStatusLabels,
+  transferStatusLabels,
+} from "./adminLabels";
 import { AdminOverview } from "./AdminOverview";
 import { InventoryProductCell } from "./InventoryProductCell";
 import { LiveDeliveryDesk } from "./LiveDeliveryDesk";
@@ -45,6 +53,9 @@ import {
 import "./admin.css";
 
 export { AuditDiffDrawer } from "./AdminGovernance";
+
+/** The amount one click adds to a branch price in the demo price list (REQ-004). */
+const priceStep = 20_000;
 
 /* CMP-10: AdminBranchScopeSwitcher (REQ-011, REQ-012, UI-AC-07) */
 export function AdminBranchScopeSwitcher({
@@ -84,7 +95,7 @@ export function AdminBranchScopeSwitcher({
       ) : (
         <div className="admin-branch-scope" data-testid="locked-branch-scope-badge">
           <WorkbenchIcon name="shield" />
-          <span>{authorizedBranchNames || "No branches assigned"}</span>
+          <span>{authorizedBranchNames || "Chưa được giao chi nhánh"}</span>
         </div>
       )}
 
@@ -120,7 +131,7 @@ export function StockLevelBadge({ availableStock }: { availableStock: number }) 
         color: low ? "var(--color-warning-ink)" : "var(--color-success-ink)",
       }}
     >
-      {availableStock} units
+      {availableStock} đơn vị
     </span>
   );
 }
@@ -190,11 +201,11 @@ export function AdminApp() {
   );
   const [spoilageType, setSpoilageType] = useState<"SPOILAGE" | "DAMAGED">("SPOILAGE");
   const [spoilageDeductionQty, setSpoilageDeductionQty] = useState<number>(1);
-  const [spoilageReason, setSpoilageReason] = useState<string>("Wilted stems removed");
+  const [spoilageReason, setSpoilageReason] = useState<string>("Loại bỏ cành hoa héo");
 
   // Goods receipt form state (REQ-008, REQ-016)
   const [receiptBranchId, setReceiptBranchId] = useState<string>(DEMO_BRANCHES[0].id);
-  const [receiptSupplier, setReceiptSupplier] = useState<string>("Da Lat Highland Rose Farm");
+  const [receiptSupplier, setReceiptSupplier] = useState<string>("Nông trại hoa hồng Đà Lạt");
   const [receiptProductId, setReceiptProductId] = useState<string>(
     DEMO_PRODUCT_SEEDS[0].productId
   );
@@ -248,9 +259,11 @@ export function AdminApp() {
     ) {
       setProblemError({
         type: "https://flowerchain.com/problems/branch-access-denied",
-        title: "Branch access denied",
+        title: "Không có quyền với chi nhánh",
         status: 403,
-        detail: `You are not authorized to access or modify resources belonging to branch ${targetBranchId} (REQ-011, REQ-012).`,
+        detail: `Bạn không có quyền xem hoặc thay đổi dữ liệu của chi nhánh ${
+          DEMO_BRANCHES.find((branch) => branch.id === targetBranchId)?.name ?? targetBranchId
+        } (REQ-011, REQ-012).`,
         errorCode: "BRANCH_ACCESS_DENIED",
         requestId: "req_01JDF9BRANCH403",
         timestamp: new Date().toISOString(),
@@ -320,9 +333,9 @@ export function AdminApp() {
     if (spoilageDeductionQty <= 0 || available - spoilageDeductionQty < 0) {
       setProblemError({
         type: "https://flowerchain.com/problems/insufficient-stock",
-        title: "Cannot reduce stock below zero",
+        title: "Không thể giảm tồn kho xuống dưới 0",
         status: 409,
-        detail: `Available stock (${available}) cannot absorb deduction of -${spoilageDeductionQty} (REQ-007).`,
+        detail: `Số lượng có sẵn (${available}) không đủ để trừ ${spoilageDeductionQty} (REQ-007).`,
         errorCode: "INVENTORY_INSUFFICIENT_STOCK",
         requestId: "req_01JDF9STOCK409",
         timestamp: new Date().toISOString(),
@@ -390,7 +403,7 @@ export function AdminApp() {
         sourceDocumentId: `gr-${Date.now()}`,
         actorId: currentStaff.id,
         actorType: "STAFF",
-        note: `Direct branch stock-in from ${receiptSupplier} (REQ-016)`,
+        note: `Nhập hàng trực tiếp vào chi nhánh từ ${receiptSupplier} (REQ-016)`,
         createdAt: new Date().toISOString(),
       },
       ...prev,
@@ -484,7 +497,7 @@ export function AdminApp() {
           <div className="admin-page-heading">
             <div>
               <h1 ref={pageHeading} tabIndex={-1}>Giao hàng trực tiếp</h1>
-              <p>Find branch orders and record bookings made with a delivery provider.</p>
+              <p>Tìm đơn của chi nhánh và ghi nhận mã đặt giao với đơn vị vận chuyển.</p>
             </div>
           </div>
           <LiveDeliveryDesk />
@@ -531,7 +544,7 @@ export function AdminApp() {
         />
       </header>
 
-      <aside className="admin-sidebar" id="admin-sidebar" data-open={menuOpen} lang="vi">
+      <aside className="admin-sidebar" id="admin-sidebar" data-open={menuOpen}>
         <button className="admin-brand" type="button" onClick={() => handleNavigate("dashboard")}>
           <span className="admin-brand-mark"><WorkbenchIcon name="flower" /></span>
           <span><strong>FlowerChain</strong><small>Bảng điều hành</small></span>
@@ -600,7 +613,7 @@ export function AdminApp() {
       <main className="admin-main" id="admin-content" tabIndex={-1}>
         {/* key={section} remounts the stage on every page change so the 3D entrance runs (TASK-029). */}
         <div className="admin-page-stage" key={section} data-direction={pageDirection} data-testid="admin-page-stage">
-        <div className="admin-page-heading" lang="vi">
+        <div className="admin-page-heading">
           <div>
             <h1 ref={pageHeading} tabIndex={-1}>
               {hasBranchOverview ? overviewHeading : adminPages[section].title}
@@ -640,26 +653,26 @@ export function AdminApp() {
             <section className="admin-panel" aria-labelledby="admin-orders-queue">
               <div className="admin-panel-heading">
                 <div>
-                  <h2 id="admin-orders-queue">Order queue</h2>
-                  <p>Open an order to review its original product and price details.</p>
+                  <h2 id="admin-orders-queue">Hàng đợi đơn hàng</h2>
+                  <p>Mở một đơn để xem sản phẩm và giá tại thời điểm đặt.</p>
                 </div>
                 <span className="admin-status" data-tone="neutral">
-                  {visibleOrders.length} {visibleOrders.length === 1 ? "order" : "orders"}
+                  {visibleOrders.length} đơn hàng
                 </span>
               </div>
               {visibleOrders.length === 0 ? (
-                <p className="admin-empty">No orders in the selected branch scope.</p>
+                <p className="admin-empty">Không có đơn hàng nào trong phạm vi chi nhánh đã chọn.</p>
               ) : (
-                <div className="admin-table-wrap" role="region" aria-label="Order queue table" tabIndex={0}>
+                <div className="admin-table-wrap" role="region" aria-label="Bảng hàng đợi đơn hàng" tabIndex={0}>
                   <table className="admin-table tabular-nums">
                     <thead>
                       <tr>
-                        <th scope="col">Order</th>
-                        <th scope="col">Processing branch</th>
-                        <th scope="col">Fulfilment</th>
-                        <th scope="col">Status</th>
-                        <th scope="col" className="admin-table-number">Order total</th>
-                        <th scope="col">Actions</th>
+                        <th scope="col">Đơn hàng</th>
+                        <th scope="col">Chi nhánh xử lý</th>
+                        <th scope="col">Hình thức nhận</th>
+                        <th scope="col">Trạng thái</th>
+                        <th scope="col" className="admin-table-number">Tổng cộng</th>
+                        <th scope="col">Thao tác</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -675,24 +688,24 @@ export function AdminApp() {
                               <small>{order.recipientName}</small>
                             </th>
                             <td>{branchName}</td>
-                            <td>{order.fulfilmentType === "DELIVERY" ? "Home delivery" : "Store pickup"}</td>
+                            <td>{fulfilmentLabels[order.fulfilmentType]}</td>
                             <td>
                               <span className="admin-status" data-status={order.status.toLowerCase()}>
-                                {order.status.replaceAll("_", " ").toLowerCase()}
+                                {orderStatusLabels[order.status]}
                               </span>
                             </td>
                             <td className="admin-table-number">{formatVnd(order.totalAmount)}</td>
                             <td>
                               <div className="admin-table-actions">
                                 <Button variant="secondary" onClick={() => setSelectedOrder(order)}>
-                                  Inspect snapshot
+                                  Xem biên nhận
                                 </Button>
                                 {order.status === "CONFIRMED" && (
                                   <Button
                                     variant="primary"
                                     onClick={() => handleTransitionOrderStatus(order.id, "PREPARING")}
                                   >
-                                    Start preparing
+                                    Bắt đầu chuẩn bị
                                   </Button>
                                 )}
                               </div>
@@ -709,9 +722,9 @@ export function AdminApp() {
             {selectedOrder && visibleOrders.some((order) => order.id === selectedOrder.id) && (
               <section className="admin-order-snapshot" aria-labelledby="admin-order-snapshot-title">
                 <div className="admin-panel-heading">
-                  <h2 id="admin-order-snapshot-title">Order snapshot</h2>
+                  <h2 id="admin-order-snapshot-title">Biên nhận đơn hàng</h2>
                 </div>
-                <div className="admin-table-wrap" role="region" aria-label="Order snapshot receipt" tabIndex={0}>
+                <div className="admin-table-wrap" role="region" aria-label="Biên nhận đơn hàng lúc đặt" tabIndex={0}>
                   <OrderSnapshotReceiptTable
                     orderNumber={selectedOrder.orderNumber}
                     processingBranchName={
@@ -735,23 +748,23 @@ export function AdminApp() {
           <section className="admin-panel" aria-labelledby="admin-delivery-queue">
             <div className="admin-panel-heading">
               <div>
-                <h2 id="admin-delivery-queue">Hand-over queue</h2>
-                <p>Practise completing sample orders or open live delivery for branch orders.</p>
+                <h2 id="admin-delivery-queue">Hàng đợi bàn giao</h2>
+                <p>Thực hành hoàn tất đơn mẫu, hoặc mở giao hàng trực tiếp cho đơn thật của chi nhánh.</p>
               </div>
               <Button variant="secondary" onClick={() => switchDeliveryWorkspace(true)}>Mở giao hàng trực tiếp</Button>
             </div>
             {visibleOrders.length === 0 ? (
-              <p className="admin-empty">No fulfilment records in the selected branch scope.</p>
+              <p className="admin-empty">Không có đơn cần giao hoặc nhận trong phạm vi chi nhánh đã chọn.</p>
             ) : (
-              <div className="admin-table-wrap" role="region" aria-label="Hand-over orders table" tabIndex={0}>
+              <div className="admin-table-wrap" role="region" aria-label="Bảng đơn cần bàn giao" tabIndex={0}>
                 <table className="admin-table tabular-nums">
                   <thead>
                     <tr>
-                      <th scope="col">Order</th>
-                      <th scope="col">Recipient</th>
-                      <th scope="col">Fulfilment</th>
-                      <th scope="col">Status</th>
-                      <th scope="col">Actions</th>
+                      <th scope="col">Đơn hàng</th>
+                      <th scope="col">Người nhận</th>
+                      <th scope="col">Hình thức nhận</th>
+                      <th scope="col">Trạng thái</th>
+                      <th scope="col">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -762,10 +775,10 @@ export function AdminApp() {
                           {order.recipientName}
                           <small>{order.recipientPhone}</small>
                         </td>
-                        <td>{order.fulfilmentType === "DELIVERY" ? "Home delivery" : "Store pickup"}</td>
+                        <td>{fulfilmentLabels[order.fulfilmentType]}</td>
                         <td>
                           <span className="admin-status" data-status={order.status.toLowerCase()}>
-                            {order.status.replaceAll("_", " ").toLowerCase()}
+                            {orderStatusLabels[order.status]}
                           </span>
                         </td>
                         <td>
@@ -774,7 +787,7 @@ export function AdminApp() {
                               variant="primary"
                               onClick={() => handleTransitionOrderStatus(order.id, "COMPLETED")}
                             >
-                              Confirm hand-over
+                              Xác nhận đã bàn giao
                             </Button>
                           )}
                         </td>
@@ -792,21 +805,21 @@ export function AdminApp() {
           <section className="admin-panel" aria-labelledby="admin-payment-register">
             <div className="admin-panel-heading">
               <div>
-                <h2 id="admin-payment-register">Payment status by order</h2>
-                <p>Review the recorded payment and refund status for orders in this branch scope.</p>
+                <h2 id="admin-payment-register">Trạng thái thanh toán theo đơn</h2>
+                <p>Xem trạng thái thanh toán và hoàn tiền đã ghi nhận của các đơn trong phạm vi chi nhánh.</p>
               </div>
             </div>
             {visibleOrders.length === 0 ? (
-              <p className="admin-empty">No payment statuses in the selected branch scope.</p>
+              <p className="admin-empty">Không có dữ liệu thanh toán trong phạm vi chi nhánh đã chọn.</p>
             ) : (
-              <div className="admin-table-wrap" role="region" aria-label="Payment statuses" tabIndex={0}>
+              <div className="admin-table-wrap" role="region" aria-label="Bảng trạng thái thanh toán" tabIndex={0}>
                 <table className="admin-table tabular-nums">
                   <thead>
                     <tr>
-                      <th scope="col">Order</th>
-                      <th scope="col">Processing branch</th>
-                      <th scope="col">Payment status</th>
-                      <th scope="col" className="admin-table-number">Order total</th>
+                      <th scope="col">Đơn hàng</th>
+                      <th scope="col">Chi nhánh xử lý</th>
+                      <th scope="col">Trạng thái thanh toán</th>
+                      <th scope="col" className="admin-table-number">Tổng cộng</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -819,7 +832,7 @@ export function AdminApp() {
                         </td>
                         <td>
                           <span className="admin-status" data-status={order.paymentStatus.toLowerCase()}>
-                            {order.paymentStatus.replaceAll("_", " ").toLowerCase()}
+                            {paymentStatusLabels[order.paymentStatus]}
                           </span>
                         </td>
                         <td className="admin-table-number">{formatVnd(order.totalAmount)}</td>
@@ -830,7 +843,7 @@ export function AdminApp() {
               </div>
             )}
             <div className="admin-panel-heading">
-              <p>Online payment events require a verified signature and a unique provider event ID.</p>
+              <p>Sự kiện thanh toán trực tuyến chỉ được ghi nhận khi có chữ ký hợp lệ và mã sự kiện riêng từ cổng thanh toán.</p>
             </div>
           </section>
         )}
@@ -840,18 +853,18 @@ export function AdminApp() {
           <section className="admin-panel" aria-labelledby="catalog-products-title">
             <header className="admin-panel-heading">
               <div>
-                <h2 id="catalog-products-title">Product directory</h2>
-                <p>SKUs and units shared by every branch.</p>
+                <h2 id="catalog-products-title">Danh sách sản phẩm</h2>
+                <p>Mã SKU và đơn vị tính dùng chung cho mọi chi nhánh.</p>
               </div>
-              <span className="admin-status" data-tone="neutral">{DEMO_PRODUCT_SEEDS.length} products</span>
+              <span className="admin-status" data-tone="neutral">{DEMO_PRODUCT_SEEDS.length} sản phẩm</span>
             </header>
-            <div className="admin-table-wrap" role="region" aria-label="Product directory table" tabIndex={0}>
+            <div className="admin-table-wrap" role="region" aria-label="Bảng danh sách sản phẩm" tabIndex={0}>
               <table className="admin-table admin-inventory-table">
                 <thead>
                   <tr>
-                    <th scope="col">Product</th>
-                    <th scope="col">Unit</th>
-                    <th scope="col">Description</th>
+                    <th scope="col">Sản phẩm</th>
+                    <th scope="col">Đơn vị tính</th>
+                    <th scope="col">Mô tả</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -875,11 +888,11 @@ export function AdminApp() {
           <section className="admin-panel" aria-labelledby="branch-price-title">
             <header className="admin-panel-heading">
               <div>
-                <h2 id="branch-price-title">Branch price list</h2>
-                <p>Price changes are recorded in the audit log.</p>
+                <h2 id="branch-price-title">Bảng giá chi nhánh</h2>
+                <p>Mọi thay đổi giá đều được ghi vào nhật ký hoạt động.</p>
               </div>
               <div className="admin-inventory-filter">
-                <FormField id="pricing-branch-selector" label="Branch">
+                <FormField id="pricing-branch-selector" label="Chi nhánh">
                   <select
                     id="pricing-branch-selector"
                     className="fc-input"
@@ -895,13 +908,13 @@ export function AdminApp() {
                 </FormField>
               </div>
             </header>
-            <div className="admin-table-wrap" role="region" aria-label="Branch price table" tabIndex={0}>
+            <div className="admin-table-wrap" role="region" aria-label="Bảng giá theo chi nhánh" tabIndex={0}>
               <table className="admin-table admin-inventory-table tabular-nums">
                 <thead>
                   <tr>
-                    <th scope="col">Product</th>
-                    <th scope="col" className="admin-inventory-number">Current price</th>
-                    <th scope="col" className="admin-inventory-number">Action</th>
+                    <th scope="col">Sản phẩm</th>
+                    <th scope="col" className="admin-inventory-number">Giá hiện tại</th>
+                    <th scope="col" className="admin-inventory-number">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -916,14 +929,14 @@ export function AdminApp() {
                         <td className="admin-inventory-number">
                           <Button
                             variant="secondary"
-                            aria-label={`Increase price of ${product.name} by 20,000 VND`}
+                            aria-label={`Tăng giá ${product.name} thêm ${formatVnd(priceStep)}`}
                             onClick={() => handleUpdateBranchPrice(
                               pricingBranchId,
                               product.productId,
-                              (Number.parseFloat(currentPrice) + 20000).toFixed(2)
+                              (Number.parseFloat(currentPrice) + priceStep).toFixed(2)
                             )}
                           >
-                            +20,000 VND
+                            +{formatVnd(priceStep)}
                           </Button>
                         </td>
                       </tr>
@@ -946,17 +959,17 @@ export function AdminApp() {
               <section className="admin-panel" aria-labelledby="stock-balances-title">
                 <header className="admin-panel-heading">
                   <div>
-                    <h2 id="stock-balances-title">Stock balances</h2>
+                    <h2 id="stock-balances-title">Tồn kho hiện tại</h2>
                     <p>{branchName}</p>
                   </div>
                 </header>
-                <div className="admin-table-wrap" role="region" aria-label="Stock balances table" tabIndex={0}>
+                <div className="admin-table-wrap" role="region" aria-label="Bảng tồn kho hiện tại" tabIndex={0}>
                   <table className="admin-table admin-inventory-table tabular-nums">
                     <thead>
                       <tr>
-                        <th scope="col">Product</th>
-                        <th scope="col" className="admin-inventory-number">Available</th>
-                        <th scope="col" className="admin-inventory-number">Reserved</th>
+                        <th scope="col">Sản phẩm</th>
+                        <th scope="col" className="admin-inventory-number">Có sẵn</th>
+                        <th scope="col" className="admin-inventory-number">Đang giữ</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -975,23 +988,23 @@ export function AdminApp() {
               <section className="admin-panel" aria-labelledby="stock-ledger-title">
                 <header className="admin-panel-heading">
                   <div>
-                    <h2 id="stock-ledger-title">Stock movement ledger</h2>
-                    <p>Inventory changes across the selected branch scope.</p>
+                    <h2 id="stock-ledger-title">Sổ biến động kho</h2>
+                    <p>Các thay đổi tồn kho trong phạm vi chi nhánh đã chọn.</p>
                   </div>
                   <span className="admin-status" data-tone="neutral">
-                    {visibleMovements.length} {visibleMovements.length === 1 ? "entry" : "entries"}
+                    {visibleMovements.length} biến động
                   </span>
                 </header>
-                <div className="admin-table-wrap" role="region" aria-label="Stock movement ledger table" tabIndex={0}>
+                <div className="admin-table-wrap" role="region" aria-label="Bảng sổ biến động kho" tabIndex={0}>
                   <table className="admin-table admin-inventory-table tabular-nums">
                     <thead>
                       <tr>
-                        <th scope="col">Time (UTC)</th>
-                        <th scope="col">Movement</th>
-                        <th scope="col">Branch</th>
-                        <th scope="col" className="admin-inventory-number">Change</th>
-                        <th scope="col" className="admin-inventory-number">Available after</th>
-                        <th scope="col">Note</th>
+                        <th scope="col">Thời gian (UTC)</th>
+                        <th scope="col">Loại biến động</th>
+                        <th scope="col">Chi nhánh</th>
+                        <th scope="col" className="admin-inventory-number">Thay đổi</th>
+                        <th scope="col" className="admin-inventory-number">Có sẵn sau</th>
+                        <th scope="col">Ghi chú</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1000,14 +1013,14 @@ export function AdminApp() {
                           <td className="admin-inventory-time">
                             <time dateTime={movement.createdAt}>{movement.createdAt.slice(0, 19).replace("T", " ")}</time>
                           </td>
-                          <td><strong>{movement.reasonCode.toLowerCase().replaceAll("_", " ")}</strong></td>
+                          <td><strong>{codeLabel(movementReasonLabels, movement.reasonCode)}</strong></td>
                           <td>{DEMO_BRANCHES.find((branch) => branch.id === movement.branchId)?.code ?? "—"}</td>
                           <td className="admin-inventory-number"><MovementDeltaCell delta={movement.quantityDelta} /></td>
                           <td className="admin-inventory-number">{movement.availableAfter}</td>
                           <td className="admin-inventory-muted">{movement.note || "—"}</td>
                         </tr>
                       ))}
-                      {visibleMovements.length === 0 && <tr><td colSpan={6}>No stock movements in this scope.</td></tr>}
+                      {visibleMovements.length === 0 && <tr><td colSpan={6}>Không có biến động kho trong phạm vi này.</td></tr>}
                     </tbody>
                   </table>
                 </div>
@@ -1026,8 +1039,8 @@ export function AdminApp() {
               <section className="admin-panel">
                 <header className="admin-panel-heading">
                   <div>
-                    <h2>New goods receipt</h2>
-                    <p>Receive stock directly into the selected branch.</p>
+                    <h2>Tạo phiếu nhập hàng</h2>
+                    <p>Nhập hàng trực tiếp vào chi nhánh đã chọn.</p>
                   </div>
                 </header>
                 <form
@@ -1037,7 +1050,7 @@ export function AdminApp() {
                     if (receiptQty >= 1) handleRecordGoodsReceipt();
                   }}
                 >
-                  <FormField id="receipt-branch" label="Receiving branch">
+                  <FormField id="receipt-branch" label="Chi nhánh nhận hàng">
                     <select
                       id="receipt-branch"
                       className="fc-input"
@@ -1051,7 +1064,7 @@ export function AdminApp() {
                       ))}
                     </select>
                   </FormField>
-                  <FormField id="receipt-supplier" label="Supplier">
+                  <FormField id="receipt-supplier" label="Nhà cung cấp">
                     <input
                       id="receipt-supplier"
                       className="fc-input"
@@ -1059,7 +1072,7 @@ export function AdminApp() {
                       onChange={(e) => setReceiptSupplier(e.target.value)}
                     />
                   </FormField>
-                  <FormField id="receipt-product" label="Product">
+                  <FormField id="receipt-product" label="Sản phẩm">
                     <select
                       id="receipt-product"
                       className="fc-input"
@@ -1073,8 +1086,8 @@ export function AdminApp() {
                   </FormField>
                   <FormField
                     id="receipt-qty"
-                    label="Received quantity"
-                    error={receiptQty < 1 ? "Enter at least one unit." : undefined}
+                    label="Số lượng nhận"
+                    error={receiptQty < 1 ? "Nhập ít nhất 1 đơn vị." : undefined}
                   >
                     <input
                       id="receipt-qty"
@@ -1088,7 +1101,7 @@ export function AdminApp() {
                     />
                   </FormField>
                   <Button type="submit" variant="primary" disabled={receiptQty < 1}>
-                    Record goods receipt
+                    Ghi nhận phiếu nhập
                   </Button>
                 </form>
               </section>
@@ -1096,14 +1109,14 @@ export function AdminApp() {
               <aside className="admin-panel admin-inventory-preview">
                 <header className="admin-panel-heading">
                   <div>
-                    <h2>Stock preview</h2>
-                    <p>Expected balance for this product.</p>
+                    <h2>Xem trước tồn kho</h2>
+                    <p>Số lượng dự kiến của sản phẩm này sau khi nhập.</p>
                   </div>
                 </header>
                 <dl className="tabular-nums">
-                  <div><dt>Available now</dt><dd>{available}</dd></div>
-                  <div><dt>Incoming units</dt><dd>+{Math.max(0, receiptQty)}</dd></div>
-                  <div><dt>Available after receipt</dt><dd>{available + Math.max(0, receiptQty)}</dd></div>
+                  <div><dt>Có sẵn hiện tại</dt><dd>{available}</dd></div>
+                  <div><dt>Số lượng nhập</dt><dd>+{Math.max(0, receiptQty)}</dd></div>
+                  <div><dt>Có sẵn sau khi nhập</dt><dd>{available + Math.max(0, receiptQty)}</dd></div>
                 </dl>
               </aside>
             </div>
@@ -1116,8 +1129,8 @@ export function AdminApp() {
             <section className="admin-panel">
               <header className="admin-panel-heading">
                 <div>
-                  <h2>New stock adjustment</h2>
-                  <p>Write off wilted flowers or damaged stock.</p>
+                  <h2>Tạo phiếu điều chỉnh kho</h2>
+                  <p>Xuất hủy hoa héo hoặc hàng bị dập.</p>
                 </div>
               </header>
               <form
@@ -1127,7 +1140,7 @@ export function AdminApp() {
                   if (resultingSpoilageStock >= 0 && spoilageDeductionQty > 0) handleRecordSpoilage();
                 }}
               >
-                <FormField id="spoilage-branch" label="Branch">
+                <FormField id="spoilage-branch" label="Chi nhánh">
                   <select
                     id="spoilage-branch"
                     className="fc-input"
@@ -1141,7 +1154,7 @@ export function AdminApp() {
                     ))}
                   </select>
                 </FormField>
-                <FormField id="spoilage-product" label="Product">
+                <FormField id="spoilage-product" label="Sản phẩm">
                   <select
                     id="spoilage-product"
                     data-testid="spoilage-product-select"
@@ -1154,22 +1167,22 @@ export function AdminApp() {
                     ))}
                   </select>
                 </FormField>
-                <FormField id="spoilage-type" label="Adjustment reason">
+                <FormField id="spoilage-type" label="Lý do điều chỉnh">
                   <select
                     id="spoilage-type"
                     className="fc-input"
                     value={spoilageType}
                     onChange={(e) => setSpoilageType(e.target.value as "SPOILAGE" | "DAMAGED")}
                   >
-                    <option value="SPOILAGE">Spoilage</option>
-                    <option value="DAMAGED">Damaged stock</option>
+                    <option value="SPOILAGE">{movementReasonLabels.SPOILAGE}</option>
+                    <option value="DAMAGED">{movementReasonLabels.DAMAGED}</option>
                   </select>
                 </FormField>
                 <FormField
                   id="spoilage-qty"
-                  label="Units to deduct"
+                  label="Số lượng trừ"
                   error={resultingSpoilageStock < 0
-                    ? `Available stock is ${currentSpoilageItem?.availableStock ?? 0} units. Reduce the deduction to continue.`
+                    ? `Chỉ còn ${currentSpoilageItem?.availableStock ?? 0} đơn vị có sẵn. Giảm số lượng trừ để tiếp tục.`
                     : undefined
                   }
                 >
@@ -1185,7 +1198,7 @@ export function AdminApp() {
                     onChange={(e) => setSpoilageDeductionQty(Number.parseInt(e.target.value, 10) || 0)}
                   />
                 </FormField>
-                <FormField id="spoilage-reason" label="Audit note">
+                <FormField id="spoilage-reason" label="Ghi chú lưu nhật ký">
                   <input
                     id="spoilage-reason"
                     className="fc-input"
@@ -1199,7 +1212,7 @@ export function AdminApp() {
                   data-testid="submit-spoilage-btn"
                   disabled={resultingSpoilageStock < 0 || spoilageDeductionQty <= 0}
                 >
-                  Record stock write-off
+                  Ghi nhận xuất hủy
                 </Button>
               </form>
             </section>
@@ -1207,19 +1220,19 @@ export function AdminApp() {
             <aside className="admin-panel admin-inventory-preview">
               <header className="admin-panel-heading">
                 <div>
-                  <h2>Stock preview</h2>
-                  <p>Available stock must stay at or above zero.</p>
+                  <h2>Xem trước tồn kho</h2>
+                  <p>Số lượng có sẵn không được nhỏ hơn 0.</p>
                 </div>
               </header>
               <dl className="tabular-nums">
-                <div><dt>Available now</dt><dd>{currentSpoilageItem?.availableStock ?? 0}</dd></div>
-                <div><dt>Units to deduct</dt><dd>−{Math.abs(spoilageDeductionQty)}</dd></div>
+                <div><dt>Có sẵn hiện tại</dt><dd>{currentSpoilageItem?.availableStock ?? 0}</dd></div>
+                <div><dt>Số lượng trừ</dt><dd>−{Math.abs(spoilageDeductionQty)}</dd></div>
                 <div
                   data-testid="resulting-stock-preview"
                   data-invalid={resultingSpoilageStock < 0}
                   aria-live="polite"
                 >
-                  <dt>Resulting available stock:{" "}</dt><dd>{resultingSpoilageStock}</dd>
+                  <dt>Có sẵn sau điều chỉnh:{" "}</dt><dd>{resultingSpoilageStock}</dd>
                 </div>
               </dl>
             </aside>
@@ -1236,22 +1249,22 @@ export function AdminApp() {
             <section className="admin-panel" aria-labelledby="transfer-register-title">
               <header className="admin-panel-heading">
                 <div>
-                  <h2 id="transfer-register-title">Transfer register</h2>
-                  <p>Track shipments and confirm goods at the receiving branch.</p>
+                  <h2 id="transfer-register-title">Sổ chuyển kho</h2>
+                  <p>Theo dõi hàng đang chuyển và xác nhận khi hàng tới chi nhánh nhận.</p>
                 </div>
                 <span className="admin-status" data-tone="neutral">
-                  {visibleTransfers.length} {visibleTransfers.length === 1 ? "transfer" : "transfers"}
+                  {visibleTransfers.length} phiếu chuyển
                 </span>
               </header>
-              <div className="admin-table-wrap" role="region" aria-label="Transfer register table" tabIndex={0}>
+              <div className="admin-table-wrap" role="region" aria-label="Bảng sổ chuyển kho" tabIndex={0}>
                 <table className="admin-table admin-inventory-table tabular-nums">
                   <thead>
                     <tr>
-                      <th scope="col">Transfer</th>
-                      <th scope="col">Route</th>
-                      <th scope="col" className="admin-inventory-number">Units</th>
-                      <th scope="col">Status</th>
-                      <th scope="col" className="admin-inventory-number">Action</th>
+                      <th scope="col">Phiếu chuyển</th>
+                      <th scope="col">Tuyến</th>
+                      <th scope="col" className="admin-inventory-number">Số lượng</th>
+                      <th scope="col">Trạng thái</th>
+                      <th scope="col" className="admin-inventory-number">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1266,7 +1279,7 @@ export function AdminApp() {
                           <td><strong>{transfer.transferNumber}</strong></td>
                           <td className="admin-inventory-route">
                             <span>{source?.name ?? transfer.sourceBranchId}</span>
-                            <span className="admin-inventory-muted">To {target?.name ?? transfer.targetBranchId}</span>
+                            <span className="admin-inventory-muted">Đến {target?.name ?? transfer.targetBranchId}</span>
                           </td>
                           <td className="admin-inventory-number">{quantity}</td>
                           <td>
@@ -1274,7 +1287,7 @@ export function AdminApp() {
                               className="admin-status"
                               data-tone={transfer.status === "COMPLETED" ? "success" : transfer.status === "IN_TRANSIT" ? "info" : "neutral"}
                             >
-                              {transfer.status.toLowerCase().replaceAll("_", " ")}
+                              {transferStatusLabels[transfer.status]}
                             </span>
                           </td>
                           <td className="admin-inventory-number">
@@ -1282,17 +1295,17 @@ export function AdminApp() {
                             (currentStaff.globalAccess || currentStaff.authorizedBranchIds.includes(transfer.targetBranchId)) ? (
                               <Button
                                 variant="primary"
-                                aria-label={`Confirm receipt for ${transfer.transferNumber}`}
+                                aria-label={`Xác nhận đã nhận ${transfer.transferNumber}`}
                                 onClick={() => handleReceiveTransfer(transfer)}
                               >
-                                Confirm receipt
+                                Xác nhận đã nhận
                               </Button>
                             ) : "—"}
                           </td>
                         </tr>
                       );
                     })}
-                    {visibleTransfers.length === 0 && <tr><td colSpan={5}>No transfers in this scope.</td></tr>}
+                    {visibleTransfers.length === 0 && <tr><td colSpan={5}>Không có phiếu chuyển kho trong phạm vi này.</td></tr>}
                   </tbody>
                 </table>
               </div>
@@ -1327,7 +1340,7 @@ export function AdminApp() {
         {section === "settings" && <AdminSettings />}
 
         {route.length > 1 && (
-          <nav className="admin-step-pager" aria-label="Từng bước" lang="vi">
+          <nav className="admin-step-pager" aria-label="Từng bước">
             <span className="admin-step-pager-position">
               Bước {currentStepIndex + 1}/{steps.length}: {steps[currentStepIndex]?.label}
             </span>
