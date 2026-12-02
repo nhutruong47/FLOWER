@@ -41,7 +41,7 @@ jobs:
             echo "::error title=Backend verify failed::$(tail -n 40 maven-verify.log | annotate)"
             exit 1
           fi
-          echo "::notice title=Backend test totals (unit, then integration)::$(grep -E 'Tests run: [0-9]+, Failures: [0-9]+, Errors: [0-9]+, Skipped: [0-9]+ *$' maven-verify.log | annotate)"
+          echo "::notice title=Backend test totals - unit then integration::$(grep -E 'Tests run: [0-9]+, Failures: [0-9]+, Errors: [0-9]+, Skipped: [0-9]+ *$' maven-verify.log | annotate)"
           if ! ls target/failsafe-reports/TEST-*.xml > /dev/null 2>&1; then
             echo "::error title=No integration tests ran::Maven Failsafe wrote no test reports."
             exit 1
