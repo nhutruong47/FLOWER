@@ -30,7 +30,7 @@ Newest entries first. Each entry gives the date, what was done (with task IDs), 
     - Invisible characters, phone fields and email lower-casing (`BUG-016`, `BUG-018`).
     - Evidence: `./mvnw.cmd -o test -B` 97 run, 0 failures; frontend unit tests 47 passed (with Node web storage off, as before); Backend CI `46852100500` and Frontend CI `46852100286` passed.
     - Logged instead of fixed here: `BUG-028` (MEDIUM: Spring Security 6.4.3 has CVE-2025-22228; the upgrade needs the owner's approval), `BUG-029` to `BUG-031` (LOW). `B27` gains question (d).
-    - Follow-up review of `a487cbd`: pending.
+    - Follow-up review of `a487cbd`: APPROVE (INFO notes only). `7ed1366` adds the two extra error cases it suggested; `./mvnw.cmd -o test -B` 98 run, 0 failures; Backend CI run `46853526564` and Frontend CI run `46853526549` passed on `7ed1366`.
 - Data written to `flowerchain_dev`: 2 more QA customers and 1 cancelled test order (stock restored).
 - Next: the owner opens and merges the two pull requests; approve the Spring Boot upgrade for `BUG-028`; fix `BUG-022` (MEDIUM) next; the decision on who fixes `BUG-011` is still open.
 

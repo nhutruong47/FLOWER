@@ -416,7 +416,8 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
   - So the project's handlers for validation errors and for a missing `Idempotency-Key` (`IDEMPOTENCY_KEY_REQUIRED`) never ran.
   - The customer sees only a general "information is not valid" message, without the field.
 - Fix (branch `fix/BUG-016-021-input-validation`, `a487cbd`): `GlobalExceptionHandler` extends `ResponseEntityExceptionHandler` (Spring Boot then does not register its own) and overrides the two handlers. Other Spring MVC errors (unreadable JSON, wrong media type, type mismatches) keep the standard `400`/`415` Problem.
-- Fix verified by: `TEST-039` (`ApiErrorShapeTest`, over HTTP with the application's own MVC setup): 3 of 4 cases fail with the old handler and all pass with the fix. Follow-up security review: pending.
+- Fix verified by: `TEST-039` (`ApiErrorShapeTest`, over HTTP with the application's own MVC setup): 3 of 4 cases fail with the old handler and all pass with the fix. Follow-up security review of `a487cbd`: APPROVE, with INFO notes only. Its suggestion to also guard the other Spring MVC errors is in `7ed1366` (an unsupported media type stays `415`, a malformed UUID in the path stays `400`). Backend CI run `46853526564` and Frontend CI run `46853526549` passed on `7ed1366`.
+- Known limit (INFO from the review, not a regression): Problems built by Spring's base handler (`415`, `405`, unreadable JSON, type mismatches) still have no `errorCode` or `requestId`.
 - Moves to CLOSED when merged.
 
 ### BUG-028: The backend uses Spring Security 6.4.3, which is affected by CVE-2025-22228 (bcrypt and long passwords)
