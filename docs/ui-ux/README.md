@@ -22,3 +22,5 @@ This folder holds the comprehensive P07 UI/UX Design deliverables for FlowerChai
 5. **[responsive-and-ui-acceptance-criteria.md](responsive-and-ui-acceptance-criteria.md):**
    - Responsive breakpoint specifications across `1920px`, `1440x900`, `1280x800`, `1024x768`, `820x1180`, `768x1024`, `390x844`, and `320px`.
    - Testable UI Acceptance Criteria (`UI-AC-01` to `UI-AC-11`) mapped to `REQ-xxx`, `FR-xxx`, `NFR-xxx`, and `TEST-xxx`.
+6. **[vietnamese-glossary.md](vietnamese-glossary.md)** (TASK-032, added 2026-12-02):
+   - Style guide, formats (money, dates) and the English-to-Vietnamese term list for every user-visible text; the UI is Vietnamese only (B7a).

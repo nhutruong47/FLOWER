@@ -16,12 +16,28 @@ export interface ApiClientConfig {
   sameOriginOnly?: boolean;
 }
 
+/** The space between a VND amount and "₫": a no-break space (U+00A0), so the two never wrap onto separate lines. */
+export const VND_SPACE = String.fromCharCode(0x00a0);
+
+const vndFormatter = new Intl.NumberFormat("vi-VN", {
+  style: "currency",
+  currency: "VND",
+  maximumFractionDigits: 0,
+});
+
+/**
+ * Formats a VND amount the Vietnamese way, for example "450.000 ₫" (TASK-032).
+ * Browsers differ in the space they put before "₫" (U+00A0, U+202F or none), so the amount and the symbol
+ * are always joined with VND_SPACE. DOM text matchers (Testing Library, Playwright) read it as a normal space.
+ */
 export function formatVnd(amountString: string | number): string {
   const num = typeof amountString === "number" ? amountString : Number.parseFloat(amountString);
-  if (Number.isNaN(num)) {
-    return "0 VND";
-  }
-  return `${num.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 0 })} VND`;
+  const amount = vndFormatter
+    .formatToParts(Number.isFinite(num) ? num : 0)
+    .filter((part) => part.type !== "currency" && part.type !== "literal")
+    .map((part) => part.value)
+    .join("");
+  return `${amount}${VND_SPACE}₫`;
 }
 
 export function createApiClient(config: ApiClientConfig = {}) {
@@ -60,9 +76,9 @@ export function createApiClient(config: ApiClientConfig = {}) {
     if (!response.ok) {
       const problem = (json as ProblemDetail) ?? {
         type: "https://flowerchain.com/problems/http-error",
-        title: response.statusText || "Request failed",
+        title: "Yêu cầu không thành công",
         status: response.status,
-        detail: "The server returned an error response.",
+        detail: "Máy chủ trả về lỗi.",
         timestamp: new Date().toISOString(),
       };
       throw new ApiProblemError(problem);

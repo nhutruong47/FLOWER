@@ -197,7 +197,7 @@ describe("TEST-032: homepage bouquets come from the live API, and a late answer 
     expect(cards.map((card) => within(card).getByRole("heading", { level: 3 }).textContent)).toEqual([
       "Bó hồng đỏ 12 bông", "Bó ly trắng", "Bó cẩm tú cầu xanh", "Bó hồng đỏ 24 bông",
     ]); // the out-of-stock orchid is not among the four
-    expect(cards[0]).toHaveTextContent("450,000 VND");
+    expect(cards[0]).toHaveTextContent("450.000 ₫");
     expect(cards[0]).toHaveTextContent("18 in stock");
     expect(within(cards[0]).getByRole("link", { name: "Order Bó hồng đỏ 12 bông" })).toHaveAttribute("href", "/order-delivery");
     expect(within(collection).getByText("4 of 8 bouquets at FlowerChain Quận 1")).toBeInTheDocument();
