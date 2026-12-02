@@ -74,16 +74,14 @@ start "" /b cmd /c "cd /d frontend && npm run dev --workspace=@flowerchain/admin
 call :wait_http "http://localhost:5173/" 60 || (echo LOI: cua hang chua chay. Xem "%LOG_DIR%\storefront.log". & goto :fail_stop)
 call :wait_http "http://localhost:5174/" 60 || (echo LOI: trang quan tri chua chay. Xem "%LOG_DIR%\admin.log". & goto :fail_stop)
 
-echo [7/7] Mo trang huong dan (1 tab trinh duyet)...
-if not defined FC_NO_BROWSER start "" "%~dp0run-local-guide.html"
+echo [7/7] Mo cua hang FlowerChain tren trinh duyet...
+if not defined FC_NO_BROWSER start "" "http://localhost:5173"
 
 echo.
 echo  ================================================================
-echo   FlowerChain DANG CHAY. Moi thu da mo trong 1 tab trinh duyet:
-echo     Trang huong dan : run-local-guide.html (lo trinh tung buoc)
+echo   FlowerChain DANG CHAY:
 echo     Cua hang        : http://localhost:5173
 echo     Quan tri        : http://localhost:5174
-echo     Mat khau mau    : FlowerDemo#2026
 echo     Nhat ky         : %LOG_DIR%
 echo  ================================================================
 echo   Nhan phim bat ky (hoac dong cua so nay) de DUNG toan bo.
