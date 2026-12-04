@@ -40,18 +40,18 @@ public class CatalogController {
     }
 
     public record CreateCategoryRequest(
-            @NotBlank @Size(max = 64) @MinVisibleChars(2) String slug,
+            @NotBlank @Size(max = 64) @MinVisibleChars(2) @NoBidiControls String slug,
             @NotBlank @Size(max = 120) @MinVisibleChars(2) @NoBidiControls String name,
-            @Size(max = 500) String description,
+            @Size(max = 500) @NoBidiControls String description,
             int displayOrder) {}
 
     public record UpsertProductRequest(
             @NotNull UUID categoryId,
-            @NotBlank @Size(max = 64) @MinVisibleChars(2) String sku,
+            @NotBlank @Size(max = 64) @MinVisibleChars(2) @NoBidiControls String sku,
             @NotBlank @Size(max = 200) @MinVisibleChars(2) @NoBidiControls String name,
-            @Size(max = 1000) String description,
-            @Size(max = 500) String imageUrl,
-            @NotBlank @Size(max = 32) String unitLabel,
+            @Size(max = 1000) @NoBidiControls String description,
+            @Size(max = 500) @NoBidiControls String imageUrl,
+            @NotBlank @Size(max = 32) @NoBidiControls String unitLabel,
             @NotBlank @Pattern(regexp = "ACTIVE|ARCHIVED") String status,
             Instant availableFrom,
             Instant availableUntil) {}

@@ -58,7 +58,7 @@ public class InventoryController {
 
     public record CreateGoodsReceiptRequest(
             @NotBlank @Size(max = 200) @MinVisibleChars(2) @NoBidiControls String supplierName,
-            @Size(max = 100) String supplierReference,
+            @Size(max = 100) @NoBidiControls String supplierReference,
             @Size(max = 500) @NoBidiControls String note,
             @NotEmpty @Valid List<GoodsReceiptLineRequest> lines) {}
 

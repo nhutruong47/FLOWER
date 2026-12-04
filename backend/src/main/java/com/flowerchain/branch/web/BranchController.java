@@ -36,16 +36,16 @@ public class BranchController {
     }
 
     public record UpsertBranchRequest(
-            @NotBlank @Size(max = 32) @MinVisibleChars(2) String code,
+            @NotBlank @Size(max = 32) @MinVisibleChars(2) @NoBidiControls String code,
             @NotBlank @Size(max = 150) @MinVisibleChars(2) @NoBidiControls String name,
             @NotBlank @Size(max = 255) @NoBidiControls String streetAddress,
             @NotBlank @Size(max = 100) @NoBidiControls String district,
             @NotBlank @Size(max = 100) @NoBidiControls String city,
-            @NotBlank @Size(max = 32) String phone,
+            @NotBlank @Size(max = 32) @NoBidiControls String phone,
             @NotNull @DecimalMin("-90.0") @DecimalMax("90.0") BigDecimal latitude,
             @NotNull @DecimalMin("-180.0") @DecimalMax("180.0") BigDecimal longitude,
             @NotNull @DecimalMin(value = "0.1") BigDecimal maxDeliveryRadiusKm,
-            @NotBlank @Size(max = 128) String operatingHours,
+            @NotBlank @Size(max = 128) @NoBidiControls String operatingHours,
             @NotBlank @Pattern(regexp = "ACTIVE|INACTIVE") String status) {}
 
     public record PublicBranchResponse(

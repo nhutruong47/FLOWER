@@ -44,7 +44,7 @@ public class PaymentController {
     public record CreateRefundRequest(
             @NotBlank @Pattern(regexp = "^[0-9]+(\\.[0-9]{1,2})?$") String refundAmount,
             @NotBlank @Size(max = 500) @MinVisibleChars(5) @NoBidiControls String reason,
-            @Size(max = 128) String externalRefundRef) {}
+            @Size(max = 128) @NoBidiControls String externalRefundRef) {}
 
     @PostMapping("/api/v1/webhooks/payments/{provider}")
     public WebhookAckDto receivePaymentWebhook(

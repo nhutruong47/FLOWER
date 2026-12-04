@@ -87,7 +87,7 @@ public class OrderController {
             UUID pickupBranchId,
             @NotBlank @Pattern(regexp = "ONLINE_GATEWAY|COD|PAY_AT_PICKUP") String paymentMethod,
             @NotBlank @Size(max = 150) @MinVisibleChars(2) @NoBidiControls String recipientName,
-            @NotBlank @Size(max = 32) @MinVisibleChars(8) String recipientPhone,
+            @NotBlank @Size(max = 32) @MinVisibleChars(8) @NoBidiControls String recipientPhone,
             @Size(max = 255) @NoBidiControls String deliveryStreetAddress,
             @Size(max = 100) @NoBidiControls String deliveryDistrict,
             @Size(max = 100) @NoBidiControls String deliveryCity,
@@ -95,7 +95,7 @@ public class OrderController {
             @DecimalMin("-180.0") @DecimalMax("180.0") Double deliveryLongitude,
             Instant requestedSlotStart,
             Instant requestedSlotEnd,
-            @NotBlank String confirmedTotalAmount,
+            @NotBlank @NoBidiControls String confirmedTotalAmount,
             UUID confirmedProcessingBranchId,
             @NotEmpty @Valid List<OrderItemRequest> items) {}
 

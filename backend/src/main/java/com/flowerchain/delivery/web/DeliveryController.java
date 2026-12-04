@@ -30,7 +30,7 @@ public class DeliveryController {
     public record UpsertDeliveryTrackingRequest(
             UUID assignedDeliveryStaffId,
             @Size(max = 150) @NoBidiControls String courierName,
-            @Size(max = 128) String trackingReference,
+            @Size(max = 128) @NoBidiControls String trackingReference,
             @Size(max = 500) @NoBidiControls String handoverNote) {}
 
     @GetMapping

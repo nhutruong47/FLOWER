@@ -34,13 +34,13 @@ public class StorefrontCustomerController {
     }
 
     public record CustomerRegisterRequest(
-            @NotBlank @Email @Size(max = 255) String email,
+            @NotBlank @Email @Size(max = 255) @NoBidiControls String email,
             @NotBlank @Size(min = 8, max = 128) @MaxUtf8Bytes(72) String password,
             @NotBlank @Size(max = 150) @MinVisibleChars(2) @NoBidiControls String fullName,
-            @NotBlank @Size(max = 32) @MinVisibleChars(8) String phone) {}
+            @NotBlank @Size(max = 32) @MinVisibleChars(8) @NoBidiControls String phone) {}
 
     public record CustomerLoginRequest(
-            @NotBlank @Email @Size(max = 255) String email,
+            @NotBlank @Email @Size(max = 255) @NoBidiControls String email,
             @NotBlank @Size(min = 8, max = 128) String password) {}
 
     @PostMapping("/auth/register")
