@@ -33,7 +33,6 @@ import com.flowerchain.order.internal.OrderRepository;
 import com.flowerchain.order.internal.OrderStatusHistoryRepository;
 import com.flowerchain.payment.api.PaymentApi.WebhookAckDto;
 import com.flowerchain.payment.application.PaymentService;
-import com.flowerchain.payment.internal.PaymentEntity;
 import com.flowerchain.payment.internal.PaymentRefundRepository;
 import com.flowerchain.payment.internal.PaymentRepository;
 import com.flowerchain.payment.internal.PaymentWebhookEventRepository;
@@ -137,9 +136,7 @@ class ReviewFollowUpsUnitTest {
                     TransactionOperations.withoutTransaction(), randomSecret());
             UUID paymentId = UUID.randomUUID();
             UUID orderId = UUID.randomUUID();
-            PaymentEntity payment = mock(PaymentEntity.class);
-            when(payment.getOrderId()).thenReturn(orderId);
-            when(paymentRepository.findById(paymentId)).thenReturn(Optional.of(payment));
+            when(paymentRepository.findOrderIdById(paymentId)).thenReturn(Optional.of(orderId));
             when(orderApi.lockOrderForPaymentOrThrow(orderId)).thenThrow(FlowerChainException.notFound("Order not found."));
 
             assertThatThrownBy(() -> paymentService.createRefund(
@@ -147,6 +144,9 @@ class ReviewFollowUpsUnitTest {
                     .isInstanceOf(FlowerChainException.class);
             verify(orderApi).lockOrderForPaymentOrThrow(orderId);
             verify(orderApi, never()).getOrderForPaymentOrThrow(any());
+            // The payment is read only after the order is locked, and then with its own lock.
+            verify(paymentRepository, never()).findById(any());
+            verify(paymentRepository, never()).findByIdForUpdate(any());
             verifyNoInteractions(refundRepository);
         }
     }
@@ -210,6 +210,21 @@ class ReviewFollowUpsUnitTest {
             WebhookAckDto ack = send(webhook("\"currencyCode\": \"" + currency + "\","));
             assertThat(ack.outcome()).isEqualTo("PROCESSED");
             verify(orderApi).markOrderPaidByVerifiedWebhook(any(), any(), any());
+        }
+
+        /**
+         * TEST-049 (BUG-036): a new capture for an order that was refunded, in full or in part, is recorded as stale and
+         * does not mark the order paid again over its refund.
+         */
+        @ParameterizedTest
+        @ValueSource(strings = {"REFUNDED", "PARTIALLY_REFUNDED", "PAID"})
+        void test049_aNewCaptureForAnOrderThatIsNoLongerUnpaidDoesNotPayItAgain(String paymentStatus) {
+            when(orderApi.lockOrderForPaymentOrThrow(orderId)).thenReturn(new OrderForPaymentDto(orderId, "ORD-049",
+                    UUID.randomUUID(), UUID.randomUUID(), "CONFIRMED", paymentStatus, new BigDecimal("350000.00"),
+                    "VND"));
+            WebhookAckDto ack = send(webhook("\"currencyCode\": \"VND\","));
+            assertThat(ack.outcome()).isEqualTo("IGNORED_STALE");
+            verify(orderApi, never()).markOrderPaidByVerifiedWebhook(any(), any(), any());
         }
     }
 

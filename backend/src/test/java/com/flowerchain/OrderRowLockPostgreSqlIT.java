@@ -126,18 +126,38 @@ class OrderRowLockPostgreSqlIT {
                 List.of(new OrderItemInputDto(product.id(), 1)));
     }
 
-    /** Waits until some session of this database waits for a row lock: the second change has reached the lock. */
-    private void awaitASessionWaitingForALock() throws InterruptedException {
+    /** Waits until {@code sessions} sessions of this database wait for a lock: the changes have reached the lock. */
+    private void awaitSessionsWaitingForALock(int sessions) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
         while (System.nanoTime() < deadline) {
             Integer waiting = jdbc.queryForObject("SELECT count(*) FROM pg_stat_activity"
                     + " WHERE datname = current_database() AND wait_event_type = 'Lock'", Integer.class);
-            if (waiting != null && waiting > 0) {
+            if (waiting != null && waiting >= sessions) {
                 return;
             }
             Thread.sleep(20);
         }
-        throw new AssertionError("No session started waiting for the order's row lock within 15 seconds");
+        throw new AssertionError(sessions + " sessions did not start waiting for a lock within 15 seconds");
+    }
+
+    /** Holds the order's row lock in its own transaction until {@code release} is counted down; runs {@code then} last. */
+    private Future<?> holdOrderLock(ExecutorService pool, UUID orderId, CountDownLatch locked, CountDownLatch release,
+            String then) {
+        return pool.submit(() -> new TransactionTemplate(transactionManager).executeWithoutResult(s -> {
+            jdbc.queryForObject("SELECT status FROM orders WHERE id = ? FOR UPDATE", String.class, orderId);
+            locked.countDown();
+            try {
+                if (!release.await(30, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("Not released");
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(e);
+            }
+            if (then != null) {
+                jdbc.update(then, orderId);
+            }
+        }));
     }
 
     /**
@@ -152,19 +172,8 @@ class OrderRowLockPostgreSqlIT {
         CountDownLatch release = new CountDownLatch(1);
         try {
             // Like the webhook: lock the order, then mark it paid and confirmed, and commit.
-            Future<?> payment = pool.submit(() -> new TransactionTemplate(transactionManager).executeWithoutResult(s -> {
-                jdbc.queryForObject("SELECT status FROM orders WHERE id = ? FOR UPDATE", String.class, order.id());
-                locked.countDown();
-                try {
-                    if (!release.await(30, TimeUnit.SECONDS)) {
-                        throw new IllegalStateException("Not released");
-                    }
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    throw new IllegalStateException(e);
-                }
-                jdbc.update("UPDATE orders SET status = 'CONFIRMED', payment_status = 'PAID' WHERE id = ?", order.id());
-            }));
+            Future<?> payment = holdOrderLock(pool, order.id(), locked, release,
+                    "UPDATE orders SET status = 'CONFIRMED', payment_status = 'PAID' WHERE id = ?");
             assertThat(locked.await(15, TimeUnit.SECONDS)).isTrue();
 
             Future<String> cancel = pool.submit(() -> {
@@ -175,7 +184,7 @@ class OrderRowLockPostgreSqlIT {
                     return refused.getErrorCode();
                 }
             });
-            awaitASessionWaitingForALock();
+            awaitSessionsWaitingForALock(1);
             release.countDown();
             payment.get(30, TimeUnit.SECONDS);
             assertThat(cancel.get(30, TimeUnit.SECONDS)).isEqualTo("CANCELLED");
@@ -189,7 +198,10 @@ class OrderRowLockPostgreSqlIT {
                 + " AND to_status = 'CANCELLED'", String.class, order.id())).containsExactly("CONFIRMED");
     }
 
-    /** Two refunds of 300,000 on a payment of 500,000: the order lock makes them run in turn, so only one is made. */
+    /**
+     * Two refunds of 300,000 on a payment of 500,000 are held at the order lock and then let go together. The lock
+     * makes them run in turn, so only one is made. Before the fix both read no earlier refund and both were made.
+     */
     @Test
     void test046_twoRefundsStartedTogetherNeverRefundMoreThanWasPaid() throws Exception {
         OrderDetailDto order = placeUnpaidOrder();
@@ -201,14 +213,10 @@ class OrderRowLockPostgreSqlIT {
                 .outcome()).isEqualTo("PROCESSED");
         UUID paymentId = jdbc.queryForObject("SELECT id FROM payments WHERE order_id = ?", UUID.class, order.id());
 
-        ExecutorService pool = Executors.newFixedThreadPool(2);
-        CountDownLatch ready = new CountDownLatch(2);
-        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(3);
+        CountDownLatch locked = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
         Callable<String> refund = () -> {
-            ready.countDown();
-            if (!start.await(15, TimeUnit.SECONDS)) {
-                throw new IllegalStateException("Not started");
-            }
             try {
                 paymentService.createRefund(paymentId, "300000.00", "Khách đổi ý", null, staffId, true, Set.of());
                 return "REFUNDED";
@@ -217,10 +225,13 @@ class OrderRowLockPostgreSqlIT {
             }
         };
         try {
+            Future<?> holder = holdOrderLock(pool, order.id(), locked, release, null);
+            assertThat(locked.await(15, TimeUnit.SECONDS)).isTrue();
             Future<String> first = pool.submit(refund);
             Future<String> second = pool.submit(refund);
-            assertThat(ready.await(15, TimeUnit.SECONDS)).isTrue();
-            start.countDown();
+            awaitSessionsWaitingForALock(2);
+            release.countDown();
+            holder.get(30, TimeUnit.SECONDS);
             assertThat(List.of(first.get(30, TimeUnit.SECONDS), second.get(30, TimeUnit.SECONDS)))
                     .containsExactlyInAnyOrder("REFUNDED", "DUPLICATE_RESOURCE");
         } finally {

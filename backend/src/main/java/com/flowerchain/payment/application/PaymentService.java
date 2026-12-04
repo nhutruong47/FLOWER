@@ -193,7 +193,9 @@ public class PaymentService implements PaymentApi {
         }
 
         Instant now = Instant.now(clock);
-        boolean orderAlreadySettled = "PAID".equals(order.paymentStatus()) || "CANCELLED".equals(order.status());
+        // BUG-036: an order that is paid, refunded or partly refunded is settled; a new capture must not mark it paid
+        // again over its refund.
+        boolean orderAlreadySettled = !"UNPAID".equals(order.paymentStatus()) || "CANCELLED".equals(order.status());
         boolean txAllowsTransition = existingTx
                 .map(tx -> "FAILED".equals(tx.getStatus()) && "CAPTURED".equals(status))
                 .orElse(true);
@@ -263,13 +265,16 @@ public class PaymentService implements PaymentApi {
             UUID staffActorId,
             boolean callerHasGlobalAccess,
             Set<UUID> callerAuthorizedBranchIds) {
-        PaymentEntity payment = paymentRepository
-                .findById(paymentId)
+        // BUG-012: lock the order first, then read the payment with its own lock, then the refunds, so two refunds for
+        // one order, or a refund and a staff status change, run one after another and decide on what is committed.
+        // Lock order as in the webhook: the order, then the payment.
+        UUID paymentOrderId = paymentRepository
+                .findOrderIdById(paymentId)
                 .orElseThrow(() -> FlowerChainException.notFound("Payment " + paymentId + " not found."));
-
-        // BUG-012: lock the order before reading the refunds, so two refunds for one order, or a refund and a staff
-        // status change, run one after another (the order first, then the payment, as in the webhook).
-        OrderForPaymentDto order = orderApi.lockOrderForPaymentOrThrow(payment.getOrderId());
+        OrderForPaymentDto order = orderApi.lockOrderForPaymentOrThrow(paymentOrderId);
+        PaymentEntity payment = paymentRepository
+                .findByIdForUpdate(paymentId)
+                .orElseThrow(() -> FlowerChainException.notFound("Payment " + paymentId + " not found."));
         if (!callerHasGlobalAccess
                 && (callerAuthorizedBranchIds == null
                         || !callerAuthorizedBranchIds.contains(order.processingBranchId()))) {

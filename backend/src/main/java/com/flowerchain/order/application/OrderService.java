@@ -658,6 +658,8 @@ public class OrderService implements OrderApi {
                 .findByIdForUpdate(orderId)
                 .orElseThrow(() -> FlowerChainException.notFound("Order " + orderId + " not found."));
         String fromStatus = order.getStatus();
+        // The audit keeps the payment status the order really had (BUG-036), not an assumed UNPAID.
+        String fromPaymentStatus = order.getPaymentStatus();
         Instant now = Instant.now(clock);
         order.markPaidAndConfirmed(now);
         orderRepository.save(order);
@@ -682,7 +684,7 @@ public class OrderService implements OrderApi {
                 orderId,
                 paymentId,
                 "WEBHOOK",
-                "{\"status\":\"" + fromStatus + "\",\"paymentStatus\":\"UNPAID\"}",
+                "{\"status\":\"" + fromStatus + "\",\"paymentStatus\":\"" + fromPaymentStatus + "\"}",
                 "{\"status\":\"" + order.getStatus() + "\",\"paymentStatus\":\"PAID\"}"));
 
         eventPublisher.publishEvent(new OrderStatusChangedEvent(
