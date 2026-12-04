@@ -8,6 +8,7 @@ import com.flowerchain.customer.internal.CustomerEntity;
 import com.flowerchain.customer.internal.CustomerRepository;
 import com.flowerchain.shared.api.FlowerChainException;
 import com.flowerchain.shared.api.FlowerChainPrincipal;
+import com.flowerchain.shared.api.PasswordLimits;
 import com.flowerchain.shared.security.TokenPrincipalResolver;
 import java.time.Clock;
 import java.time.Instant;
@@ -50,6 +51,7 @@ public class CustomerService implements CustomerApi, TokenPrincipalResolver {
                     "Email already registered",
                     "Customer email '" + normalizedEmail + "' is already registered.");
         }
+        PasswordLimits.requireFitsBcrypt(rawPassword);
         Instant now = Instant.now(clock);
         CustomerEntity saved = repository.save(new CustomerEntity(
                 UUID.randomUUID(),
@@ -70,6 +72,8 @@ public class CustomerService implements CustomerApi, TokenPrincipalResolver {
         Optional<CustomerEntity> found = repository.findByEmailIgnoreCase(normalizedEmail);
         if (found.isEmpty()
                 || !"ACTIVE".equalsIgnoreCase(found.get().getStatus())
+                // No stored hash covers more than 72 bytes, so a longer password can never be the right one.
+                || !PasswordLimits.fitsBcrypt(rawPassword)
                 || !passwordEncoder.matches(rawPassword, found.get().getPasswordHash())) {
             auditApi.record(new AuditEntryCommand(
                     "LOGIN",

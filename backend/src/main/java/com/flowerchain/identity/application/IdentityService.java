@@ -15,6 +15,7 @@ import com.flowerchain.identity.internal.StaffUserRoleRepository;
 import com.flowerchain.shared.api.FlowerChainException;
 import com.flowerchain.shared.api.FlowerChainPrincipal;
 import com.flowerchain.shared.api.PageResponse;
+import com.flowerchain.shared.api.PasswordLimits;
 import com.flowerchain.shared.security.TokenPrincipalResolver;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -90,6 +91,7 @@ public class IdentityService implements TokenPrincipalResolver {
         for (UUID branchId : authorizedBranchIds) {
             branchApi.getBranchOrThrow(branchId);
         }
+        PasswordLimits.requireFitsBcrypt(rawPassword);
         Instant now = Instant.now(clock);
         StaffUserEntity saved = userRepository.save(new StaffUserEntity(
                 UUID.randomUUID(),
@@ -160,6 +162,8 @@ public class IdentityService implements TokenPrincipalResolver {
         Instant now = Instant.now(clock);
         if (found.isEmpty()
                 || !"ACTIVE".equalsIgnoreCase(found.get().getStatus())
+                // No stored hash covers more than 72 bytes, so a longer password can never be the right one.
+                || !PasswordLimits.fitsBcrypt(rawPassword)
                 || !passwordEncoder.matches(rawPassword, found.get().getPasswordHash())) {
             auditApi.record(new AuditEntryCommand(
                     "LOGIN",

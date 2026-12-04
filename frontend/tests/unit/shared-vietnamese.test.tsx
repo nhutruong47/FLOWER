@@ -108,6 +108,14 @@ describe("TASK-032: shared Vietnamese formatting and labels", () => {
     expect(onDismiss).toHaveBeenCalledOnce();
   });
 
+  it("explains a password over 72 bytes in Vietnamese (BUG-028)", () => {
+    render(<ProblemAlertBanner problem={problem({ status: 400, errorCode: "PASSWORD_TOO_LONG" })} />);
+    const banner = screen.getByTestId("problem-alert-banner");
+    expect(banner).toHaveTextContent("Mật khẩu quá dài");
+    expect(banner).toHaveTextContent("Mật khẩu dài quá 72 byte (khoảng 24 chữ có dấu).");
+    expect(banner).not.toHaveTextContent("English");
+  });
+
   it("falls back to a Vietnamese message by HTTP status for an unknown code, and accepts a caller's own text", () => {
     const { rerender } = render(<ProblemAlertBanner problem={problem({ status: 500, errorCode: "SOMETHING_NEW" })} />);
     const banner = screen.getByTestId("problem-alert-banner");

@@ -65,6 +65,10 @@ const PROBLEM_TEXTS: Record<string, ProblemText> = {
     title: "Cần đăng nhập lại",
     message: "Phiên đăng nhập đã hết hạn, hoặc email và mật khẩu chưa đúng. Vui lòng đăng nhập lại.",
   },
+  PASSWORD_TOO_LONG: {
+    title: "Mật khẩu quá dài",
+    message: "Mật khẩu dài quá 72 byte (khoảng 24 chữ có dấu). Vui lòng chọn mật khẩu ngắn hơn.",
+  },
   AUTH_FORBIDDEN_ROLE: {
     title: "Không có quyền thực hiện",
     message: "Tài khoản này không có quyền thực hiện thao tác này.",

@@ -1,7 +1,7 @@
 # API Error Catalog, Authorization Matrix, Webhooks, and Examples
 
 - **Status:** PROPOSED (awaiting owner approval at Phase 5 gate before P07)
-- **Last updated:** 2026-11-24
+- **Last updated:** 2026-12-04
 - **Owner:** solution-architect & backend-developer · **Task:** TASK-012 (Phase 5 — P06 Database and API Design)
 - **Sources:** `CLAUDE.md` §7, §8, [openapi.yaml](openapi.yaml), P04 `roles-and-permissions.md`, P05 `cross-cutting-and-security.md`.
 
@@ -41,6 +41,7 @@ Every error response uses `Content-Type: application/problem+json` and never exp
 
 | HTTP Status | `errorCode` | `type` URI Suffix | When Returned | Linked `REQ` / `FR` |
 |---|---|---|---|---|
+| `400` | `PASSWORD_TOO_LONG` | `/problems/password-too-long` | At registration or staff creation, the password is longer than 72 bytes in UTF-8, the most bcrypt reads. The encoder refuses it since Spring Security 6.4.4 (CVE-2025-22228), so it is refused before hashing. A login with such a password is an ordinary failed login (`401 AUTH_UNAUTHORIZED`) (`BUG-028`). | `FR-003`, `NFR-007` |
 | `400` | `VALIDATION_FAILED` | `/problems/validation-failed` | Bean Validation failure on request fields (includes `errors` map of field names to messages) or invalid query parameter (`size > 100`). | `NFR-001`, `NFR-008` |
 | `400` | `IDEMPOTENCY_KEY_REQUIRED` | `/problems/idempotency-key-required` | Missing `Idempotency-Key` header on order placement or refund creation. | `NFR-004` |
 | `401` | `AUTH_UNAUTHORIZED` | `/problems/unauthorized` | Missing, expired, or invalid authentication token/session, or invalid login credentials. | `FR-001`, `FR-002` |
