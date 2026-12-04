@@ -7,6 +7,7 @@ import com.flowerchain.shared.api.BranchAuthorizationGuard;
 import com.flowerchain.shared.api.FlowerChainPrincipal;
 import com.flowerchain.shared.api.PageResponse;
 import com.flowerchain.shared.api.validation.MinVisibleChars;
+import com.flowerchain.shared.api.validation.NoBidiControls;
 import com.flowerchain.shared.api.validation.MaxUtf8Bytes;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
@@ -49,7 +50,7 @@ public class AdminIdentityController {
     public record CreateStaffRequest(
             @NotBlank @Email @Size(max = 255) String email,
             @NotBlank @Size(min = 8, max = 128) @MaxUtf8Bytes(72) String password,
-            @NotBlank @Size(max = 150) @MinVisibleChars(2) String fullName,
+            @NotBlank @Size(max = 150) @MinVisibleChars(2) @NoBidiControls String fullName,
             @Size(max = 32) String phone,
             @NotEmpty Set<String> roles,
             @NotNull Set<UUID> authorizedBranchIds) {}

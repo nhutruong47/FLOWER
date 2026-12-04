@@ -4,6 +4,7 @@ import com.flowerchain.delivery.api.DeliveryApi.OrderDeliveryDto;
 import com.flowerchain.delivery.application.DeliveryService;
 import com.flowerchain.shared.api.BranchAuthorizationGuard;
 import com.flowerchain.shared.api.FlowerChainPrincipal;
+import com.flowerchain.shared.api.validation.NoBidiControls;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import java.util.UUID;
@@ -28,9 +29,9 @@ public class DeliveryController {
 
     public record UpsertDeliveryTrackingRequest(
             UUID assignedDeliveryStaffId,
-            @Size(max = 150) String courierName,
+            @Size(max = 150) @NoBidiControls String courierName,
             @Size(max = 128) String trackingReference,
-            @Size(max = 500) String handoverNote) {}
+            @Size(max = 500) @NoBidiControls String handoverNote) {}
 
     @GetMapping
     public OrderDeliveryDto getDeliveryTracking(@PathVariable UUID orderId) {

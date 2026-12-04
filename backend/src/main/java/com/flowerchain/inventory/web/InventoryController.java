@@ -16,6 +16,7 @@ import com.flowerchain.shared.api.FlowerChainException;
 import com.flowerchain.shared.api.FlowerChainPrincipal;
 import com.flowerchain.shared.api.PageResponse;
 import com.flowerchain.shared.api.validation.MinVisibleChars;
+import com.flowerchain.shared.api.validation.NoBidiControls;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -56,38 +57,38 @@ public class InventoryController {
     public record GoodsReceiptLineRequest(@NotNull UUID productId, @Min(1) int receivedQuantity) {}
 
     public record CreateGoodsReceiptRequest(
-            @NotBlank @Size(max = 200) @MinVisibleChars(2) String supplierName,
+            @NotBlank @Size(max = 200) @MinVisibleChars(2) @NoBidiControls String supplierName,
             @Size(max = 100) String supplierReference,
-            @Size(max = 500) String note,
+            @Size(max = 500) @NoBidiControls String note,
             @NotEmpty @Valid List<GoodsReceiptLineRequest> lines) {}
 
     public record CreateStockAdjustmentRequest(
             @NotNull UUID productId,
             @NotBlank @Pattern(regexp = "SPOILAGE|DAMAGED|STOCKTAKE_ADJUSTMENT") String adjustmentType,
             int quantityDelta,
-            @NotBlank @Size(max = 500) @MinVisibleChars(3) String reasonNote) {}
+            @NotBlank @Size(max = 500) @MinVisibleChars(3) @NoBidiControls String reasonNote) {}
 
     public record TransferRequestLine(@NotNull UUID productId, @Min(1) int requestedQuantity) {}
 
     public record CreateStockTransferRequest(
             @NotNull UUID sourceBranchId,
             @NotNull UUID targetBranchId,
-            @Size(max = 500) String note,
+            @Size(max = 500) @NoBidiControls String note,
             @NotEmpty @Valid List<TransferRequestLine> lines) {}
 
     public record TransferDispatchLine(@NotNull UUID productId, @Min(1) int dispatchedQuantity) {}
 
     public record DispatchStockTransferRequest(
-            @Size(max = 500) String note,
+            @Size(max = 500) @NoBidiControls String note,
             @NotEmpty @Valid List<TransferDispatchLine> lines) {}
 
     public record TransferReceiveLine(
             @NotNull UUID productId,
             @Min(0) int receivedQuantity,
-            @Size(max = 500) String discrepancyNote) {}
+            @Size(max = 500) @NoBidiControls String discrepancyNote) {}
 
     public record ReceiveStockTransferRequest(
-            @Size(max = 500) String note,
+            @Size(max = 500) @NoBidiControls String note,
             @NotEmpty @Valid List<TransferReceiveLine> lines) {}
 
     @GetMapping("/api/v1/storefront/branches/{branchId}/products")

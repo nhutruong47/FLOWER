@@ -8,6 +8,7 @@ import com.flowerchain.shared.api.BranchAuthorizationGuard;
 import com.flowerchain.shared.api.FlowerChainPrincipal;
 import com.flowerchain.shared.api.IdempotencyExecutor;
 import com.flowerchain.shared.api.validation.MinVisibleChars;
+import com.flowerchain.shared.api.validation.NoBidiControls;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -42,7 +43,7 @@ public class PaymentController {
 
     public record CreateRefundRequest(
             @NotBlank @Pattern(regexp = "^[0-9]+(\\.[0-9]{1,2})?$") String refundAmount,
-            @NotBlank @Size(max = 500) @MinVisibleChars(5) String reason,
+            @NotBlank @Size(max = 500) @MinVisibleChars(5) @NoBidiControls String reason,
             @Size(max = 128) String externalRefundRef) {}
 
     @PostMapping("/api/v1/webhooks/payments/{provider}")

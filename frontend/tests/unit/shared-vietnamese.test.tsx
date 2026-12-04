@@ -164,6 +164,12 @@ describe("TASK-032: shared Vietnamese formatting and labels", () => {
     expect(screen.getByTestId("problem-alert-banner")).not.toHaveTextContent("English");
   });
 
+  it("explains a refused text-direction control character in Vietnamese (BUG-031)", () => {
+    expect(validationMessage("must not contain text-direction control characters")).toBe(
+      "Có ký tự ẩn làm đảo chiều chữ. Vui lòng gõ lại thay vì dán."
+    );
+  });
+
   it("renders the order receipt and status steps in Vietnamese", () => {
     const order = DEMO_ORDERS[0];
     render(

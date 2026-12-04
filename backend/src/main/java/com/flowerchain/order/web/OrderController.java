@@ -18,6 +18,7 @@ import com.flowerchain.shared.api.FlowerChainPrincipal;
 import com.flowerchain.shared.api.IdempotencyExecutor;
 import com.flowerchain.shared.api.PageResponse;
 import com.flowerchain.shared.api.validation.MinVisibleChars;
+import com.flowerchain.shared.api.validation.NoBidiControls;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -85,11 +86,11 @@ public class OrderController {
             @NotBlank @Pattern(regexp = "DELIVERY|PICKUP") String fulfilmentType,
             UUID pickupBranchId,
             @NotBlank @Pattern(regexp = "ONLINE_GATEWAY|COD|PAY_AT_PICKUP") String paymentMethod,
-            @NotBlank @Size(max = 150) @MinVisibleChars(2) String recipientName,
+            @NotBlank @Size(max = 150) @MinVisibleChars(2) @NoBidiControls String recipientName,
             @NotBlank @Size(max = 32) @MinVisibleChars(8) String recipientPhone,
-            @Size(max = 255) String deliveryStreetAddress,
-            @Size(max = 100) String deliveryDistrict,
-            @Size(max = 100) String deliveryCity,
+            @Size(max = 255) @NoBidiControls String deliveryStreetAddress,
+            @Size(max = 100) @NoBidiControls String deliveryDistrict,
+            @Size(max = 100) @NoBidiControls String deliveryCity,
             @DecimalMin("-90.0") @DecimalMax("90.0") Double deliveryLatitude,
             @DecimalMin("-180.0") @DecimalMax("180.0") Double deliveryLongitude,
             Instant requestedSlotStart,
@@ -98,17 +99,17 @@ public class OrderController {
             UUID confirmedProcessingBranchId,
             @NotEmpty @Valid List<OrderItemRequest> items) {}
 
-    public record CancelOrderRequest(@NotBlank @Size(max = 500) @MinVisibleChars(3) String reason) {}
+    public record CancelOrderRequest(@NotBlank @Size(max = 500) @MinVisibleChars(3) @NoBidiControls String reason) {}
 
     public record TransitionOrderStatusRequest(
             @NotBlank
             @Pattern(regexp = "CONFIRMED|PREPARING|READY_FOR_DELIVERY|OUT_FOR_DELIVERY|READY_FOR_PICKUP|COMPLETED|CANCELLED")
             String toStatus,
-            @Size(max = 500) String note) {}
+            @Size(max = 500) @NoBidiControls String note) {}
 
     public record ReassignOrderBranchRequest(
             @NotNull UUID newProcessingBranchId,
-            @NotBlank @Size(max = 500) @MinVisibleChars(5) String reason) {}
+            @NotBlank @Size(max = 500) @MinVisibleChars(5) @NoBidiControls String reason) {}
 
     @PostMapping("/api/v1/storefront/orders/quote")
     public OrderQuoteDto quoteStorefrontOrder(@Valid @RequestBody OrderQuoteRequest request) {
