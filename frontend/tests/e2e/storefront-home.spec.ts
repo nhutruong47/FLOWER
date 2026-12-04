@@ -112,8 +112,11 @@ for (const viewport of [
         expect(block.height, block.name).toBeLessThanOrEqual(2 * viewport.height + 1);
       }
     }
+    // Blocks follow on with no gap or overlap. Top and height are each rounded, so they may differ by one pixel
+    // (Linux CI: 4231 against 4230 at 390x844).
     for (let index = 1; index < measured.length; index++) {
-      expect(measured[index].top, measured[index].name).toBe(measured[index - 1].top + measured[index - 1].height);
+      const gap = measured[index].top - (measured[index - 1].top + measured[index - 1].height);
+      expect(Math.abs(gap), measured[index].name).toBeLessThanOrEqual(1);
     }
 
     // The one credits line opens the credits page.
