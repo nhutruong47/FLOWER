@@ -113,6 +113,14 @@ public class CatalogService implements CatalogApi {
                     "DUPLICATE_RESOURCE", "Duplicate product SKU", "Product SKU '" + normalizedSku + "' already exists.");
         }
         Instant now = Instant.now(clock);
+        if (availableFrom != null && availableUntil != null && !availableUntil.isAfter(availableFrom)) {
+            throw FlowerChainException.badRequest(
+                    "INVALID_AVAILABILITY_WINDOW", "availableUntil must be after availableFrom.");
+        }
+        if (availableUntil != null && !availableUntil.isAfter(now)) {
+            throw FlowerChainException.badRequest(
+                    "PRODUCT_ALREADY_EXPIRED", "availableUntil must be in the future.");
+        }
         ProductEntity saved = productRepository.save(new ProductEntity(
                 UUID.randomUUID(),
                 categoryId,
@@ -222,6 +230,13 @@ public class CatalogService implements CatalogApi {
                     "Product not active",
                     "Product " + product.getSku() + " is not currently active.");
         }
+        Instant now = Instant.now(clock);
+        if (!isWithinAvailabilityWindow(product, now)) {
+            throw FlowerChainException.conflict(
+                    "PRODUCT_AVAILABILITY_EXPIRED",
+                    "Product not currently available",
+                    "Product " + product.getSku() + " is outside its active availability window.");
+        }
         BranchProductPriceEntity price = branchPriceRepository
                 .findByBranchIdAndProductId(branchId, productId)
                 .filter(BranchProductPriceEntity::isSellable)
@@ -247,9 +262,11 @@ public class CatalogService implements CatalogApi {
     @Transactional(readOnly = true)
     public List<ProductSnapshotForBranch> listSellableBranchProducts(UUID branchId) {
         branchApi.getActiveBranchOrThrow(branchId);
+        Instant now = Instant.now(clock);
         return branchPriceRepository.findByBranchIdAndSellableTrue(branchId).stream()
                 .map(p -> productRepository.findById(p.getProductId())
                         .filter(prod -> "ACTIVE".equalsIgnoreCase(prod.getStatus()))
+                        .filter(prod -> isWithinAvailabilityWindow(prod, now))
                         .map(prod -> new ProductSnapshotForBranch(
                                 prod.getId(),
                                 prod.getCategoryId(),
@@ -264,6 +281,16 @@ public class CatalogService implements CatalogApi {
                                 p.isSellable())))
                 .flatMap(Optional::stream)
                 .toList();
+    }
+
+    private static boolean isWithinAvailabilityWindow(ProductEntity product, Instant now) {
+        if (product.getAvailableFrom() != null && now.isBefore(product.getAvailableFrom())) {
+            return false;
+        }
+        if (product.getAvailableUntil() != null && now.isAfter(product.getAvailableUntil())) {
+            return false;
+        }
+        return true;
     }
 
     private CategoryDto toCategoryDto(ProductCategoryEntity e) {

@@ -32,9 +32,9 @@ public class ReportingService implements ReportingApi {
 
     @Transactional(readOnly = true)
     public RevenueReportDto getRevenueReport(Set<UUID> effectiveBranchIds, Instant from, Instant to) {
-        if (from == null || to == null || from.isAfter(to)) {
+        if (from == null || to == null || !to.isAfter(from)) {
             throw FlowerChainException.badRequest(
-                    "INVALID_REPORT_DATE_RANGE", "'from' and 'to' are required and 'from' must not be after 'to'.");
+                    "INVALID_REPORT_DATE_RANGE", "'from' and 'to' are required and 'to' must be after 'from'.");
         }
 
         List<OrderDetailDto> orders = orderApi.findOrdersForRevenueReport(effectiveBranchIds, from, to);

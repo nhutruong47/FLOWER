@@ -269,6 +269,24 @@ public class OrderService implements OrderApi {
             }
         }
 
+        if ((requestedSlotStart == null) != (requestedSlotEnd == null)) {
+            throw FlowerChainException.badRequest(
+                    "INVALID_DELIVERY_SLOT",
+                    "Both requestedSlotStart and requestedSlotEnd must be provided together.");
+        }
+        if (requestedSlotStart != null && requestedSlotEnd != null) {
+            if (!requestedSlotEnd.isAfter(requestedSlotStart)) {
+                throw FlowerChainException.badRequest(
+                        "INVALID_DELIVERY_SLOT",
+                        "requestedSlotEnd must be after requestedSlotStart.");
+            }
+            if (requestedSlotStart.isBefore(now)) {
+                throw FlowerChainException.badRequest(
+                        "DELIVERY_SLOT_IN_PAST",
+                        "Requested delivery or pickup slot cannot start in the past.");
+            }
+        }
+
         String initialStatus = "ONLINE_GATEWAY".equals(normalizedPaymentMethod) ? "PENDING_PAYMENT" : "CONFIRMED";
         Instant reservationExpiresAt = "PENDING_PAYMENT".equals(initialStatus)
                 ? now.plus(Duration.ofMinutes(15))
@@ -720,7 +738,7 @@ public class OrderService implements OrderApi {
     public List<OrderDetailDto> findOrdersForRevenueReport(Set<UUID> branchIds, Instant from, Instant to) {
         return orderRepository.findAllByOrderByCreatedAtDesc().stream()
                 .filter(o -> branchIds.contains(o.getProcessingBranchId()))
-                .filter(o -> !o.getCreatedAt().isBefore(from) && !o.getCreatedAt().isAfter(to))
+                .filter(o -> !o.getCreatedAt().isBefore(from) && o.getCreatedAt().isBefore(to))
                 .map(o -> toDetailDto(o, orderLineRepository.findByOrderId(o.getId())))
                 .toList();
     }
