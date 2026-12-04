@@ -39,6 +39,7 @@ import {
 } from "./adminLabels";
 import { AdminOverview } from "./AdminOverview";
 import { InventoryProductCell } from "./InventoryProductCell";
+import { LiveAdminOperations } from "./LiveAdminOperations";
 import { LiveDeliveryDesk } from "./LiveDeliveryDesk";
 import {
   adminPages,
@@ -156,6 +157,7 @@ export function AdminApp() {
   // Direction of the last page change, used by the 3D page transition (TASK-029). "none" = first render.
   const [pageDirection, setPageDirection] = useState<"none" | "forward" | "back">("none");
   const [liveDeliveryOpen, setLiveDeliveryOpen] = useState(false);
+  const [liveOpsOpen, setLiveOpsOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const pageHeading = useRef<HTMLHeadingElement>(null);
@@ -478,7 +480,40 @@ export function AdminApp() {
   function switchDeliveryWorkspace(open: boolean) {
     shouldFocusHeading.current = true;
     setMenuOpen(false);
+    setLiveOpsOpen(false);
     setLiveDeliveryOpen(open);
+  }
+
+  function switchLiveOpsWorkspace(open: boolean) {
+    shouldFocusHeading.current = true;
+    setMenuOpen(false);
+    setLiveDeliveryOpen(false);
+    setLiveOpsOpen(open);
+  }
+
+  if (liveOpsOpen) {
+    return (
+      <div className="admin-workbench admin-live-workbench">
+        <a className="admin-skip" href="#admin-content">Bỏ qua, tới nội dung chính</a>
+        <header className="admin-topbar">
+          <div className="admin-breadcrumb">
+            <span>FlowerChain</span>
+            <WorkbenchIcon name="chevron" />
+            <strong>Vận hành trực tiếp (Live API)</strong>
+          </div>
+          <Button variant="secondary" onClick={() => switchLiveOpsWorkspace(false)}>Quay lại bản demo</Button>
+        </header>
+        <main className="admin-main" id="admin-content" tabIndex={-1}>
+          <div className="admin-page-heading">
+            <div>
+              <h1 ref={pageHeading} tabIndex={-1}>Vận hành trực tiếp</h1>
+              <p>Quản lý chi nhánh, giá bán, tồn kho, nhập hàng, chuyển kho và báo cáo trực tiếp trên dữ liệu thật.</p>
+            </div>
+          </div>
+          <LiveAdminOperations />
+        </main>
+      </div>
+    );
   }
 
   if (liveDeliveryOpen) {
@@ -598,6 +633,10 @@ export function AdminApp() {
             <button type="button" onClick={() => switchDeliveryWorkspace(true)}>
               <WorkbenchIcon name="truck" />
               <span>Giao hàng trực tiếp</span>
+            </button>
+            <button type="button" onClick={() => switchLiveOpsWorkspace(true)}>
+              <WorkbenchIcon name="stock" />
+              <span>Vận hành trực tiếp</span>
             </button>
           </div>
         </nav>

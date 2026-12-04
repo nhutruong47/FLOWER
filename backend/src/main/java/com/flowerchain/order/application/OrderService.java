@@ -365,8 +365,9 @@ public class OrderService implements OrderApi {
 
     @Transactional
     public OrderDetailDto cancelCustomerOrder(UUID customerId, UUID orderId, String reason) {
+        // BUG-012: Lock the order row so a concurrent payment webhook and customer cancel serialize cleanly.
         OrderEntity order = orderRepository
-                .findById(orderId)
+                .findByIdForUpdate(orderId)
                 .filter(o -> o.getCustomerId().equals(customerId))
                 .orElseThrow(() -> FlowerChainException.notFound("Order " + orderId + " not found."));
 

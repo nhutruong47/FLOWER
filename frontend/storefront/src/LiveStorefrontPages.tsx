@@ -918,6 +918,143 @@ export function LiveCartDrawer({
   );
 }
 
+export function LiveWishlistPage({
+  shops,
+  selectedBranchId,
+  onSelectBranch,
+  wishlistIds,
+  onToggleWishlist,
+  onOpenProduct,
+  onBackToCatalog,
+  cart,
+}: {
+  shops: LiveBranches;
+  selectedBranchId: string | null;
+  onSelectBranch: (branchId: string) => void;
+  wishlistIds: readonly string[];
+  onToggleWishlist: (productId: string) => void;
+  onOpenProduct: (sku: string) => void;
+  onBackToCatalog: () => void;
+  cart: LiveCartController;
+}) {
+  const branches = shops.state.status === "ready" ? shops.state.data : [];
+  const activeBranch = branches.find((b) => b.id === selectedBranchId) ?? branches[0] ?? null;
+  const products = useLiveBranchProducts(activeBranch?.id ?? null, 100);
+  const [justAddedSku, setJustAddedSku] = useState<string | null>(null);
+
+  const savedProducts = useMemo(() => {
+    if (products.state.status !== "ready") return [];
+    return products.state.data.items.filter((item) => wishlistIds.includes(item.productId));
+  }, [products.state, wishlistIds]);
+
+  return (
+    <section data-testid="live-wishlist-page">
+      <div className="shop-section-head">
+        <div>
+          <h1>Mẫu hoa <em>yêu thích</em></h1>
+          <p>
+            {activeBranch
+              ? `Giá bán và tồn kho hiện tại ở ${activeBranch.name}. Đổi chi nhánh để so sánh giá nhanh.`
+              : "Danh sách mẫu hoa bạn đã lưu."}
+          </p>
+        </div>
+        {branches.length > 0 && (
+          <div className="shop-branch-select">
+            <label htmlFor="wishlist-branch-select">So sánh giá tại chi nhánh</label>
+            <select
+              id="wishlist-branch-select"
+              value={activeBranch?.id ?? ""}
+              onChange={(e) => onSelectBranch(e.target.value)}
+            >
+              {branches.map((branch) => (
+                <option key={branch.id} value={branch.id}>
+                  {branch.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+      </div>
+
+      {shops.state.status === "loading" || products.state.status === "loading" ? (
+        <p role="status">Đang tải danh sách mẫu hoa đã lưu…</p>
+      ) : savedProducts.length === 0 ? (
+        <StateFeedbackBlock
+          state="empty"
+          title="Chưa có mẫu hoa yêu thích nào"
+          message="Nhấn biểu tượng trái tim trên các mẫu hoa trong danh mục để lưu lại và so sánh giá giữa các chi nhánh."
+          actionLabel="Khám phá danh mục hoa"
+          onAction={onBackToCatalog}
+        />
+      ) : (
+        <div className="shop-product-grid">
+          {savedProducts.map((product) => (
+            <article key={product.productId} className="shop-product">
+              <a
+                className="shop-product-photo"
+                href={`/bouquets/${encodeURIComponent(product.sku.toLowerCase())}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onOpenProduct(product.sku);
+                }}
+              >
+                {product.unitLabel && <span className="atelier-card-badge">{unitLabelText(product.unitLabel)}</span>}
+                {product.imageUrl && <img src={product.imageUrl} alt={product.name} loading="lazy" decoding="async" />}
+              </a>
+              <button
+                type="button"
+                className="shop-product-save"
+                aria-label={`Bỏ lưu ${product.name}`}
+                aria-pressed={true}
+                onClick={() => onToggleWishlist(product.productId)}
+              >
+                <span aria-hidden="true">♥</span>
+              </button>
+              <div className="shop-product-info">
+                <span className="live-card-sku">{product.sku}</span>
+                <h2 className="shop-product-title">
+                  <a
+                    href={`/bouquets/${encodeURIComponent(product.sku.toLowerCase())}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onOpenProduct(product.sku);
+                    }}
+                  >
+                    {product.name}
+                  </a>
+                </h2>
+                <span className="shop-product-stock" data-available={product.inStock}>
+                  {product.inStock ? `Còn ${product.availableStock} tại chi nhánh này` : "Tạm hết hàng tại đây"}
+                </span>
+                <div className="shop-product-purchase">
+                  <span className="shop-product-price tabular-nums">{formatVnd(product.unitPrice)}</span>
+                </div>
+                <div className="live-card-actions">
+                  <Button variant="secondary" onClick={() => onOpenProduct(product.sku)}>
+                    Chi tiết
+                  </Button>
+                  {product.inStock && (
+                    <Button
+                      variant="primary"
+                      onClick={() => {
+                        cart.addItem(product, 1);
+                        setJustAddedSku(product.sku);
+                        window.setTimeout(() => setJustAddedSku((c) => (c === product.sku ? null : c)), 1400);
+                      }}
+                    >
+                      {justAddedSku === product.sku ? "Đã thêm vào giỏ" : "Thêm vào giỏ"}
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function LiveCustomerAuthForm({
   onAuthenticated,
 }: {

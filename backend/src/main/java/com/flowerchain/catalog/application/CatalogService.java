@@ -72,15 +72,18 @@ public class CatalogService implements CatalogApi {
             boolean isSellable,
             Instant updatedAt) {}
 
+    private static final BigDecimal MAX_UNIT_PRICE = new BigDecimal("99999999999999999.99");
+
     @Transactional
     public CategoryDto createCategory(String slug, String name, String description, int displayOrder) {
-        if (categoryRepository.findBySlugIgnoreCase(slug).isPresent()) {
+        String normalizedSlug = slug.trim();
+        if (categoryRepository.findBySlugIgnoreCase(normalizedSlug).isPresent()) {
             throw FlowerChainException.conflict(
-                    "DUPLICATE_RESOURCE", "Duplicate category slug", "Category slug '" + slug + "' already exists.");
+                    "DUPLICATE_RESOURCE", "Duplicate category slug", "Category slug '" + normalizedSlug + "' already exists.");
         }
         Instant now = Instant.now(clock);
         ProductCategoryEntity saved = categoryRepository.save(new ProductCategoryEntity(
-                UUID.randomUUID(), slug.trim(), name.trim(), description, displayOrder, "ACTIVE", now));
+                UUID.randomUUID(), normalizedSlug, name.trim(), description, displayOrder, "ACTIVE", now));
         return toCategoryDto(saved);
     }
 
@@ -104,15 +107,16 @@ public class CatalogService implements CatalogApi {
             Instant availableUntil) {
         categoryRepository.findById(categoryId)
                 .orElseThrow(() -> FlowerChainException.notFound("Category " + categoryId + " not found."));
-        if (productRepository.findBySkuIgnoreCase(sku).isPresent()) {
+        String normalizedSku = sku.trim();
+        if (productRepository.findBySkuIgnoreCase(normalizedSku).isPresent()) {
             throw FlowerChainException.conflict(
-                    "DUPLICATE_RESOURCE", "Duplicate product SKU", "Product SKU '" + sku + "' already exists.");
+                    "DUPLICATE_RESOURCE", "Duplicate product SKU", "Product SKU '" + normalizedSku + "' already exists.");
         }
         Instant now = Instant.now(clock);
         ProductEntity saved = productRepository.save(new ProductEntity(
                 UUID.randomUUID(),
                 categoryId,
-                sku.trim(),
+                normalizedSku,
                 name.trim(),
                 description,
                 imageUrl,
@@ -150,8 +154,9 @@ public class CatalogService implements CatalogApi {
         branchApi.getBranchOrThrow(branchId);
         productRepository.findById(productId)
                 .orElseThrow(() -> FlowerChainException.notFound("Product " + productId + " not found."));
-        if (rawPrice == null || rawPrice.compareTo(BigDecimal.ZERO) < 0) {
-            throw FlowerChainException.badRequest("INVALID_PRICE", "Unit price must be non-negative.");
+        if (rawPrice == null || rawPrice.compareTo(BigDecimal.ZERO) < 0 || rawPrice.compareTo(MAX_UNIT_PRICE) > 0) {
+            throw FlowerChainException.badRequest(
+                    "INVALID_PRICE", "Unit price must be between 0 and 99,999,999,999,999,999.99.");
         }
         BigDecimal scaledPrice = rawPrice.setScale(2, RoundingMode.HALF_UP);
         Instant now = Instant.now(clock);

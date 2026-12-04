@@ -472,6 +472,15 @@ public class InventoryService implements InventoryApi {
         if (lines == null || lines.isEmpty()) {
             throw FlowerChainException.badRequest("EMPTY_TRANSFER_LINES", "At least one transfer line is required.");
         }
+        // BUG-026: Reject duplicate product IDs in a single transfer request before DB unique constraint fails.
+        java.util.Set<UUID> seenProducts = new java.util.HashSet<>();
+        for (StockTransferLineInput line : lines) {
+            if (line == null || line.productId() == null || !seenProducts.add(line.productId())) {
+                throw FlowerChainException.badRequest(
+                        "DUPLICATE_TRANSFER_PRODUCT",
+                        "Each product may appear at most once in a stock transfer request.");
+            }
+        }
 
         Instant now = Instant.now(clock);
         UUID transferId = UUID.randomUUID();

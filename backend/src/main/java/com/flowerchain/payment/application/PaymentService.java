@@ -144,12 +144,14 @@ public class PaymentService implements PaymentApi {
             return new WebhookAckDto(eventId, "ALREADY_PROCESSED_IDEMPOTENT");
         }
 
-        BigDecimal webhookAmount;
-        try {
-            webhookAmount = new BigDecimal(payload.amount().trim()).setScale(2, RoundingMode.HALF_UP);
-        } catch (NumberFormatException e) {
-            throw FlowerChainException.badRequest("INVALID_WEBHOOK_AMOUNT", "Invalid webhook amount format.");
+        String rawAmount = payload.amount().trim();
+        // BUG-023: Reject exponent notation, more than 2 decimal places, or >17 integer digits before BigDecimal parsing.
+        if (!rawAmount.matches("\\d{1,17}(\\.\\d{1,2})?")) {
+            throw FlowerChainException.badRequest(
+                    "INVALID_WEBHOOK_AMOUNT",
+                    "Webhook amount must be a plain non-negative decimal with at most 2 decimal places.");
         }
+        BigDecimal webhookAmount = new BigDecimal(rawAmount).setScale(2, RoundingMode.HALF_UP);
 
         String status = payload.status().trim().toUpperCase(Locale.ROOT);
         if (!"CAPTURED".equals(status) && !"FAILED".equals(status)) {
@@ -166,9 +168,24 @@ public class PaymentService implements PaymentApi {
                             + " does not match order total " + order.totalAmount().toPlainString() + ".");
         }
 
-        // BUG-008: Check if this transaction already exists under an earlier event (e.g. FAILED -> CAPTURED).
+        String currency = payload.currencyCode() != null && !payload.currencyCode().isBlank()
+                ? payload.currencyCode().trim().toUpperCase(Locale.ROOT)
+                : order.currencyCode();
+
+        // BUG-008 & BUG-013: Check if this transaction already exists and verify it matches order, amount, and currency.
         Optional<PaymentEntity> existingTx =
                 paymentRepository.findByProviderAndProviderTransactionId(provider, transactionId);
+        if (existingTx.isPresent()) {
+            PaymentEntity tx = existingTx.get();
+            if (!tx.getOrderId().equals(order.orderId())
+                    || tx.getAmount().setScale(2, RoundingMode.HALF_UP).compareTo(webhookAmount) != 0
+                    || !tx.getCurrencyCode().equalsIgnoreCase(currency)) {
+                throw FlowerChainException.badRequest(
+                        "WEBHOOK_TRANSACTION_MISMATCH",
+                        "Webhook transaction " + transactionId
+                                + " does not match the recorded payment's order, amount, or currency.");
+            }
+        }
 
         Instant now = Instant.now(clock);
         boolean orderAlreadySettled = "PAID".equals(order.paymentStatus()) || "CANCELLED".equals(order.status());
@@ -194,9 +211,6 @@ public class PaymentService implements PaymentApi {
         }
 
         UUID paymentId;
-        String currency = payload.currencyCode() != null && !payload.currencyCode().isBlank()
-                ? payload.currencyCode().trim().toUpperCase(Locale.ROOT)
-                : order.currencyCode();
 
         if (existingTx.isPresent()) {
             PaymentEntity tx = existingTx.get();
@@ -265,12 +279,13 @@ public class PaymentService implements PaymentApi {
                     "Only CAPTURED payments can be refunded (current status: " + payment.getStatus() + ").");
         }
 
-        BigDecimal refundAmount;
-        try {
-            refundAmount = new BigDecimal(refundAmountRaw.trim()).setScale(2, RoundingMode.HALF_UP);
-        } catch (NumberFormatException e) {
-            throw FlowerChainException.badRequest("INVALID_REFUND_AMOUNT", "Invalid refundAmount format.");
+        String trimmedRefund = refundAmountRaw == null ? "" : refundAmountRaw.trim();
+        if (!trimmedRefund.matches("\\d{1,17}(\\.\\d{1,2})?")) {
+            throw FlowerChainException.badRequest(
+                    "INVALID_REFUND_AMOUNT",
+                    "Refund amount must be a plain decimal with at most 17 integer digits and 2 decimal places.");
         }
+        BigDecimal refundAmount = new BigDecimal(trimmedRefund).setScale(2, RoundingMode.HALF_UP);
         if (refundAmount.compareTo(BigDecimal.ZERO) <= 0) {
             throw FlowerChainException.badRequest("INVALID_REFUND_AMOUNT", "Refund amount must be positive.");
         }

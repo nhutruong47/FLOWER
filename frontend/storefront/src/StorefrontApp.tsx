@@ -35,6 +35,7 @@ import {
   LiveCatalogPage,
   LiveOrdersPage,
   LiveProductDetailPage,
+  LiveWishlistPage,
   unitLabelText,
 } from "./LiveStorefrontPages";
 import { StorefrontAdsPreferences } from "./StorefrontAdsPreferences";
@@ -399,7 +400,9 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
   const isLiveOrder = route === "order-delivery" || (!demoMode && (route === "cart" || route === "checkout"));
   const isPublicPage = getStorefrontSeo(pathname).path !== null;
   const links = demoMode ? demoStorefrontLinks : storefrontLinks;
-  const homeShops = useLiveBranches(!demoMode && (route === "home" || route === "catalog" || route === "product-detail"));
+  const homeShops = useLiveBranches(
+    !demoMode && (route === "home" || route === "catalog" || route === "product-detail" || route === "wishlist"),
+  );
   const liveCart = useLiveCart();
   const { session: customerSession, setSession: setCustomerSession } = useCustomerSession();
   const [liveBranchId, setLiveBranchId] = useState<string | null>(null);
@@ -1744,7 +1747,19 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
         )}
 
         {/* 11. WISHLIST */}
-        {route === "wishlist" && (
+        {route === "wishlist" && !demoMode && (
+          <LiveWishlistPage
+            shops={homeShops}
+            selectedBranchId={liveBranchId}
+            onSelectBranch={setLiveBranchId}
+            wishlistIds={wishlistIds}
+            onToggleWishlist={handleToggleWishlist}
+            onOpenProduct={(targetSku) => setRoute("product-detail", targetSku)}
+            onBackToCatalog={() => setRoute("catalog")}
+            cart={liveCart}
+          />
+        )}
+        {route === "wishlist" && demoMode && (
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-lg)" }}>
             <h1 style={{ fontSize: "var(--text-3xl)" }}>
               Mẫu hoa đã lưu, giá tại {selectedBranch.name}

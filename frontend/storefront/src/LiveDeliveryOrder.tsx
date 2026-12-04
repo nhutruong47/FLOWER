@@ -520,6 +520,36 @@ export function LiveDeliveryOrder({
 
       <section className="live-delivery-panel live-delivery-address" aria-labelledby="live-address-title">
         <h2 id="live-address-title">Thông tin giao hàng</h2>
+        <div className="atelier-occasion-pills" role="group" aria-label="Điền nhanh khu vực giao hàng" style={{ marginBottom: "0.9rem" }}>
+          {[
+            { label: "Quận 1, TP.HCM", district: "Quận 1", city: "TP. Hồ Chí Minh", lat: "10.7730", lng: "106.7005" },
+            { label: "Quận 3, TP.HCM", district: "Quận 3", city: "TP. Hồ Chí Minh", lat: "10.7769", lng: "106.6900" },
+            { label: "TP. Thủ Đức", district: "TP. Thủ Đức", city: "TP. Hồ Chí Minh", lat: "10.8505", lng: "106.7719" },
+            { label: "Hoàn Kiếm, Hà Nội", district: "Hoàn Kiếm", city: "Hà Nội", lat: "21.0245", lng: "105.8561" },
+          ].map((preset) => (
+            <button
+              key={preset.label}
+              type="button"
+              className="atelier-occasion-pill"
+              disabled={locked}
+              onClick={() => {
+                const form = document.getElementById("live-address-form") as HTMLFormElement | null;
+                if (!form) return;
+                const setVal = (name: string, val: string) => {
+                  const el = form.elements.namedItem(name);
+                  if (el instanceof HTMLInputElement) el.value = val;
+                };
+                setVal("deliveryDistrict", preset.district);
+                setVal("deliveryCity", preset.city);
+                setVal("deliveryLatitude", preset.lat);
+                setVal("deliveryLongitude", preset.lng);
+                clearReview();
+              }}
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
         {/* Submitted by the "Lấy báo giá giao hàng" button in the order box (form="live-address-form"). */}
         <form id="live-address-form" method="post" onChange={clearReview} onSubmit={requestQuote} aria-busy={busy === "quote"}>
           <fieldset className="live-delivery-form" aria-label="Người nhận và địa chỉ" disabled={locked}>

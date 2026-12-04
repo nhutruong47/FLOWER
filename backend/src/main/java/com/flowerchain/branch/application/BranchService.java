@@ -86,6 +86,18 @@ public class BranchService implements BranchApi {
                 .toList();
     }
 
+    private static final BigDecimal MAX_DELIVERY_RADIUS_KM = new BigDecimal("9999.99");
+
+    private static void validateDeliveryRadius(BigDecimal maxDeliveryRadiusKm) {
+        if (maxDeliveryRadiusKm == null
+                || maxDeliveryRadiusKm.compareTo(BigDecimal.ZERO) <= 0
+                || maxDeliveryRadiusKm.compareTo(MAX_DELIVERY_RADIUS_KM) > 0) {
+            throw FlowerChainException.badRequest(
+                    "INVALID_DELIVERY_RADIUS",
+                    "Delivery radius must be greater than 0 and at most 9999.99 km.");
+        }
+    }
+
     @Transactional
     public BranchDto createBranch(
             String code,
@@ -99,14 +111,16 @@ public class BranchService implements BranchApi {
             BigDecimal maxDeliveryRadiusKm,
             String operatingHours,
             String status) {
-        if (repository.findByCodeIgnoreCase(code).isPresent()) {
+        validateDeliveryRadius(maxDeliveryRadiusKm);
+        String normalizedCode = code.trim();
+        if (repository.findByCodeIgnoreCase(normalizedCode).isPresent()) {
             throw FlowerChainException.conflict(
-                    "DUPLICATE_RESOURCE", "Duplicate branch code", "Branch code '" + code + "' already exists.");
+                    "DUPLICATE_RESOURCE", "Duplicate branch code", "Branch code '" + normalizedCode + "' already exists.");
         }
         Instant now = Instant.now(clock);
         BranchEntity saved = repository.save(new BranchEntity(
                 UUID.randomUUID(),
-                code.trim(),
+                normalizedCode,
                 name.trim(),
                 streetAddress.trim(),
                 district.trim(),
@@ -135,16 +149,18 @@ public class BranchService implements BranchApi {
             BigDecimal maxDeliveryRadiusKm,
             String operatingHours,
             String status) {
+        validateDeliveryRadius(maxDeliveryRadiusKm);
+        String normalizedCode = code.trim();
         BranchEntity entity = repository.findById(branchId)
                 .orElseThrow(() -> FlowerChainException.notFound("Branch " + branchId + " was not found."));
-        repository.findByCodeIgnoreCase(code).ifPresent(other -> {
+        repository.findByCodeIgnoreCase(normalizedCode).ifPresent(other -> {
             if (!other.getId().equals(branchId)) {
                 throw FlowerChainException.conflict(
-                        "DUPLICATE_RESOURCE", "Duplicate branch code", "Branch code '" + code + "' already exists.");
+                        "DUPLICATE_RESOURCE", "Duplicate branch code", "Branch code '" + normalizedCode + "' already exists.");
             }
         });
         entity.update(
-                code.trim(),
+                normalizedCode,
                 name.trim(),
                 streetAddress.trim(),
                 district.trim(),
