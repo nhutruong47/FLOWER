@@ -1031,11 +1031,28 @@ class FlowerChainPostgreSqlIT {
                   "items": [{"productId": "%s", "quantity": 2}]
                 }
                 """;
+        // The exact BUG-011 request: online payment for a home delivery, with no confirmed processing branch, so
+        // that only the COD rule can refuse it (an older check refuses a confirmed branch with the same code).
+        String onlineDeliveryBody = """
+                {
+                  "fulfilmentType": "DELIVERY",
+                  "paymentMethod": "ONLINE_GATEWAY",
+                  "recipientName": "Fixture Recipient",
+                  "recipientPhone": "0900000000",
+                  "deliveryStreetAddress": "10 Fixture Street",
+                  "deliveryDistrict": "Fixture District",
+                  "deliveryCity": "Fixture City",
+                  "deliveryLatitude": 10.775,
+                  "deliveryLongitude": 106.7,
+                  "confirmedTotalAmount": "535000.00",
+                  "items": [{"productId": "%s", "quantity": 1}]
+                }
+                """.formatted(product.id());
         List<String> bodies = List.of(
                 pickupBody.formatted(branchA.id(), "ONLINE_GATEWAY", product.id()),
                 pickupBody.formatted(branchA.id(), "PAY_AT_PICKUP", product.id()),
                 pickupBody.formatted(branchA.id(), "COD", product.id()),
-                codCheckoutBody(branchA.id()).replace("\"COD\"", "\"ONLINE_GATEWAY\""));
+                onlineDeliveryBody);
         for (String body : bodies) {
             mockMvc.perform(post("/api/v1/storefront/orders")
                             .header("Authorization", token)
@@ -1050,6 +1067,10 @@ class FlowerChainPostgreSqlIT {
                         "SELECT count(*) FROM orders WHERE customer_id = ?", Long.class, customerId))
                 .isEqualTo(ordersBefore);
         assertThat(inventoryService.getAvailableStock(branchA.id(), product.id())).isEqualTo(stockBefore);
+        // Refused before the idempotency record is written, so a retry with the same key is checked again.
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM idempotency_records WHERE idempotency_key LIKE 'test-040-%'", Long.class))
+                .isZero();
     }
 
     private void assertCodDeliveryQuote(String token, UUID branchId) throws Exception {
