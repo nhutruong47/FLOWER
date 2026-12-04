@@ -44,6 +44,8 @@ public class CustomerService implements CustomerApi, TokenPrincipalResolver {
 
     @Transactional
     public CustomerAuthResult register(String email, String rawPassword, String fullName, String phone) {
+        // Before the email lookup, so that the answer to a long password does not show whether the email exists.
+        PasswordLimits.requireFitsBcrypt(rawPassword);
         String normalizedEmail = email.trim().toLowerCase();
         if (repository.findByEmailIgnoreCase(normalizedEmail).isPresent()) {
             throw FlowerChainException.conflict(
@@ -51,7 +53,6 @@ public class CustomerService implements CustomerApi, TokenPrincipalResolver {
                     "Email already registered",
                     "Customer email '" + normalizedEmail + "' is already registered.");
         }
-        PasswordLimits.requireFitsBcrypt(rawPassword);
         Instant now = Instant.now(clock);
         CustomerEntity saved = repository.save(new CustomerEntity(
                 UUID.randomUUID(),

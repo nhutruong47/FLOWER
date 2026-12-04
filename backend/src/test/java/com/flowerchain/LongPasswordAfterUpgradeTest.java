@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -93,6 +94,9 @@ class LongPasswordAfterUpgradeTest {
         verify(encoder, never()).encode(any());
         verify(customers, never()).save(any());
         verify(staff, never()).save(any());
+        // Refused before the email lookup, so the answer does not show whether the email is registered.
+        verify(customers, never()).findByEmailIgnoreCase(anyString());
+        verify(staff, never()).findByEmailIgnoreCase(anyString());
     }
 
     @Test
@@ -102,6 +106,14 @@ class LongPasswordAfterUpgradeTest {
 
         assertThat(customerService.register("hoa@example.test", LONGEST, "Lê Hoa", "0912345678").accessToken())
                 .startsWith("cust_");
+        // 24 three-byte Vietnamese letters are exactly 72 bytes too.
+        String longestVietnamese = "ồ".repeat(24);
+        assertThat(customerService.register("lan@example.test", longestVietnamese, "Lê Lan", "0912345679")
+                .accessToken()).startsWith("cust_");
+        ArgumentCaptor<CustomerEntity> saved = ArgumentCaptor.forClass(CustomerEntity.class);
+        verify(customers, times(2)).save(saved.capture());
+        assertThat(encoder.matches(longestVietnamese, saved.getValue().getPasswordHash())).isTrue();
+        assertThat(encoder.matches("ồ".repeat(23) + "o", saved.getValue().getPasswordHash())).isFalse();
     }
 
     @Test

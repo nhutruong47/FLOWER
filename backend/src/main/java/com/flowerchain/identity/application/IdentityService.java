@@ -82,6 +82,8 @@ public class IdentityService implements TokenPrincipalResolver {
             Set<String> roles,
             Set<UUID> authorizedBranchIds,
             UUID actorId) {
+        // Before the email lookup, as at customer registration.
+        PasswordLimits.requireFitsBcrypt(rawPassword);
         validateRolesAndBranches(roles, authorizedBranchIds);
         String normalizedEmail = email.trim().toLowerCase();
         if (userRepository.findByEmailIgnoreCase(normalizedEmail).isPresent()) {
@@ -91,7 +93,6 @@ public class IdentityService implements TokenPrincipalResolver {
         for (UUID branchId : authorizedBranchIds) {
             branchApi.getBranchOrThrow(branchId);
         }
-        PasswordLimits.requireFitsBcrypt(rawPassword);
         Instant now = Instant.now(clock);
         StaffUserEntity saved = userRepository.save(new StaffUserEntity(
                 UUID.randomUUID(),

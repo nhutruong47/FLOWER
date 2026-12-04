@@ -3,9 +3,10 @@ package com.flowerchain.shared.api;
 import java.nio.charset.StandardCharsets;
 
 /**
- * bcrypt reads at most 72 bytes of a password. Since Spring Security 6.4.4 (CVE-2025-22228) the encoder refuses a
- * longer password with {@link IllegalArgumentException}, while {@code matches} still compares only the first 72
- * bytes. These checks keep both cases out of the encoder (BUG-020, BUG-028).
+ * bcrypt reads at most 72 bytes of a password. Up to Spring Security 6.4.3 a longer password was hashed and matched
+ * on its first 72 bytes only (CVE-2025-22228). Since 6.4.4 the encoder refuses to hash it with
+ * {@link IllegalArgumentException} and no longer matches it. These checks keep such a password away from the encoder,
+ * so that registration answers 400 instead of 500 and a login with it is an ordinary failed login (BUG-020, BUG-028).
  */
 public final class PasswordLimits {
 
