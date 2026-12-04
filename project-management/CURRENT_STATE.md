@@ -1,6 +1,6 @@
 # Current state
 
-- **Last updated:** 2026-12-02
+- **Last updated:** 2026-12-04
 - **Read this first** at the start of every session, then follow the `project-orchestration` skill.
 
 ## Where we are
@@ -23,7 +23,7 @@
 
 1. Done: the five branches (`fix/BUG-004-backend-ci`, `chore/TASK-022-boundary-tests`, `fix/BUG-005-stock-overflow`, `fix/TASK-023-postgresql-scenarios`, `feat/TASK-026-storefront-landing`) were merged into `main` in that order (`4635fb0`, 2026-12-02). Another session merged them locally, without pull requests, and pushed. `main` CI passed: Frontend run `46830178322`, Backend run `46830178384` (47 unit, 22 integration, 0 skipped).
    Still open:
-   - The owner reviews the landing page (TASK-026).
+   - The owner reviews the redesigned homepage (TASK-035, branch `feat/TASK-035-storefront-landing-redesign`, pushed for a pull request), which replaces the TASK-026 layout.
    - The owner decides whether the storefront cards keep TASK-030's 3D tilt and flip-in, or TASK-026's flat lift.
    - `B24` (the SEO text).
 2. Then finish `TASK-018` and `TASK-019`: their PostgreSQL tests (`TEST-022`, `TEST-023`, `TEST-025`) passed on the fix branch. Do not run the new sequence migration while older application instances are still writing documents.

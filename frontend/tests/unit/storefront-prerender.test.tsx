@@ -7,7 +7,7 @@ import { renderStorefrontPage } from "../../storefront/src/entry-server";
 describe("TEST-031: each prerendered storefront page renders its own route", () => {
   it("renders the homepage with its landing sections at /", () => {
     const { markup } = renderStorefrontPage("/");
-    expect(markup).toContain("cho mọi dịp.");
+    expect(markup).toContain("Hoa tươi cắm tại cửa hàng,");
     expect(markup).toContain("Cách chúng tôi <em>giao hoa</em>");
     expect(markup).toContain("Hệ thống <em>cửa hàng</em>");
     expect(markup).toContain("Hoa <em>đang có sẵn</em>");
@@ -20,13 +20,13 @@ describe("TEST-031: each prerendered storefront page renders its own route", () 
   it("renders the shop directory, not the homepage, at /branches", () => {
     const { markup } = renderStorefrontPage("/branches");
     expect(markup).toMatch(/<h1[^>]*>Hệ thống <em>cửa hàng<\/em><\/h1>/);
-    expect(markup).not.toContain("cho mọi dịp.");
+    expect(markup).not.toContain("Hoa tươi cắm tại cửa hàng,");
     expect(markup).not.toContain("Cách chúng tôi");
   });
 
   it("does not render the homepage at /bouquets", () => {
     const { markup } = renderStorefrontPage("/bouquets");
-    expect(markup).not.toContain("cho mọi dịp.");
+    expect(markup).not.toContain("Hoa tươi cắm tại cửa hàng,");
   });
 });
 

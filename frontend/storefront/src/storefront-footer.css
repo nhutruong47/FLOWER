@@ -31,6 +31,7 @@
   flex: none;
   width: clamp(1.15rem, 2.3vw, 2rem);
   height: clamp(1.15rem, 2.3vw, 2rem);
+  margin-left: calc(clamp(1.15rem, 2.3vw, 2rem) * 0.21);
   color: var(--shop-footer-accent);
 }
 
@@ -100,16 +101,14 @@
 
 .shop-footer-currency,
 .shop-footer .shop-ads-toggle,
-.shop-footer-photography summary,
-.shop-photo-credits a {
+.shop-footer .shop-footer-credits {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
 }
 
 .shop-footer .shop-ads-toggle,
-.shop-footer-photography summary,
-.shop-photo-credits a {
+.shop-footer .shop-footer-credits {
   color: inherit;
   text-decoration-line: underline;
   text-decoration-thickness: 1px;
@@ -118,48 +117,11 @@
   transition: text-decoration-color 160ms var(--ease-out);
 }
 
-.shop-footer :is(.shop-ads-toggle, summary, .shop-photo-credits a):is(:hover, :focus-visible) {
+.shop-footer :is(.shop-ads-toggle, .shop-footer-credits):is(:hover, :focus-visible) {
   text-decoration-color: currentColor;
 }
 
-.shop-footer-photography {
-  max-width: min(100%, 20rem);
-  text-align: end;
-}
-
-.shop-footer-photography summary {
-  gap: 0.55rem;
-  cursor: pointer;
-  list-style: none;
-}
-
-.shop-footer-photography summary::-webkit-details-marker {
-  display: none;
-}
-
-.shop-footer-photography summary::after {
-  width: 0.42rem;
-  height: 0.42rem;
-  border-inline-end: 1px solid currentColor;
-  border-block-end: 1px solid currentColor;
-  transform: translateY(-0.11rem) rotate(45deg);
-  content: "";
-}
-
-.shop-footer-photography[open] summary::after {
-  transform: translateY(0.1rem) rotate(225deg);
-}
-
-.shop-photo-credits {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0 1rem;
-  margin: 0;
-  border-top: 1px solid var(--shop-footer-rule);
-}
-
-.shop-footer :is(.shop-wordmark, .shop-footer-links a, .shop-ads-toggle, summary, .shop-photo-credits a):focus-visible {
+.shop-footer :is(.shop-wordmark, .shop-footer-links a, .shop-ads-toggle, .shop-footer-credits):focus-visible {
   outline-color: var(--shop-footer-accent);
 }
 
@@ -185,19 +147,14 @@
     display: grid;
   }
 
-  .shop-footer-utilities,
-  .shop-photo-credits {
+  .shop-footer-utilities {
     justify-content: flex-start;
-  }
-
-  .shop-footer-photography {
-    text-align: start;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .shop-footer-links a span::after,
-  .shop-footer :is(.shop-wordmark, .shop-ads-toggle, summary, .shop-photo-credits a) {
+  .shop-footer :is(.shop-wordmark, .shop-ads-toggle, .shop-footer-credits) {
     transition: none;
   }
 }

@@ -67,6 +67,7 @@ Every new task must specify:
 | TASK-032 | Whole user interface in Vietnamese: glossary, shared formats and labels, admin app, storefront (incl. SEO) | Post-demo hardening | Orchestrator + 3 frontend-developer agents | CODE_REVIEW | TASK-031, B7a |
 | TASK-033 | Storefront font that covers Vietnamese: self-hosted Be Vietnam Pro | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-032, B7d |
 | TASK-034 | Storefront checkout structure: cart, account and delivery beside an order box (no stage bar) | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-032 |
+| TASK-035 | Storefront homepage redesign: photographs on every screen, one section per screen, the close in the footer, a photograph-credits page | Post-demo hardening | Orchestrator | IMPLEMENTED | TASK-026, TASK-033 |
 
 ## Details
 
@@ -576,3 +577,24 @@ Every new task must specify:
   - [x] `npm run typecheck` reports 0 errors; `NODE_OPTIONS=--no-experimental-webstorage npx vitest run` → 46 passed; `npm run build` passes (8 pages prerendered); Playwright with Edge → 3 passed (TEST-024 and TEST-026 updated for the add button and the summary).
 - **Test cases:** TEST-024 (unit), TEST-026 (E2E), plus the visual check above.
 
+### TASK-035: Storefront homepage redesign (photographs, one section per screen)
+- **Objective:** the owner said the landing page looked ugly and too simple (2026-12-04: "GIAO DIÊN LADINGPAGE XẤU QUÁ ĐƠN GIẢN"). Rebuild the homepage so that photographs lead and each screen holds one idea, without adding any claim the requirements do not support (REQ-014, REQ-017, REQ-018; no delivery times or fees promised).
+- **Scope:**
+  - **Six screens at 1440x900, each exactly one screen:** the hero (a full-bleed photograph under the header, the headline, a line with the live shop count, "Đặt giao hoa"); bouquets in stock now (live API, unchanged data); how delivery works (four steps, each a 4:5 photograph over its number, title and line); the shops (live list beside a photograph); ordering questions (beside a photograph); the footer as the last screen.
+  - **The close moved into the footer:** the closing statement, the main action and a photograph are the footer's first row on the homepage. The statement uses the design kit's word-highlight scroll moment (copied unchanged into `public/assets/moments/`): its words turn from half tone to full as it crosses the screen, colour only, still under reduced motion.
+  - **Page structure:** the homepage sections are direct children of `<main>` (the TASK-030 page stage is now `<main>` itself, so its transition is unchanged). On the homepage the header lies over the top of the hero. Splits share one line (column 7 of 12); section heads are parted by space instead of rules.
+  - **Copy:** unchanged facts. The hero line now says how many shops there are, from the live branch list. The delivery-steps section no longer carries a button; the main action sits in the menu, the hero and the close.
+  - **Readability:** body text on the homepage is `#57423e` (8.3:1 on the paper). The page gutter is `5vw` (was `4.4vw`) on every page. The logo mark is moved in by the corners of its turned square.
+  - **Phone:** two bouquets a row, so the four fit about one screen; the steps in two columns.
+  - **Photographs:** eight licensed stand-ins from Wikimedia Commons (six CC0, two CC BY 2.0), WebP in `public/images/landing/`. They are stand-ins until the shops' own photographs exist.
+  - **Credits:** the footer's expandable list of 12 photographer links is replaced by one line, "Ảnh: Unsplash, Pexels và Wikimedia Commons", linking to the new `public/credits.html` (author, source and licence of every photograph).
+  - **Not included:** the catalogue images from the live API (sizes and weight are catalogue data), the font set (TASK-033), the old `FloralHeroArtwork.tsx` (no longer used on the homepage; not deleted without approval).
+- **Dependencies:** TASK-026, TASK-033.
+- **Files affected:** `frontend/storefront/src/StorefrontApp.tsx`, `frontend/storefront/src/HomeLandingSections.tsx`, `frontend/storefront/src/HomeCollection.tsx`, `frontend/storefront/src/storefront.css`, `frontend/storefront/src/storefront-landing.css`, `frontend/storefront/src/storefront-footer.css`, `frontend/storefront/public/images/landing/*` (new), `frontend/storefront/public/assets/moments/*` (new, the kit's own files), `frontend/storefront/public/credits.html` (new), `frontend/tests/unit/storefront-landing.test.tsx`, `frontend/tests/unit/storefront-prerender.test.tsx`, `docs/ui-ux/storefront-screens-and-wireframes.md`.
+- **Acceptance criteria**
+  - [x] Every homepage screen holds one section and a photograph, at 1440, 1024, 820, 768 and 390 px. Evidence: the design kit's checker (`consistency.mjs`, all five widths) leaves two findings, both waived with reasons (the React root `div#root`; Vietnamese headings read as English); the finish gate (`gate.mjs`) → `GATE: PASS` on the production build served by `vite preview`.
+  - [x] Only confirmed facts in the copy. Evidence: `copy-lint.mjs dist/index.html --kind place` → 0 FAIL, 0 WARN; TEST-030 still checks that no delivery time, free delivery or guarantee is promised.
+  - [x] Body text reads at 7:1 or more; nothing runs past the screen at 320 px. Evidence: the checker's text-contrast and off-viewport checks pass.
+  - [x] Load: LCP 186 ms and layout shift 0.000 in `perf.mjs` (CPU Chrome, relative). Its remaining FAILs are the catalogue images from the live API (one sample file is 763 KB, shown much smaller) and the 9 font files from TASK-033.
+  - [x] `npm run typecheck` reports 0 errors; `NODE_OPTIONS=--no-experimental-webstorage npm test` → 46 passed; `npm run build` passes and the prerendered `index.html` holds the new headline.
+- **Test cases:** TEST-030 (updated: the main action is checked in the hero and the close, and the close is inside the footer), the prerender test (new headline), plus the visual and checker evidence above.

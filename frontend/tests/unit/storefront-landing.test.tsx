@@ -93,7 +93,9 @@ describe("TEST-030: storefront landing page", () => {
     expect(steps[1]).toHaveTextContent("cửa hàng FlowerChain gần nhất có đủ mọi món bạn chọn"); // REQ-014
     expect(steps[2]).toHaveTextContent("xác nhận tổng tiền trước khi đặt"); // live quote confirmation
     expect(steps[3]).toHaveTextContent("thanh toán bằng tiền mặt khi hoa được giao tới"); // REQ-018
-    expect(within(delivery).getByRole("link", { name: /Đặt giao hoa/ })).toHaveAttribute("href", "/order-delivery");
+    // TASK-035: the main action is in the nav, the hero and the close; the steps section explains, it carries no button.
+    const hero = screen.getByRole("heading", { level: 1 }).closest("section")!;
+    expect(within(hero).getByRole("link", { name: /Đặt giao hoa/ })).toHaveAttribute("href", "/order-delivery");
     // Delivery times and fees are not decided yet, so the page must not promise them
     // (same day, free delivery, within N hours, guarantee).
     expect(delivery.textContent).not.toMatch(/trong ngày|miễn phí|trong vòng \d+ giờ|cam kết|bảo đảm|đảm bảo/i);
@@ -161,7 +163,9 @@ describe("TEST-030: storefront landing page", () => {
     // No promises that are not decided: same day, free, within N hours, guarantee, refund, card.
     expect(faq.textContent).not.toMatch(/trong ngày|miễn phí|trong vòng \d+ giờ|cam kết|bảo đảm|đảm bảo|hoàn tiền|thẻ/i);
 
+    // TASK-035: the close is the first row of the footer, the page's last screen.
     const closing = screen.getByTestId("landing-closing");
+    expect(closing.closest("footer")).not.toBeNull();
     expect(within(closing).getByRole("heading", { level: 2 })).toHaveTextContent("Hoa từ cửa hàng của chúng tôi, trả tiền mặt tại nhà.");
     expect(within(closing).getByRole("link", { name: /Đặt giao hoa/ })).toHaveAttribute("href", "/order-delivery");
   });

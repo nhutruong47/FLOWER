@@ -2,6 +2,14 @@
 
 Newest entries first. Each entry gives the date, what was done (with task IDs), the evidence, and what's next.
 
+## 2026-12-04: Storefront homepage redesign (TASK-035 → IMPLEMENTED)
+
+- The owner said the landing page looked ugly and too simple. Branch `feat/TASK-035-storefront-landing-redesign` (worktree `.claude/worktrees/task-035`), committed and pushed on the owner's request.
+- The homepage is now six one-screen sections led by photographs: hero photograph, bouquets in stock, four delivery steps with photographs, the shops beside a photograph, questions beside a photograph, and the footer as the close (statement with the word-highlight moment, the main action, a photograph). The copy keeps the confirmed facts only.
+- Eight stand-in photographs from Wikimedia Commons (six CC0, two CC BY 2.0); the footer credits are one line linking to the new `credits.html`.
+- Evidence: typecheck 0 errors; 46 unit tests passed; build passed; design-kit checker at 1440, 1024, 820, 768 and 390 px with two waived findings; finish gate `GATE: PASS`; copy lint 0 FAIL; `perf.mjs` LCP 186 ms, layout shift 0.
+- Next: owner review of the homepage in the pull request; Frontend CI on the branch.
+
 ## 2026-12-02: Storefront checkout restructured as cart, account and delivery beside an order box (TASK-034)
 
 - The owner reported that the storefront "has the wrong structure". The bag and checkout listed every product of the shop as a bare quantity box, without photos.

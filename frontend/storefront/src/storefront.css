@@ -161,7 +161,7 @@
   --display-weight: 500;
   --tracking-display: -0.02em;
   --shop-paper-shadow: #2e1b1e21;
-  --shop-gutter: clamp(1rem, 4.4vw, 4.5rem);
+  --shop-gutter: clamp(1rem, 5vw, 4.5rem);
   --shop-width: 1440px;
   --shop-header-height: 72px;
 
@@ -187,6 +187,14 @@
   max-width: var(--shop-width);
   padding-inline: var(--shop-gutter);
   margin-inline: auto;
+}
+
+/* The same content box drawn by width and auto margins instead of padding (TASK-035), so the box's own edges are
+   the content's edges: the homepage sections, the header and the footer use it, one container for the page. */
+.shop-wrap.wrap {
+  width: calc(100% - 2 * var(--shop-gutter));
+  max-width: calc(var(--shop-width) - 2 * var(--shop-gutter));
+  padding-inline: 0;
 }
 
 .flower-shop :is(a, button, select, summary):focus-visible {
@@ -259,6 +267,9 @@
   gap: 1px;
   width: 20px;
   height: 20px;
+  /* The mark is a square turned 45 degrees: its corners reach 21% of its width past its box, so the box is
+     moved in by that much and the drawn mark starts on the page margin. */
+  margin-left: 4px;
   margin-right: 0.1rem;
   transform: rotate(45deg);
 }
@@ -413,46 +424,86 @@
   scroll-margin-top: var(--shop-header-height);
 }
 
+/* The place hero (TASK-035): one full-bleed photograph under the header with nothing on it, the words on the
+   ground below it (the headline on the left, the line and the main button from the split line). The hero is the
+   whole first screen: on the homepage the header lies over its top (see .flower-shop--home). The photograph is a
+   layer placed in the grid's first row, so it takes whatever height the words leave, at every width. */
 .shop-hero {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  box-sizing: border-box;
+  height: 100vh;
+  height: 100svh;
+  min-height: 34rem;
+  padding-top: var(--shop-header-height);
   background: var(--color-paper);
+}
+
+.flower-shop--home > .shop-header {
+  margin-bottom: calc(-1 * var(--shop-header-height));
+}
+
+.shop-hero-photo {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  /* Both lines named: an absolutely placed item's auto line would be the hero's edge, not the row's. */
+  grid-row: 1 / 2;
+  grid-column: 1 / -1;
+  display: block;
+  overflow: hidden;
+  background: var(--color-paper-2);
+}
+
+.shop-hero-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 40%;
+}
+
+/* The words sit above the photograph layer, in the grid's second row. */
+.shop-hero-wrap {
+  position: relative;
+  z-index: 1;
+  grid-row: 2;
+  padding-bottom: clamp(2.5rem, 7vh, 4.5rem);
 }
 
 .shop-hero-inner {
   display: grid;
-  grid-template-columns: minmax(0, 0.93fr) minmax(0, 1.07fr);
-  align-items: center;
-  gap: clamp(1.5rem, 4vw, 4.5rem);
-  min-height: calc(100svh - var(--shop-header-height));
-  padding-block: clamp(1.5rem, 4.5vh, 3rem);
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: start;
+  column-gap: 1.5rem;
+  padding-top: clamp(1.5rem, 4.5vh, 2.5rem);
 }
 
 .shop-hero-copy {
+  grid-column: 1 / span 6;
   min-width: 0;
-  padding-block: 1rem;
+}
+
+.shop-hero-side {
+  grid-column: 7 / -1;
+  min-width: 0;
 }
 
 .shop-hero-location {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  margin: 0 0 clamp(1.1rem, 2.8vw, 2.25rem);
+  margin: 0 0 clamp(0.75rem, 2vh, 1.25rem);
   color: var(--color-accent);
   font-size: 0.9rem;
   font-weight: 600;
 }
 
-.shop-hero-location::before {
-  width: 1.7rem;
-  border-top: 1px solid #a27a63;
-  content: "";
-}
-
 .shop-hero h1 {
-  margin-inline-start: -0.04em;
+  margin: 0;
   color: var(--color-ink);
-  font-size: clamp(3rem, 6.2vw, 6.25rem);
-  line-height: 1.02;
-  letter-spacing: -0.04em;
+  font-size: clamp(2.4rem, 3.9vw, 3.75rem);
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
 }
 
 /* Each line rises out of its own mask. The mask reaches 0.2em above and below the line box (and gives the
@@ -461,7 +512,7 @@
 .shop-hero-line {
   display: block;
   overflow: clip;
-  padding: 0.2em 0.08em 0.2em 0.04em;
+  padding: 0.2em 0.08em 0.2em 0;
   margin-block: -0.2em;
 }
 
@@ -475,8 +526,8 @@
 }
 
 .shop-hero-description {
-  max-width: 26rem;
-  margin: clamp(1.5rem, 3.2vw, 2.5rem) 0 0;
+  max-width: 30rem;
+  margin: 0;
   color: var(--color-muted);
   font-size: clamp(1rem, 1.25vw, 1.16rem);
   line-height: 1.6;
@@ -510,7 +561,7 @@
 }
 
 .shop-hero-actions a span {
-  font-size: 1.15rem;
+  font-size: 1em;
   line-height: 1;
   transition: transform var(--dur-short) var(--ease-out);
 }
@@ -545,6 +596,15 @@
 
   .shop-hero[data-enter] .shop-hero-description { animation-delay: 430ms; }
   .shop-hero[data-enter] .shop-hero-actions { animation-delay: 490ms; }
+
+  /* The photograph settles from 1.04 inside its frame; it is visible from the first paint. */
+  .shop-hero[data-enter] .shop-hero-photo img {
+    animation: shop-photo-settle 1100ms var(--ease-out) backwards;
+  }
+}
+
+@keyframes shop-photo-settle {
+  from { transform: scale(1.04); }
 }
 
 @keyframes shop-headline-entrance {
@@ -688,23 +748,16 @@
   }
 
   .shop-hero-inner {
-    grid-template-columns: minmax(0, 1fr);
-    align-content: center;
-    gap: 1.5rem;
-    padding-block: clamp(1.4rem, 5vw, 2rem);
-  }
-
-  .shop-hero-copy {
-    padding-block: 0;
+    gap: 0.9rem;
+    padding-top: 1.25rem;
   }
 
   .shop-hero h1 {
-    font-size: clamp(2.6rem, 11vw, 5rem);
+    font-size: clamp(2rem, 8.6vw, 2.6rem);
   }
 
   .shop-hero-description {
     max-width: 24rem;
-    margin-top: 1.15rem;
   }
 
   .shop-hero-actions {
@@ -718,15 +771,15 @@
   }
 }
 
-@media (max-width: 900px) and (min-width: 681px) and (min-height: 960px) {
+/* Tablet and phone: the headline, then the line and the button, under the photograph. */
+@media (max-width: 1023px) {
   .shop-hero-inner {
-    grid-template-columns: minmax(0, 1fr);
-    align-content: center;
-    gap: 2rem;
+    row-gap: 1rem;
   }
 
-  .shop-hero h1 {
-    font-size: clamp(3.5rem, 8.6vw, 4.75rem);
+  .shop-hero-copy,
+  .shop-hero-side {
+    grid-column: 1 / -1;
   }
 }
 

@@ -23,9 +23,8 @@ import {
   StateFeedbackBlock,
   StorefrontProductResponse,
 } from "@flowerchain/shared";
-import { FloralHeroArtwork } from "./FloralHeroArtwork";
 import { LiveCollectionSection, type OrderLinkRenderer } from "./HomeCollection";
-import { ClosingSection, DeliveryStepsSection, FlowerShopsSection, OrderQuestionsSection } from "./HomeLandingSections";
+import { ClosingCall, DeliveryStepsSection, FlowerShopsSection, HomeHeroPhoto, OrderQuestionsSection } from "./HomeLandingSections";
 import { useLiveBranches } from "./liveStorefront";
 import { useCustomerSession, useLiveCart } from "./liveCartAndAuth";
 import { LiveDeliveryOrder } from "./LiveDeliveryOrder";
@@ -399,6 +398,7 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
   const isPublicPage = getStorefrontSeo(pathname).path !== null;
   const links = demoMode ? demoStorefrontLinks : storefrontLinks;
   const homeShops = useLiveBranches(!demoMode && (route === "home" || route === "catalog" || route === "product-detail"));
+  const heroShopCount = demoMode ? DEMO_BRANCHES.length : homeShops.state.status === "ready" ? homeShops.state.data.length : 0;
   const liveCart = useLiveCart();
   const { session: customerSession, setSession: setCustomerSession } = useCustomerSession();
   const [liveBranchId, setLiveBranchId] = useState<string | null>(null);
@@ -684,10 +684,10 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
   }
 
   return (
-    <div className="flower-shop">
+    <div className={route === "home" ? "flower-shop flower-shop--home" : "flower-shop"}>
       <a className="shop-skip" href="#shop-content">Bỏ qua, tới nội dung chính</a>
       <header className="shop-header">
-        <div className="shop-wrap shop-header-inner">
+        <div className="shop-wrap wrap shop-header-inner">
           <StorefrontWordmark onClick={() => setRoute("home")} />
           <nav className="shop-desktop-nav" aria-label="Điều hướng chính">
             {links.slice(0, demoMode ? 3 : 5).map(([target, label]) => (
@@ -782,11 +782,17 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
         </div>
       </header>
 
-      <main id="shop-content" tabIndex={-1} className={route === "home" ? "shop-main" : "shop-main shop-wrap shop-inner-page"}>
-        {/* Remounted on each page change so the 3D entrance runs (TASK-030). The live order pages share one key so
-            the customer's sign-in and bag survive moving between them. */}
-        <div className="shop-page-stage" key={isLiveOrder ? "live-order" : pathname} data-direction={pageDirection}
-          data-testid="shop-page-stage">
+      {/* The page area is the stage: remounted on each page change so the 3D entrance runs (TASK-030). The live
+          order pages share one key so the customer's sign-in and bag survive moving between them. The homepage
+          sections are its direct children, one screen each (TASK-035). */}
+      <main
+        id="shop-content"
+        tabIndex={-1}
+        className={route === "home" ? "shop-main shop-page-stage" : "shop-main shop-wrap shop-inner-page shop-page-stage"}
+        key={isLiveOrder ? "live-order" : pathname}
+        data-direction={pageDirection}
+        data-testid="shop-page-stage"
+      >
         {isLiveOrder && (
           <LiveDeliveryOrder
             cart={liveCart}
@@ -817,52 +823,68 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
         {route === "home" && (
           <>
             <HomeHero>
-              <div className="shop-wrap shop-hero-inner">
-                <div className="shop-hero-copy">
-                  <p className="shop-hero-location">Thanh toán khi nhận hàng</p>
-                  <h1 id="shop-hero-title">
-                    <span className="shop-hero-line"><span>Hoa tươi</span></span>{" "}
-                    <span className="shop-hero-line"><em>cho mọi dịp.</em></span>
-                  </h1>
-                  <p className="shop-hero-description">Bó hoa và bình hoa theo mùa, cắm tại chính các cửa hàng của chúng tôi. Bạn đặt giao tận nơi và trả tiền mặt khi nhận hoa.</p>
-                  <div className="shop-hero-actions">
-                    <ShopLink path="/order-delivery" className="fc-btn fc-btn-primary" onFollow={() => setRoute("order-delivery")}>
-                      Đặt giao hoa <span aria-hidden="true">→</span>
-                    </ShopLink>
-                    <ShopLink path="/bouquets" className="shop-text-button" onFollow={() => setRoute("catalog")}>
-                      Xem các mẫu hoa <span aria-hidden="true">→</span>
-                    </ShopLink>
+              <HomeHeroPhoto />
+              <div className="shop-wrap wrap shop-hero-wrap">
+                <div className="hero-text shop-hero-inner">
+                  <div className="shop-hero-copy">
+                    <p className="shop-hero-location">Thanh toán khi nhận hàng</p>
+                    <h1 id="shop-hero-title">
+                      <span className="shop-hero-line"><span>Hoa tươi cắm tại cửa hàng,</span></span>{" "}
+                      <span className="shop-hero-line"><em>giao tận nơi.</em></span>
+                    </h1>
+                  </div>
+                  <div className="shop-hero-side">
+                    <p className="shop-hero-description">
+                      {/* The number of shops comes from the live branch list (or the demo list); "các" until it loads. */}
+                      Bó hoa theo mùa từ {heroShopCount ? `${heroShopCount} cửa hàng` : "các cửa hàng"} của chúng tôi, trả tiền mặt khi nhận.
+                    </p>
+                    <div className="shop-hero-actions">
+                      <ShopLink path="/order-delivery" className="fc-btn fc-btn-primary" onFollow={() => setRoute("order-delivery")}>
+                        Đặt giao hoa <span aria-hidden="true">→</span>
+                      </ShopLink>
+                      <ShopLink path="/bouquets" className="shop-text-button" onFollow={() => setRoute("catalog")}>
+                        Xem các mẫu hoa <span aria-hidden="true">→</span>
+                      </ShopLink>
+                    </div>
                   </div>
                 </div>
-                <FloralHeroArtwork />
               </div>
             </HomeHero>
 
             {demoMode ? (
-              <section className="shop-wrap shop-collection" aria-labelledby="shop-collection-title">
-                <div className="shop-section-head">
-                  <div>
-                    <h2 id="shop-collection-title">Bộ sưu tập <em>theo mùa</em></h2>
-                    <p>Chọn chi nhánh để xem giá và số hàng còn lại.</p>
+              <section className="shop-collection shop-screen" aria-labelledby="shop-collection-title">
+                <div className="shop-wrap wrap">
+                  <div className="shop-section-head">
+                    <div>
+                      <h2 id="shop-collection-title">Bộ sưu tập <em>theo mùa</em></h2>
+                      <p>Chọn chi nhánh để xem giá và số hàng còn lại.</p>
+                    </div>
+                    {branchSelector}
                   </div>
-                  {branchSelector}
+                  <div className="shop-product-grid">{renderProducts(allBranchProducts)}</div>
                 </div>
-                <div className="shop-product-grid">{renderProducts(allBranchProducts)}</div>
               </section>
             ) : (
               <LiveCollectionSection shops={homeShops} renderOrderLink={renderOrderLink} />
             )}
 
-            <DeliveryStepsSection
-              action={
-                <ShopLink path="/order-delivery" className="fc-btn fc-btn-primary" onFollow={() => setRoute("order-delivery")}>
-                  Đặt giao hoa <span aria-hidden="true">→</span>
+            <DeliveryStepsSection />
+            <FlowerShopsSection
+              branches={demoMode ? DEMO_BRANCHES : undefined}
+              source={demoMode ? undefined : homeShops}
+              renderPhotoLink={(photo) => (
+                <ShopLink path="/branches" className="shop-photo-link" aria-label="Xem tất cả cửa hàng" onFollow={() => setRoute("branches")}>
+                  {photo}
                 </ShopLink>
-              }
+              )}
             />
-            <FlowerShopsSection branches={demoMode ? DEMO_BRANCHES : undefined} source={demoMode ? undefined : homeShops} />
-            <OrderQuestionsSection />
-            <ClosingSection action={renderOrderLink({ className: "fc-btn fc-btn-primary", children: <>Đặt giao hoa <span aria-hidden="true">→</span></> })} />
+            <OrderQuestionsSection
+              renderPhotoLink={(photo) => (
+                <ShopLink path="/bouquets" className="shop-photo-link" aria-label="Xem các mẫu hoa" onFollow={() => setRoute("catalog")}>
+                  {photo}
+                </ShopLink>
+              )}
+            />
           </>
         )}
 
@@ -1780,38 +1802,37 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
             </div>
           </div>
         )}
-        </div>
       </main>
 
-      <footer className="shop-footer">
-        <div className="shop-wrap">
-          <div className="shop-footer-inner">
-            <div className="shop-footer-brand">
-              <StorefrontWordmark onClick={() => setRoute("home")} />
-              <p>Hoa theo mùa từ chính các cửa hàng của chúng tôi.</p>
+      {/* On the homepage the footer is the last screen: the close (statement, main action, photograph), then the links. */}
+      <footer className={route === "home" ? "shop-footer shop-footer--closing closing" : "shop-footer"}>
+        <div className="shop-wrap wrap">
+          {route === "home" && (
+            <ClosingCall action={renderOrderLink({ className: "fc-btn fc-btn-primary", children: <>Đặt giao hoa <span aria-hidden="true">→</span></> })} />
+          )}
+          <div className="shop-footer-rows">
+            <div className="shop-footer-inner">
+              <div className="shop-footer-brand">
+                <StorefrontWordmark onClick={() => setRoute("home")} />
+                <p>Hoa theo mùa từ chính các cửa hàng của chúng tôi.</p>
+              </div>
+              <nav className="shop-footer-links" aria-label="Liên kết cuối trang">
+                {links.map(([target, label]) => (
+                  <ShopLink key={target} path={pathForStorefrontRoute(target)} onFollow={() => setRoute(target)}>
+                    <span>{label}</span>
+                  </ShopLink>
+                ))}
+              </nav>
             </div>
-            <nav className="shop-footer-links" aria-label="Liên kết cuối trang">
-              {links.map(([target, label]) => (
-                <ShopLink key={target} path={pathForStorefrontRoute(target)} onFollow={() => setRoute(target)}>
-                  <span>{label}</span>
-                </ShopLink>
-              ))}
-            </nav>
-          </div>
-          <div className="shop-footer-meta">
-            <span className="shop-footer-currency">Giá tính bằng đồng Việt Nam (₫)</span>
-            <div className="shop-footer-utilities">
-              {!isLiveOrder && <StorefrontAdsPreferences publicPage={isPublicPage} />}
-              <details className="shop-footer-photography">
-                <summary>Ảnh minh họa</summary>
-                <div className="shop-photo-credits">
-                  <a href="https://www.pexels.com/photo/red-roses-in-a-vase-10781678/">Skyler Ewing</a>
-                  <a href="https://unsplash.com/photos/a-bouquet-of-red-roses-with-green-leaves-2-1f9wyjES0">Aleyna Çatak</a>
-                  <a href="https://unsplash.com/photos/white-lilies-in-glass-bottle-PKwAVpF2C6c">nilufar nattaq</a>
-                  <a href="https://unsplash.com/photos/a-bouquet-of-blue-hydrangeas-in-a-green-vase-sYzGJbdr7Ow">Aurora Song</a>
-                  <a href="https://unsplash.com/photos/a-white-flower-in-a-white-vase-on-a-wooden-table-mpwgDSvM1Xs">Yuliia Dementsova</a>
-                </div>
-              </details>
+            <div className="shop-footer-meta">
+              <span className="shop-footer-currency">Giá tính bằng đồng Việt Nam (₫)</span>
+              <div className="shop-footer-utilities">
+                {!isLiveOrder && <StorefrontAdsPreferences publicPage={isPublicPage} />}
+                {/* One credits line (TASK-035): each photograph's author, source and licence are on public/credits.html. */}
+                <a className="shop-footer-credits" href={`${import.meta.env.BASE_URL}credits.html`}>
+                  Ảnh: Unsplash, Pexels và Wikimedia Commons
+                </a>
+              </div>
             </div>
           </div>
         </div>

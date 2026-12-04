@@ -1,7 +1,7 @@
 # Customer E-Commerce Storefront — Page Specifications & Wireframes (`frontend/storefront`)
 
 - **Status:** PROPOSED (awaiting owner approval at Phase 6 gate before P08)
-- **Last updated:** 2026-12-02
+- **Last updated:** 2026-12-04
 - **Owner:** frontend-developer (`hallmark` & `design-taste-frontend` skills) · **Task:** TASK-013 (Phase 6 — P07 UI/UX Design)
 - **Sources:** P04 `functional-requirements.md` (`FR-002`, `FR-009`, `FR-010`, `FR-013`, `FR-014`, `FR-021`, `FR-024`, `FR-025`, `FR-030`..`033`), P06 `docs/api/openapi.yaml`, `design-system-and-components.md`.
 
@@ -41,6 +41,13 @@
     - cards, links and buttons respond to hover and press;
     - the closing statement's words light up from muted to ink as it scrolls into view;
     - nothing else moves on scroll, and reduced motion stills everything.
+- **As built, redesign (2026-12-04, TASK-035):**
+  - Six screens, each exactly one screen at 1440x900: hero, bouquets in stock, how delivery works, the shops, ordering questions, and the footer.
+  - Hero: a full-bleed photograph under the header with nothing on it; under it the headline on the left and, from the split line, the line (with the live shop count) and "Đặt giao hoa".
+  - How delivery works: the same four steps, each a photograph over its number, title and line. It no longer carries a button.
+  - The shops and the questions each stand beside a photograph that links to the shops page or the catalogue.
+  - The closing statement, "Đặt giao hoa" and a photograph are the footer's first row; the statement's words light up as it crosses the screen (the design kit's word-highlight, colour only).
+  - The photograph credits are one footer line linking to `credits.html`.
 
 #### Wireframe — Storefront Homepage (`/`)
 ```text

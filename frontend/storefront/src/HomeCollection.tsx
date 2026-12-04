@@ -64,22 +64,24 @@ export function LiveCollectionSection({ shops, renderOrderLink }: { shops: LiveB
   }
 
   return (
-    <section className="shop-wrap shop-collection" aria-labelledby="shop-collection-title" aria-busy={loading} data-testid="landing-collection">
-      <div className="shop-section-head">
-        <div>
-          <h2 id="shop-collection-title">Hoa <em>đang có sẵn</em></h2>
-          <p>Giá và số hàng thực tế tại chi nhánh bạn chọn. Khi báo giá giao hàng, đơn có thể do một chi nhánh khác xử lý.</p>
-        </div>
-        {branches.length > 0 && (
-          <div className="shop-branch-select">
-            <label htmlFor="home-browsing-shop">Chi nhánh đang xem</label>
-            <select id="home-browsing-shop" data-testid="home-shop-select" value={branch?.id ?? ""} onChange={(event) => setChosenId(event.target.value)}>
-              {branches.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select>
+    <section className="shop-collection shop-screen" aria-labelledby="shop-collection-title" aria-busy={loading} data-testid="landing-collection">
+      <div className="shop-wrap wrap">
+        <div className="shop-section-head">
+          <div>
+            <h2 id="shop-collection-title">Hoa <em>đang có sẵn</em></h2>
+            <p>Giá và số hàng thực tế tại chi nhánh bạn chọn. Khi báo giá giao hàng, đơn có thể do một chi nhánh khác xử lý.</p>
           </div>
-        )}
+          {branches.length > 0 && (
+            <div className="shop-branch-select">
+              <label htmlFor="home-browsing-shop">Chi nhánh đang xem</label>
+              <select id="home-browsing-shop" data-testid="home-shop-select" value={branch?.id ?? ""} onChange={(event) => setChosenId(event.target.value)}>
+                {branches.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </div>
+          )}
+        </div>
+        {body}
       </div>
-      {body}
     </section>
   );
 }
@@ -88,19 +90,20 @@ function LiveProductCard({ product, renderOrderLink }: { product: StorefrontProd
   return (
     <li className="shop-product shop-product--live" data-testid="live-product">
       <div className="shop-product-photo">
-        {product.imageUrl && <img src={product.imageUrl} alt="" loading="lazy" decoding="async" />}
+        {/* width and height only reserve the 4:5 frame (the photo covers it), so the card never shifts as it loads. */}
+        {product.imageUrl && <img src={product.imageUrl} alt="" width={800} height={1000} loading="lazy" decoding="async" />}
       </div>
       <div className="shop-product-info">
         {/* The name is the card's one link; its area covers the whole card. */}
         <h3 className="shop-product-title">
           {renderOrderLink({ label: `Đặt ${product.name}`, children: product.name })}
         </h3>
-        {product.description && <p className="shop-product-description">{product.description}</p>}
-        <span className="shop-product-stock" data-available={product.inStock}>
-          {product.inStock ? `Còn ${product.availableStock}` : "Hết hàng tại chi nhánh này"}
-        </span>
+        {/* Name, price and stock only (TASK-035): the bouquet's description is on the catalogue page. */}
         <div className="shop-product-purchase">
           <span className="shop-product-price tabular-nums">{formatVnd(product.unitPrice)}</span>
+          <span className="shop-product-stock" data-available={product.inStock}>
+            {product.inStock ? `Còn ${product.availableStock}` : "Hết hàng tại chi nhánh này"}
+          </span>
         </div>
       </div>
     </li>
