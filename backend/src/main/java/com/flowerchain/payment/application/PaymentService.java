@@ -70,7 +70,7 @@ public class PaymentService implements PaymentApi {
         this.eventPublisher = eventPublisher;
         this.clock = clock;
         this.transactionOperations = transactionOperations;
-        this.webhookSecret = webhookSecret;
+        this.webhookSecret = WebhookSecretPolicy.requireUsable(webhookSecret);
     }
 
     public record WebhookPayloadJson(

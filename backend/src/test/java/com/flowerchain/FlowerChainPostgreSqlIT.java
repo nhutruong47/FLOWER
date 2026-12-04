@@ -55,7 +55,8 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-@SpringBootTest
+// The backend has no default webhook secret (BUG-022); this one exists only in the test.
+@SpringBootTest(properties = "flowerchain.payment.webhook-secret=integration-test-webhook-secret-0123456789abcdef")
 @AutoConfigureMockMvc
 @Testcontainers(disabledWithoutDocker = true)
 class FlowerChainPostgreSqlIT {

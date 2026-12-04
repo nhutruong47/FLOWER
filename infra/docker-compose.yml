@@ -28,7 +28,8 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-flowerchain}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-flowerchain}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
-      FLOWERCHAIN_PAYMENT_WEBHOOK_SECRET: ${FLOWERCHAIN_PAYMENT_WEBHOOK_SECRET:-dev-only-placeholder-webhook-secret-change-in-env}
+      # Required, no default (BUG-022): a random value of at least 32 bytes.
+      FLOWERCHAIN_PAYMENT_WEBHOOK_SECRET: ${FLOWERCHAIN_PAYMENT_WEBHOOK_SECRET:?Set FLOWERCHAIN_PAYMENT_WEBHOOK_SECRET to a random value of at least 32 bytes}
     ports:
       - "8080:8080"
 

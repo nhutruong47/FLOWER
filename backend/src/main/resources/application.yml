@@ -38,4 +38,6 @@ flowerchain:
   security:
     cors-allowed-origins: ${FLOWERCHAIN_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:5174}
   payment:
-    webhook-secret: ${FLOWERCHAIN_PAYMENT_WEBHOOK_SECRET:dev-only-placeholder-webhook-secret-change-in-env}
+    # No default (BUG-022): the backend refuses to start unless the environment gives a random secret of at least
+    # 32 bytes (WebhookSecretPolicy).
+    webhook-secret: ${FLOWERCHAIN_PAYMENT_WEBHOOK_SECRET:}

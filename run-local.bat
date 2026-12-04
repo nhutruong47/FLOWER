@@ -50,6 +50,10 @@ set "SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/%FC_DB%"
 if not defined SPRING_DATASOURCE_USERNAME set "SPRING_DATASOURCE_USERNAME=flowerchain"
 set "SERVER_PORT=%FC_BACKEND_PORT%"
 set "FLOWERCHAIN_API_PROXY_TARGET=http://localhost:%FC_BACKEND_PORT%"
+rem The backend has no default payment webhook secret (BUG-022). Without one in the user environment, this run
+rem gets a random secret of 64 hex characters that is never shown, so no published value can sign a webhook here.
+if not defined FLOWERCHAIN_PAYMENT_WEBHOOK_SECRET call :webhook_secret
+if not defined FLOWERCHAIN_PAYMENT_WEBHOOK_SECRET (echo LOI: khong tao duoc khoa webhook ngau nhien. & goto :fail)
 
 if not exist "frontend\node_modules" (
   echo [3/7] Cai thu vien giao dien lan dau, can Internet, mat vai phut...
@@ -94,6 +98,10 @@ endlocal
 exit /b 0
 
 rem ---------------------------------------------------------------- helpers
+:webhook_secret
+for /f "delims=" %%s in ('powershell -NoProfile -Command "[guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')"') do set "FLOWERCHAIN_PAYMENT_WEBHOOK_SECRET=%%s"
+exit /b 0
+
 :port_busy
 netstat -ano | findstr /r /c:":%~1 .*LISTENING" >nul
 exit /b %errorlevel%

@@ -187,7 +187,7 @@ class FlowerChainBaselineRulesUnitTest {
                 publisher,
                 FIXED_CLOCK,
                 TransactionOperations.withoutTransaction(),
-                "test-webhook-secret-key");
+                "test-webhook-secret-key-for-unit-tests-only");
 
         String rawPayload = """
                 {
@@ -247,7 +247,7 @@ class FlowerChainBaselineRulesUnitTest {
                 publisher,
                 FIXED_CLOCK,
                 TransactionOperations.withoutTransaction(),
-                "test-webhook-secret-key");
+                "test-webhook-secret-key-for-unit-tests-only");
 
         UUID orderId = UUID.randomUUID();
         String rawPayload = """
@@ -315,7 +315,7 @@ class FlowerChainBaselineRulesUnitTest {
                 mock(ApplicationEventPublisher.class),
                 FIXED_CLOCK,
                 TransactionOperations.withoutTransaction(),
-                "test-webhook-secret-key");
+                "test-webhook-secret-key-for-unit-tests-only");
 
         UUID orderId = UUID.randomUUID();
         when(orderApi.lockOrderForPaymentOrThrow(orderId))
@@ -375,7 +375,7 @@ class FlowerChainBaselineRulesUnitTest {
                 publisher,
                 FIXED_CLOCK,
                 TransactionOperations.withoutTransaction(),
-                "test-webhook-secret-key");
+                "test-webhook-secret-key-for-unit-tests-only");
 
         UUID orderId = UUID.randomUUID();
         when(orderApi.lockOrderForPaymentOrThrow(orderId))
@@ -417,7 +417,7 @@ class FlowerChainBaselineRulesUnitTest {
                 publisher,
                 FIXED_CLOCK,
                 TransactionOperations.withoutTransaction(),
-                "test-webhook-secret-key");
+                "test-webhook-secret-key-for-unit-tests-only");
 
         UUID orderId = UUID.randomUUID();
         UUID existingPaymentId = UUID.randomUUID();
