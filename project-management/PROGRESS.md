@@ -2,6 +2,29 @@
 
 Newest entries first. Each entry gives the date, what was done (with task IDs), the evidence, and what's next.
 
+## 2026-12-04: BUG-028 and BUG-031 fixed, BUG-011 review follow-up, homepage redesign pushed
+
+- `TASK-035` (homepage redesign, entry below): committed and pushed on the owner's request (answer "a") as `349ffab` on `feat/TASK-035-storefront-landing-redesign`. Backend CI `47268995282` and Frontend CI `47268995252` passed.
+- `BUG-028` (owner answer "2a", `DEC-031`): Spring Boot 3.4.13 on `fix/BUG-028-spring-boot-upgrade` (`2acc130`, `297f58c`).
+  - Passwords over 72 bytes get `400 PASSWORD_TOO_LONG` at registration and staff creation, and an ordinary failed login at sign-in.
+  - Evidence: `TEST-041`; 54 backend and 47 frontend tests passed; CI passed.
+  - security-reviewer: APPROVE WITH FOLLOW-UPS. The three LOW points were fixed in `297f58c`. The MEDIUM point became `BUG-032` (the 3.4 line no longer gets free updates), which needs the owner's decision.
+- `BUG-031` (owner answer "4a", `B27` d: refuse) on `fix/BUG-031-bidi-control-characters` (`6f96280`, `b73ebba`), stacked on `fix/BUG-016-021-input-validation`.
+  - Evidence: `TEST-042`; 122 backend and 49 frontend tests passed; CI passed.
+  - security-reviewer: APPROVE WITH FOLLOW-UPS. Done in `b73ebba`: every text field is checked, a reflection test finds the request bodies, and the characters are escapes in the source with a check against raw ones.
+- `BUG-011`: security-reviewer APPROVE WITH FOLLOW-UPS. The LOW point (a weak integration case) was fixed in `d474dc4`; Backend CI `47288892797` passed. The INFO points are recorded in the bug.
+- Owner answer "3a": the QA account with a password over 72 bytes was deleted from `flowerchain_dev` (2026-12-02); 17 QA customers remain.
+- Merge check with `git merge-tree`: the conflicts and the merge order are in `CURRENT_STATE.md`, Next step 3.
+- Next: the owner opens and merges the pull requests and decides `BUG-032`; review of the homepage (`TASK-035`).
+
+## 2026-12-04: Storefront homepage redesign (TASK-035 → IMPLEMENTED)
+
+- The owner said the landing page looked ugly and too simple. Branch `feat/TASK-035-storefront-landing-redesign` (worktree `.claude/worktrees/task-035`), committed and pushed on the owner's request.
+- The homepage is now six one-screen sections led by photographs: hero photograph, bouquets in stock, four delivery steps with photographs, the shops beside a photograph, questions beside a photograph, and the footer as the close (statement with the word-highlight moment, the main action, a photograph). The copy keeps the confirmed facts only.
+- Eight stand-in photographs from Wikimedia Commons (six CC0, two CC BY 2.0); the footer credits are one line linking to the new `credits.html`.
+- Evidence: typecheck 0 errors; 46 unit tests passed; build passed; design-kit checker at 1440, 1024, 820, 768 and 390 px with two waived findings; finish gate `GATE: PASS`; copy lint 0 FAIL; `perf.mjs` LCP 186 ms, layout shift 0.
+- Next: owner review of the homepage in the pull request; Frontend CI on the branch.
+
 ## 2026-12-02: Storefront checkout restructured as cart, account and delivery beside an order box (TASK-034)
 
 - The owner reported that the storefront "has the wrong structure". The bag and checkout listed every product of the shop as a bare quantity box, without photos.

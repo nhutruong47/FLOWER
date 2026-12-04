@@ -1,6 +1,6 @@
 # Current state
 
-- **Last updated:** 2026-12-02
+- **Last updated:** 2026-12-04
 - **Read this first** at the start of every session, then follow the `project-orchestration` skill.
 
 ## Where we are
@@ -23,9 +23,17 @@
 
 1. Done: the five branches (`fix/BUG-004-backend-ci`, `chore/TASK-022-boundary-tests`, `fix/BUG-005-stock-overflow`, `fix/TASK-023-postgresql-scenarios`, `feat/TASK-026-storefront-landing`) were merged into `main` in that order (`4635fb0`, 2026-12-02). Another session merged them locally, without pull requests, and pushed. `main` CI passed: Frontend run `46830178322`, Backend run `46830178384` (47 unit, 22 integration, 0 skipped).
    Still open:
-   - The owner reviews the landing page (TASK-026).
+   - The owner reviews the redesigned homepage (TASK-035, branch `feat/TASK-035-storefront-landing-redesign`, pushed for a pull request), which replaces the TASK-026 layout.
    - The owner decides whether the storefront cards keep TASK-030's 3D tilt and flip-in, or TASK-026's flat lift.
    - `B24` (the SEO text).
 2. Then finish `TASK-018` and `TASK-019`: their PostgreSQL tests (`TEST-022`, `TEST-023`, `TEST-025`) passed on the fix branch. Do not run the new sequence migration while older application instances are still writing documents.
-3. Input-data fixes waiting for the owner to open and merge the pull requests: `fix/BUG-014-015-order-input-guards` (MEDIUM, security review APPROVE) and `fix/BUG-016-021-input-validation` (LOW, plus `BUG-027` MEDIUM; security review APPROVE WITH FOLLOW-UPS, follow-ups done in `a487cbd`). CI passed on both. `BUG-010` (`fix/BUG-010-home-shop-reset`) is also waiting. Open from the two reviews: `BUG-022` and `BUG-028` (MEDIUM; `BUG-028` needs the owner to approve a Spring Boot upgrade), `BUG-023` to `BUG-026` and `BUG-029` to `BUG-031` (LOW).
+3. Fixes waiting for the owner to open and merge the pull requests. CI passed on each; the security review result is given where one was needed:
+   - `fix/BUG-010-home-shop-reset` (LOW; storefront display only, no review needed).
+   - `fix/BUG-011-cod-only-checkout` (HIGH; APPROVE WITH FOLLOW-UPS, done in `d474dc4`).
+   - `fix/BUG-014-015-order-input-guards` (MEDIUM; APPROVE).
+   - `fix/BUG-016-021-input-validation` (LOW, plus `BUG-027` MEDIUM; APPROVE WITH FOLLOW-UPS, done).
+   - `fix/BUG-028-spring-boot-upgrade` (MEDIUM, `DEC-031`; APPROVE WITH FOLLOW-UPS, done in `297f58c`).
+   - `fix/BUG-031-bidi-control-characters` (LOW; stacked on the BUG-016 branch, so merge that one first; APPROVE WITH FOLLOW-UPS, done in `b73ebba`).
+   - Merge conflicts (`git merge-tree`, 2026-12-04), to resolve on the second branch of each pair after the first is merged: BUG-016 (and BUG-031) with BUG-011 and BUG-014, in the errors table of `docs/api/errors-auth-and-examples.md` only; BUG-016 (and BUG-031) with BUG-028, in `CustomerService.register` (two neighbouring lines); TASK-035 with BUG-010, in three storefront files. Every other pair merges cleanly.
+   - Open from the reviews: `BUG-022` (MEDIUM), `BUG-032` (MEDIUM: needs the owner's decision on the Spring Boot line), `BUG-023` to `BUG-026`, `BUG-029` and `BUG-030` (LOW).
 4. Test strategy A12 (how audit rows are kept immutable, needs a DEC) and A13 (tests for `BUG-007`, `BUG-008`); A11 rollback test (`BUG-005` is merged); review TASK-020, TASK-022 and TASK-024.
