@@ -99,7 +99,7 @@ exit /b 0
 
 rem ---------------------------------------------------------------- helpers
 :webhook_secret
-for /f "delims=" %%s in ('powershell -NoProfile -Command "[guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')"') do set "FLOWERCHAIN_PAYMENT_WEBHOOK_SECRET=%%s"
+for /f "delims=" %%s in ('powershell -NoProfile -Command "$b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); -join $b.ForEach({ $_.ToString('x2') })"') do set "FLOWERCHAIN_PAYMENT_WEBHOOK_SECRET=%%s"
 exit /b 0
 
 :port_busy

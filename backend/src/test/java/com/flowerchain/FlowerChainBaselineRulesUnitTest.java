@@ -79,6 +79,9 @@ import org.springframework.transaction.support.TransactionOperations;
 
 class FlowerChainBaselineRulesUnitTest {
 
+    // Made at run time: the backend has no default webhook secret, and none is written here (BUG-022).
+    private static final String WEBHOOK_SECRET = TestSecrets.randomWebhookSecret();
+
     private static final Clock FIXED_CLOCK =
             Clock.fixed(Instant.parse("2026-11-24T09:00:00Z"), ZoneOffset.UTC);
 
@@ -187,7 +190,7 @@ class FlowerChainBaselineRulesUnitTest {
                 publisher,
                 FIXED_CLOCK,
                 TransactionOperations.withoutTransaction(),
-                "test-webhook-secret-key-for-unit-tests-only");
+                WEBHOOK_SECRET);
 
         String rawPayload = """
                 {
@@ -247,7 +250,7 @@ class FlowerChainBaselineRulesUnitTest {
                 publisher,
                 FIXED_CLOCK,
                 TransactionOperations.withoutTransaction(),
-                "test-webhook-secret-key-for-unit-tests-only");
+                WEBHOOK_SECRET);
 
         UUID orderId = UUID.randomUUID();
         String rawPayload = """
@@ -315,7 +318,7 @@ class FlowerChainBaselineRulesUnitTest {
                 mock(ApplicationEventPublisher.class),
                 FIXED_CLOCK,
                 TransactionOperations.withoutTransaction(),
-                "test-webhook-secret-key-for-unit-tests-only");
+                WEBHOOK_SECRET);
 
         UUID orderId = UUID.randomUUID();
         when(orderApi.lockOrderForPaymentOrThrow(orderId))
@@ -375,7 +378,7 @@ class FlowerChainBaselineRulesUnitTest {
                 publisher,
                 FIXED_CLOCK,
                 TransactionOperations.withoutTransaction(),
-                "test-webhook-secret-key-for-unit-tests-only");
+                WEBHOOK_SECRET);
 
         UUID orderId = UUID.randomUUID();
         when(orderApi.lockOrderForPaymentOrThrow(orderId))
@@ -417,7 +420,7 @@ class FlowerChainBaselineRulesUnitTest {
                 publisher,
                 FIXED_CLOCK,
                 TransactionOperations.withoutTransaction(),
-                "test-webhook-secret-key-for-unit-tests-only");
+                WEBHOOK_SECRET);
 
         UUID orderId = UUID.randomUUID();
         UUID existingPaymentId = UUID.randomUUID();

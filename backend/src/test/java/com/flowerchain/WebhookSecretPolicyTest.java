@@ -13,6 +13,7 @@ import com.flowerchain.payment.internal.PaymentRefundRepository;
 import com.flowerchain.payment.internal.PaymentRepository;
 import com.flowerchain.payment.internal.PaymentWebhookEventRepository;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -53,20 +54,37 @@ class WebhookSecretPolicyTest {
         assertThatThrownBy(() -> WebhookSecretPolicy.requireUsable(null)).isInstanceOf(IllegalStateException.class);
     }
 
+    /** The accepted secrets are made at run time: one written here would be a published value. */
     @Test
     void test044_aRandomSecretOf32BytesOrMoreIsAccepted() {
-        String exactly32 = "0123456789abcdef0123456789abcdef";
+        String exactly32 = TestSecrets.randomHex(16);
+        assertThat(exactly32).hasSize(32);
         assertThat(WebhookSecretPolicy.requireUsable(exactly32)).isEqualTo(exactly32);
         // 11 three-byte Vietnamese letters are 33 bytes although only 11 characters.
-        assertThat(WebhookSecretPolicy.requireUsable("ồ".repeat(11))).isEqualTo("ồ".repeat(11));
+        String vietnamese = TestSecrets.randomVietnameseLetters(11);
+        assertThat(vietnamese.getBytes(StandardCharsets.UTF_8)).hasSize(33);
+        assertThat(WebhookSecretPolicy.requireUsable(vietnamese)).isEqualTo(vietnamese);
+        String runLocalShape = TestSecrets.randomWebhookSecret();
+        assertThat(WebhookSecretPolicy.requireUsable(runLocalShape)).isEqualTo(runLocalShape);
+    }
+
+    /** Spaces at either end would count toward the 32 bytes and become part of the key, so they are refused. */
+    @Test
+    void test044_aSecretWithWhitespaceAroundItIsRefused() {
+        String secret = TestSecrets.randomWebhookSecret();
+        for (String padded : new String[] {" " + secret, secret + " ", "\t" + secret, secret + "\n"}) {
+            assertThatThrownBy(() -> WebhookSecretPolicy.requireUsable(padded))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("whitespace")
+                    .satisfies(e -> assertThat(e.getMessage()).doesNotContain(secret));
+        }
     }
 
     @Test
     void test044_thePaymentServiceCannotBeCreatedWithThePublishedPlaceholder() {
         assertThatThrownBy(() -> paymentService(PLACEHOLDER)).isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> paymentService("")).isInstanceOf(IllegalStateException.class);
-        String secret = "unit-test-webhook-secret-0123456789abcdef";
-        PaymentService service = paymentService(secret);
+        PaymentService service = paymentService(TestSecrets.randomWebhookSecret());
         assertThat(service.computeHmacSignature("{}")).startsWith("sha256=");
     }
 

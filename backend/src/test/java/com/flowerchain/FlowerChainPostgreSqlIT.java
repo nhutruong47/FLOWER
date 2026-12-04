@@ -49,14 +49,15 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-// The backend has no default webhook secret (BUG-022); this one exists only in the test.
-@SpringBootTest(properties = "flowerchain.payment.webhook-secret=integration-test-webhook-secret-0123456789abcdef")
+@SpringBootTest
 @AutoConfigureMockMvc
 @Testcontainers(disabledWithoutDocker = true)
 class FlowerChainPostgreSqlIT {
@@ -64,6 +65,14 @@ class FlowerChainPostgreSqlIT {
     @Container
     @ServiceConnection
     static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine");
+
+    // The backend has no default webhook secret (BUG-022). Each run makes its own, so none is written here.
+    private static final String WEBHOOK_SECRET = TestSecrets.randomWebhookSecret();
+
+    @DynamicPropertySource
+    static void webhookSecret(DynamicPropertyRegistry registry) {
+        registry.add("flowerchain.payment.webhook-secret", () -> WEBHOOK_SECRET);
+    }
 
     @Autowired
     private MockMvc mockMvc;

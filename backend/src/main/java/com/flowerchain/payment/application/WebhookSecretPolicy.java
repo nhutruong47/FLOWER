@@ -27,7 +27,11 @@ public final class WebhookSecretPolicy {
             throw new IllegalStateException("FLOWERCHAIN_PAYMENT_WEBHOOK_SECRET is not set. Set it to a random value of"
                     + " at least " + MIN_BYTES + " bytes; the backend has no default (BUG-022).");
         }
-        if (PUBLISHED.contains(secret.strip())) {
+        if (!secret.equals(secret.strip())) {
+            throw new IllegalStateException("FLOWERCHAIN_PAYMENT_WEBHOOK_SECRET starts or ends with whitespace. Set it"
+                    + " to a random value of at least " + MIN_BYTES + " bytes with nothing around it (BUG-022).");
+        }
+        if (PUBLISHED.contains(secret)) {
             throw new IllegalStateException("FLOWERCHAIN_PAYMENT_WEBHOOK_SECRET holds a value published in the"
                     + " repository. Set it to a random value of at least " + MIN_BYTES + " bytes (BUG-022).");
         }
