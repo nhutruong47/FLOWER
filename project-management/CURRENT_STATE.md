@@ -35,5 +35,9 @@
    - `fix/BUG-028-spring-boot-upgrade` (MEDIUM, `DEC-031`; APPROVE WITH FOLLOW-UPS, done in `297f58c`).
    - `fix/BUG-031-bidi-control-characters` (LOW; stacked on the BUG-016 branch, so merge that one first; APPROVE WITH FOLLOW-UPS, done in `b73ebba`).
    - Merge conflicts (`git merge-tree`, 2026-12-04), to resolve on the second branch of each pair after the first is merged: BUG-016 (and BUG-031) with BUG-011 and BUG-014, in the errors table of `docs/api/errors-auth-and-examples.md` only; BUG-016 (and BUG-031) with BUG-028, in `CustomerService.register` (two neighbouring lines); TASK-035 with BUG-010, in three storefront files. Every other pair merges cleanly.
-   - Open from the reviews: `BUG-022` (MEDIUM), `BUG-032` (MEDIUM: needs the owner's decision on the Spring Boot line), `BUG-023` to `BUG-026`, `BUG-029` and `BUG-030` (LOW).
+   - `fix/BUG-022-webhook-secret` (MEDIUM; APPROVE WITH FOLLOW-UPS, done in `2297bf1`). After it, a backend started by hand needs `FLOWERCHAIN_PAYMENT_WEBHOOK_SECRET`; `run-local.bat` makes one.
+   - `fix/BUG-012-013-026-review-follow-ups` (HIGH; APPROVE WITH FOLLOW-UPS, done in `eec9ea7`). Made from `main` at `e26cec5`; merges cleanly with `main` at `3f4bf8f`.
+   - `fix/BUG-023-025-number-bounds` (`e5b0314`): overlaps `20b30c6` on `main`; keep or drop is the owner's decision.
+   - Open: `BUG-032` (MEDIUM: needs the owner's decision on the Spring Boot line), `BUG-030`, `BUG-033`, `BUG-034`, `BUG-035` (LOW). `BUG-023` to `BUG-025` and `BUG-029` are fixed on `main` (`20b30c6`) but have no tests yet.
+   - Since 2026-12-04 another session pushes code straight to `main` without pull requests or reviews (`5110031`, `20b30c6`, `91985e6`, `519112a`). `5110031` conflicts with `TASK-035` in `storefront.css` and adds a homepage section; the owner decides which homepage to keep.
 4. Test strategy A12 (how audit rows are kept immutable, needs a DEC) and A13 (tests for `BUG-007`, `BUG-008`); A11 rollback test (`BUG-005` is merged); review TASK-020, TASK-022 and TASK-024.

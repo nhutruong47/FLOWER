@@ -18,8 +18,8 @@
 | BUG-009 | Every prerendered storefront page contained the homepage | MEDIUM | Claude, TASK-026 (2026-12-02) | `FR-009`, `NFR-002`, TASK-026 | CLOSED |
 | BUG-010 | Coming back to the homepage resets the chosen shop and reloads the bouquets | LOW | Claude, monitoring TASK-030 on main (2026-12-02) | TASK-026, TASK-030, `NFR-013` | VERIFYING |
 | BUG-011 | The order API accepts online-payment orders although checkout is cash on delivery only | HIGH | security-reviewer, review of `2bdefa5` (2026-12-02) | `DEC-026`, `REQ-018`, `REQ-010` | VERIFYING |
-| BUG-012 | A customer cancel and a payment webhook can overwrite each other's order update | HIGH | security-reviewer, review of `2bdefa5` (2026-12-02) | `REQ-010`, `REQ-005`, `FR-026` | FIXING |
-| BUG-013 | A webhook is not checked against the recorded payment's order, amount and currency | MEDIUM | security-reviewer, review of `2bdefa5` (2026-12-02) | `REQ-009`, `REQ-010`, `FR-026` | FIXING |
+| BUG-012 | A customer cancel and a payment webhook can overwrite each other's order update | HIGH | security-reviewer, review of `2bdefa5` (2026-12-02) | `REQ-010`, `REQ-005`, `FR-026` | VERIFYING |
+| BUG-013 | A webhook is not checked against the recorded payment's order, amount and currency | MEDIUM | security-reviewer, review of `2bdefa5` (2026-12-02) | `REQ-009`, `REQ-010`, `FR-026` | VERIFYING |
 | BUG-014 | An order total written in exponent form ties up the server for seconds, or fails with 500 | MEDIUM | Claude, input-data test run (2026-12-02) | `FR-021`, `NFR-001`, `NFR-003`, `NFR-008` | VERIFYING |
 | BUG-015 | Two lines of the same bouquet with very large quantities add up to a negative quantity and a negative quote | MEDIUM | Claude, input-data test run (2026-12-02) | `REQ-007`, `FR-015`, `FR-021`, `NFR-009` | VERIFYING |
 | BUG-016 | Registering with an email longer than 255 characters fails with 500 instead of 400 | LOW | Claude, input-data test run (2026-12-02) | `FR-002`, `NFR-008` | VERIFYING |
@@ -32,7 +32,7 @@
 | BUG-023 | A webhook amount in exponent form is parsed in full, and three decimals are accepted | LOW | security-reviewer, review of the BUG-014/015 fix (2026-12-02) | `REQ-009`, `FR-026`, `NFR-008` | VERIFYING |
 | BUG-024 | A product price or refund amount with more than 17 digits fails with 500 | LOW | security-reviewer, review of the BUG-014/015 fix (2026-12-02) | `REQ-004`, `NFR-008` | VERIFYING |
 | BUG-025 | A branch delivery radius of 10,000 km or more fails with 500 | LOW | security-reviewer, review of the BUG-014/015 fix (2026-12-02) | `REQ-014`, `NFR-008` | VERIFYING |
-| BUG-026 | A stock transfer that names the same product twice fails with 500 | LOW | security-reviewer, review of the BUG-014/015 fix (2026-12-02) | `REQ-015`, `REQ-008`, `NFR-008` | FIXING |
+| BUG-026 | A stock transfer that names the same product twice fails with 500 | LOW | security-reviewer, review of the BUG-014/015 fix (2026-12-02) | `REQ-015`, `REQ-008`, `NFR-008` | VERIFYING |
 | BUG-027 | Validation errors and a missing Idempotency-Key come back without an error code or field errors | MEDIUM | security-reviewer, review of the BUG-016 to BUG-021 fix; confirmed by Claude (2026-12-02) | `FR-002`, `FR-021`, `NFR-004`, `NFR-008` | VERIFYING |
 | BUG-028 | The backend uses Spring Security 6.4.3, which is affected by CVE-2025-22228 (bcrypt and long passwords) | MEDIUM | security-reviewer, review of the BUG-016 to BUG-021 fix (2026-12-02) | `FR-003`, `NFR-007` | VERIFYING |
 | BUG-029 | A slug, SKU or branch code with spaces around it passes the duplicate check and fails with 500 | LOW | security-reviewer, review of the BUG-016 to BUG-021 fix (2026-12-02) | `FR-004`, `FR-007`, `NFR-008` | VERIFYING |
@@ -42,6 +42,7 @@
 | BUG-033 | An order whose line total or total passes 99,999,999,999,999,999.99 fails with 500 | LOW | security-reviewer, review of `20b30c6` (2026-12-04) | `REQ-006`, `NFR-008` | OPEN |
 | BUG-034 | A signed webhook refused for a mismatch leaves no record, so the provider retries it and nobody sees it | LOW | security-reviewer, review of `20b30c6` (2026-12-04) | `REQ-009`, `REQ-010`, `FR-026` | OPEN |
 | BUG-035 | Two reassigns in opposite directions for the same product can deadlock | LOW | security-reviewer, review of `20b30c6` (2026-12-04) | `REQ-007`, `NFR-008` | OPEN |
+| BUG-036 | A new capture for a refunded order marks it paid again over its refund | LOW | security-reviewer, review of `95e986b` (2026-12-04) | `REQ-010`, `FR-026`, `FR-027` | VERIFYING |
 
 Entries BUG-001 to BUG-003 were logged on 2026-12-02 (TASK-020) from the TASK-018 records in TASKS.md and PROGRESS.md. Their steps are reconstructed from those records, and their severities were assigned by QA and have not been reviewed yet.
 
@@ -217,6 +218,9 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
   - Fix: `findByIdForUpdate` in all three before the status is read; always lock the order, then the payment, then inventory rows; `@Version` through a new migration as a backstop. Marking the order paid (line 655) relies on the caller's lock and should take it too (INFO).
   - Tests needed (PostgreSQL, two threads started together): cancel against a CAPTURED webhook; staff CANCELLED or PREPARING against a webhook; PREPARING against a customer cancel; reassign against cancel; refund against a staff status change; a second transaction blocks while the first holds the lock.
   - Status FIXING.
+- Fix: branch `fix/BUG-012-013-026-review-follow-ups` (`95e986b`, review follow-ups `eec9ea7`), from `main` at `e26cec5`, not merged. The staff status change, the reassign, marking an order paid and recording a refund read the order with `findByIdForUpdate`; `createRefund` reads only the payment's order ID, locks the order, then reads the payment with its own lock. Lock order everywhere: the order, then the payment, then stock rows.
+- Fix verified by: `TEST-046`. Unit: each of the four paths reads the order only with the lock, and the refund locks the order before it reads the payment or the refunds; 13 of the 18 new unit tests fail without the change. PostgreSQL (CI): a staff cancel waits for the order lock and keeps a payment committed meanwhile (the cancel's history row starts from CONFIRMED); two refunds of 300,000 held at the lock on a 500,000 payment make exactly one refund. Backend CI `47308190391` and Frontend CI `47308190346` passed on `95e986b`; Backend CI `47311446729` and Frontend CI `47311446725` passed on `eec9ea7` (74 unit and 27 PostgreSQL integration tests, 0 skipped). Status VERIFYING.
+- Security review of `95e986b` (2026-12-04): APPROVE WITH FOLLOW-UPS, no CRITICAL or HIGH finding. Every path that writes an order now takes its row lock before reading the state it decides on; no path locks stock or payment rows before the order. Done in `eec9ea7`: the refund reads the payment only after the order lock, and with its own lock; the two-refunds test is deterministic; `BUG-036`. Left open (INFO): marking an order paid relies on the caller's check for CANCELLED or PAID; the staff status change and the refund answer `403` with the order's branch for a caller outside it, where `CLAUDE.md` section 7 prefers `404`; the `@Version` backstop and further race tests (PREPARING against cancel, reassign against cancel) are not written; a refused webhook is not logged (`BUG-034`); opposite reassigns can still deadlock (`BUG-035`).
 
 ### BUG-013: A webhook is not checked against the recorded payment's order, amount and currency
 - Severity: MEDIUM. CONFIRMED by reading the code.
@@ -231,7 +235,9 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
   - Case (b): the currency is never compared, so the order is paid.
 - Fix: not started. Require the webhook to match the recorded payment's order, amount and currency, and the order's currency.
 - Fix attempt: `20b30c6` (2026-12-04), committed straight to `main` by another session, without a test, a pull request or a security review (`CLAUDE.md` sections 8 to 10). That commit also cut this register down to its first 9 bugs; the sections were restored from `5110031`. A webhook for a transaction that is already recorded is refused with `400 WEBHOOK_TRANSACTION_MISMATCH` when its order, amount or currency differs from the recorded payment. No test yet.
-- Security review of `20b30c6` (2026-12-04, security-reviewer, run by Claude while monitoring `main`): REQUEST CHANGES for the commit. Case (a) is fixed (`PaymentService` lines 178 to 187). **Case (b) is not** (MEDIUM, CONFIRMED): for a new transaction the webhook's currency is never compared with the order's, and a missing currency defaults to the order's, so a signed `USD 350000` webhook still pays a `VND 350000` order (lines 171 to 173). Fix: require `currencyCode` and refuse it when it differs from the order's currency, with a test. Status FIXING. The review also found that a CAPTURED webhook after a cancel is stored only as `IGNORED_STALE`, with no payment row to refund; that is the open note under `BUG-008` (owner decision `B25`).
+- Security review of `20b30c6` (2026-12-04, security-reviewer, run by Claude while monitoring `main`): REQUEST CHANGES for the commit. Case (a) is fixed (`PaymentService` lines 178 to 187). **Case (b) is not** (MEDIUM, CONFIRMED): for a new transaction the webhook's currency is never compared with the order's, and a missing currency defaults to the order's, so a signed `USD 350000` webhook still pays a `VND 350000` order (lines 171 to 173). Fix: require `currencyCode` and refuse it when it differs from the order's currency, with a test. The review also found that a CAPTURED webhook after a cancel is stored only as `IGNORED_STALE`, with no payment row to refund; that is the open note under `BUG-008` (owner decision `B25`).
+- Fix: branch `fix/BUG-012-013-026-review-follow-ups` (`95e986b`, review follow-ups `eec9ea7`), from `main` at `e26cec5`, not merged. A webhook without `currencyCode` gets `400 INVALID_WEBHOOK_PAYLOAD` before the order is read; a currency other than the order's gets `400 WEBHOOK_CURRENCY_MISMATCH` inside the transaction, so nothing is recorded or paid. Case and spaces around the code are ignored.
+- Fix verified by: `TEST-047` (USD, EUR, VN and VNDX on a VND order refused and nothing paid; missing, null and blank refused before the order is read; VND, vnd and " VND " pay the order). Backend CI `47308190391` and Frontend CI `47308190346` passed on `95e986b`; Backend CI `47311446729` and Frontend CI `47311446725` passed on `eec9ea7` (74 unit and 27 PostgreSQL integration tests, 0 skipped). Status VERIFYING. Security review: see `BUG-012`.
 
 ### BUG-014: An order total written in exponent form ties up the server for seconds, or fails with 500
 - Severity: MEDIUM. CONFIRMED by running it.
@@ -441,6 +447,8 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
 - Fix: not started. Refuse repeated products with `400` at the start of each operation, with a test.
 - Fix attempt: `20b30c6` (2026-12-04), committed straight to `main` by another session, without a test, a pull request or a security review (`CLAUDE.md` sections 8 to 10). That commit also cut this register down to its first 9 bugs; the sections were restored from `5110031`. `createStockTransfer` refuses a repeated product with `400 DUPLICATE_TRANSFER_PRODUCT`. **Not fixed for dispatch and receipt:** `dispatchStockTransfer` (line 537) and `receiveStockTransfer` (line 617) still collect the lines with `Collectors.toMap` without a merge function, so a repeated product still gives `500` (CONFIRMED by reading the code at `20b30c6`). Status FIXING. No test yet.
 - Security review of `20b30c6` (2026-12-04, security-reviewer, run by Claude while monitoring `main`): REQUEST CHANGES for the commit. Create is fixed (`InventoryService` lines 476 to 483), and a line with no `productId` is refused there too.
+- Fix: branch `fix/BUG-012-013-026-review-follow-ups` (`95e986b`, review follow-ups `eec9ea7`), from `main` at `e26cec5`, not merged. Create, dispatch and receipt share one check that refuses a repeated product, or a line without one, with `400 DUPLICATE_TRANSFER_PRODUCT`. Dispatch and receipt check it after the branch scope and before the transfer is locked, so nothing is read or changed.
+- Fix verified by: `TEST-048` (four kinds of repeated or empty lines on dispatch, receipt and create; no stock row touched; a caller outside the branch still gets `403` first). Backend CI `47308190391` and Frontend CI `47308190346` passed on `95e986b`; Backend CI `47311446729` and Frontend CI `47311446725` passed on `eec9ea7` (74 unit and 27 PostgreSQL integration tests, 0 skipped). Status VERIFYING. Security review: see `BUG-012`.
 
 ### BUG-027: Validation errors and a missing Idempotency-Key come back without an error code or field errors
 - Severity: MEDIUM. CONFIRMED by running it. Every form in both apps is affected, and the API contract is not met.
@@ -546,6 +554,16 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
 - Expected: both succeed one after the other, or one is refused cleanly.
 - Actual (inferred from the code): `OrderService` lines 575 to 589 lock the inventory rows of the old branch and then the new one, so the two transactions lock the same rows in opposite order; PostgreSQL ends one with a deadlock error, returned as `500`.
 - Fix: not started. Lock all inventory rows of a reassign in one sorted order (branch ID, then product ID), with a PostgreSQL test.
+
+### BUG-036: A new capture for a refunded order marks it paid again over its refund
+- Severity: LOW. CONFIRMED by reading the code and by `TEST-049`. The capture must be correctly signed, so this is about a provider sending a late or repeated capture.
+- Found: 2026-12-04, security-reviewer, review of `95e986b`; the code dates from `2bdefa5`.
+- Related: `REQ-010`, `FR-026`, `FR-027`
+- Steps to reproduce: pay an order, refund it in full or in part, then send a signed CAPTURED webhook for a new transaction of the same order and amount.
+- Expected: the event is recorded as stale and the order keeps its refund status.
+- Actual (before the fix): only `PAID` counted as settled, so the order turned back to `PAID` and the audit entry said its old payment status was `UNPAID`.
+- Fix: branch `fix/BUG-012-013-026-review-follow-ups` (`95e986b`, review follow-ups `eec9ea7`), from `main` at `e26cec5`, not merged. Any payment status other than `UNPAID` (or a cancelled order) makes the webhook `IGNORED_STALE`; the paid audit entry records the real previous payment status.
+- Fix verified by: `TEST-049` (REFUNDED and PARTIALLY_REFUNDED fail with the old check, PAID passes both ways). Backend CI `47308190391` and Frontend CI `47308190346` passed on `95e986b`; Backend CI `47311446729` and Frontend CI `47311446725` passed on `eec9ea7` (74 unit and 27 PostgreSQL integration tests, 0 skipped).
 
 ## Template
 

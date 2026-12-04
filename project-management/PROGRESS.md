@@ -2,6 +2,21 @@
 
 Newest entries first. Each entry gives the date, what was done (with task IDs), the evidence, and what's next.
 
+## 2026-12-04 (afternoon): BUG-022, BUG-012, BUG-013, BUG-026 and BUG-036 fixed; bug register restored; TEST-043 green in CI
+
+- `TEST-043` (homepage, Playwright) on `feat/TASK-035-storefront-landing-redesign`: the Linux CI runner placed one phone block 1 px off (rounding); the test allows 1 px (`4712c9f`). Frontend CI `47297293747` and Backend CI `47297293743` passed.
+- `BUG-022` (MEDIUM) on `fix/BUG-022-webhook-secret` (`e4635d6`, `2297bf1`): no default webhook secret; the backend refuses to start with a missing, short, padded or published one; `run-local.bat` makes a random one per run. `TEST-044`; 60 backend tests passed; CI passed. security-reviewer: APPROVE WITH FOLLOW-UPS, follow-ups done in `2297bf1`. After the merge, a backend started by hand needs `FLOWERCHAIN_PAYMENT_WEBHOOK_SECRET`.
+- `fix/BUG-023-025-number-bounds` (`e5b0314`, `TEST-045`, stacked on BUG-031): written before `20b30c6` was seen; it overlaps that commit and conflicts with `main` in `PaymentService`. The owner decides whether to keep it.
+- Another session pushed code straight to `main` without pull requests or reviews: `5110031` (storefront "luxury" redesign), `20b30c6` (BUG-012/013/023-026/029 fixes, no tests), `91985e6` (exception handlers, with a test), `519112a` (date and expiry validation, with a test). `20b30c6` also replaced `BUGS.md` with an old copy that held only BUG-001 to BUG-009 in detail.
+  - Restored in `729edd9` from `5110031`, keeping the new statuses; the review of `20b30c6` (REQUEST CHANGES: BUG-012 not fixed, BUG-013 half fixed, BUG-026 create only) is in `e26cec5`, with new `BUG-033` to `BUG-035` (LOW).
+- `fix/BUG-012-013-026-review-follow-ups` (`95e986b`, `eec9ea7`), from `main`:
+  - `BUG-012` (HIGH): every path that changes an order takes its row lock; a refund locks the order, then the payment.
+  - `BUG-013`: the webhook must carry the order's currency.
+  - `BUG-026`: dispatch and receipt refuse a repeated product too.
+  - `BUG-036` (new, LOW, from the review): a new capture no longer marks a refunded order paid again.
+  - Evidence: `TEST-046` to `TEST-049`; 74 unit tests passed locally and in CI, and 27 PostgreSQL tests in CI (2 new), 0 skipped; 13 of the first 18 new tests and both refund cases of `TEST-049` fail without the change. security-reviewer: APPROVE WITH FOLLOW-UPS; the LOW points were fixed in `eec9ea7`, the INFO points are listed under `BUG-012`.
+- Next: the owner merges the fix branches (order in `CURRENT_STATE.md`), decides on the `5110031` homepage against `TASK-035`, on `BUG-032`, and on whether code may keep going straight to `main`.
+
 ## 2026-12-04: BUG-028 and BUG-031 fixed, BUG-011 review follow-up, homepage redesign pushed
 
 - `TASK-035` (homepage redesign, entry below): committed and pushed on the owner's request (answer "a") as `349ffab` on `feat/TASK-035-storefront-landing-redesign`. Backend CI `47268995282` and Frontend CI `47268995252` passed.
