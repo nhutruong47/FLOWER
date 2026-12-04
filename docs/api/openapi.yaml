@@ -1832,7 +1832,7 @@ components:
         orderId: { type: string, format: uuid }
         status: { type: string, enum: [CAPTURED, FAILED] }
         amount: { type: string }
-        currencyCode: { type: string }
+        currencyCode: { type: string, description: "Required. Must be the order's currency (case and spaces around it ignored), otherwise 400 WEBHOOK_CURRENCY_MISMATCH and the order is not paid (BUG-013)." }
         occurredAt: { type: string, format: date-time }
 
     WebhookAckResponse:

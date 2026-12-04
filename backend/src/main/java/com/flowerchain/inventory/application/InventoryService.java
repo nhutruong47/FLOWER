@@ -25,6 +25,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -472,15 +473,7 @@ public class InventoryService implements InventoryApi {
         if (lines == null || lines.isEmpty()) {
             throw FlowerChainException.badRequest("EMPTY_TRANSFER_LINES", "At least one transfer line is required.");
         }
-        // BUG-026: Reject duplicate product IDs in a single transfer request before DB unique constraint fails.
-        java.util.Set<UUID> seenProducts = new java.util.HashSet<>();
-        for (StockTransferLineInput line : lines) {
-            if (line == null || line.productId() == null || !seenProducts.add(line.productId())) {
-                throw FlowerChainException.badRequest(
-                        "DUPLICATE_TRANSFER_PRODUCT",
-                        "Each product may appear at most once in a stock transfer request.");
-            }
-        }
+        requireDistinctTransferProducts(lines);
 
         Instant now = Instant.now(clock);
         UUID transferId = UUID.randomUUID();
@@ -508,6 +501,24 @@ public class InventoryService implements InventoryApi {
         return toTransferDto(transfer, savedLines);
     }
 
+    /**
+     * BUG-026: a transfer names each product once. A repeated product made create fail on the unique constraint and
+     * dispatch or receipt fail in {@code Collectors.toMap}, both with 500. Checked before the transfer is locked.
+     */
+    private static void requireDistinctTransferProducts(List<StockTransferLineInput> lines) {
+        if (lines == null) {
+            return;
+        }
+        Set<UUID> seenProducts = new HashSet<>();
+        for (StockTransferLineInput line : lines) {
+            if (line == null || line.productId() == null || !seenProducts.add(line.productId())) {
+                throw FlowerChainException.badRequest(
+                        "DUPLICATE_TRANSFER_PRODUCT",
+                        "Each product may appear at most once in a stock transfer request.");
+            }
+        }
+    }
+
     @Transactional
     public StockTransferDto dispatchStockTransfer(
             UUID transferId,
@@ -521,6 +532,7 @@ public class InventoryService implements InventoryApi {
                     .orElseThrow(() -> FlowerChainException.notFound("Stock transfer " + transferId + " not found."));
             assertBranchAuthorized(branchId, false, callerAuthorizedBranches);
         }
+        requireDistinctTransferProducts(dispatchLines);
         StockTransferEntity transfer = stockTransferRepository.findByIdForUpdate(transferId)
                 .orElseThrow(() -> FlowerChainException.notFound("Stock transfer " + transferId + " not found."));
 
@@ -601,6 +613,7 @@ public class InventoryService implements InventoryApi {
                     .orElseThrow(() -> FlowerChainException.notFound("Stock transfer " + transferId + " not found."));
             assertBranchAuthorized(branchId, false, callerAuthorizedBranches);
         }
+        requireDistinctTransferProducts(receiveLines);
         StockTransferEntity transfer = stockTransferRepository.findByIdForUpdate(transferId)
                 .orElseThrow(() -> FlowerChainException.notFound("Stock transfer " + transferId + " not found."));
 
