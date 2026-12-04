@@ -18,8 +18,8 @@
 | BUG-009 | Every prerendered storefront page contained the homepage | MEDIUM | Claude, TASK-026 (2026-12-02) | `FR-009`, `NFR-002`, TASK-026 | CLOSED |
 | BUG-010 | Coming back to the homepage resets the chosen shop and reloads the bouquets | LOW | Claude, monitoring TASK-030 on main (2026-12-02) | TASK-026, TASK-030, `NFR-013` | VERIFYING |
 | BUG-011 | The order API accepts online-payment orders although checkout is cash on delivery only | HIGH | security-reviewer, review of `2bdefa5` (2026-12-02) | `DEC-026`, `REQ-018`, `REQ-010` | VERIFYING |
-| BUG-012 | A customer cancel and a payment webhook can overwrite each other's order update | HIGH | security-reviewer, review of `2bdefa5` (2026-12-02) | `REQ-010`, `REQ-005`, `FR-026` | VERIFYING |
-| BUG-013 | A webhook is not checked against the recorded payment's order, amount and currency | MEDIUM | security-reviewer, review of `2bdefa5` (2026-12-02) | `REQ-009`, `REQ-010`, `FR-026` | VERIFYING |
+| BUG-012 | A customer cancel and a payment webhook can overwrite each other's order update | HIGH | security-reviewer, review of `2bdefa5` (2026-12-02) | `REQ-010`, `REQ-005`, `FR-026` | FIXING |
+| BUG-013 | A webhook is not checked against the recorded payment's order, amount and currency | MEDIUM | security-reviewer, review of `2bdefa5` (2026-12-02) | `REQ-009`, `REQ-010`, `FR-026` | FIXING |
 | BUG-014 | An order total written in exponent form ties up the server for seconds, or fails with 500 | MEDIUM | Claude, input-data test run (2026-12-02) | `FR-021`, `NFR-001`, `NFR-003`, `NFR-008` | VERIFYING |
 | BUG-015 | Two lines of the same bouquet with very large quantities add up to a negative quantity and a negative quote | MEDIUM | Claude, input-data test run (2026-12-02) | `REQ-007`, `FR-015`, `FR-021`, `NFR-009` | VERIFYING |
 | BUG-016 | Registering with an email longer than 255 characters fails with 500 instead of 400 | LOW | Claude, input-data test run (2026-12-02) | `FR-002`, `NFR-008` | VERIFYING |
@@ -39,6 +39,9 @@
 | BUG-030 | The failed-login audit entry is built by joining strings, and login time shows whether an account exists | LOW | security-reviewer, review of the BUG-016 to BUG-021 fix (2026-12-02) | `FR-003`, `REQ-008` | OPEN |
 | BUG-031 | Names and reasons may contain text-direction control characters that reverse text on staff screens | LOW | security-reviewer, review of the BUG-016 to BUG-021 fix (2026-12-02) | `FR-002`, `FR-021`, `REQ-008` | VERIFYING |
 | BUG-032 | Spring Boot 3.4 no longer gets free security updates | MEDIUM | security-reviewer, review of the BUG-028 fix (2026-12-04) | `BUG-028`, `DEC-031`, `NFR-007` | OPEN |
+| BUG-033 | An order whose line total or total passes 99,999,999,999,999,999.99 fails with 500 | LOW | security-reviewer, review of `20b30c6` (2026-12-04) | `REQ-006`, `NFR-008` | OPEN |
+| BUG-034 | A signed webhook refused for a mismatch leaves no record, so the provider retries it and nobody sees it | LOW | security-reviewer, review of `20b30c6` (2026-12-04) | `REQ-009`, `REQ-010`, `FR-026` | OPEN |
+| BUG-035 | Two reassigns in opposite directions for the same product can deadlock | LOW | security-reviewer, review of `20b30c6` (2026-12-04) | `REQ-007`, `NFR-008` | OPEN |
 
 Entries BUG-001 to BUG-003 were logged on 2026-12-02 (TASK-020) from the TASK-018 records in TASKS.md and PROGRESS.md. Their steps are reconstructed from those records, and their severities were assigned by QA and have not been reviewed yet.
 
@@ -208,6 +211,12 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
 - Actual (inferred from the code): `OrderEntity` has no `@Version`, and only the webhook path locks the order (`OrderService`). The cancel overwrites every column, so the order ends CANCELLED and UNPAID with its stock released, while the payment row says CAPTURED. The customer is charged and no refund is raised.
 - Fix: not started. Lock the order in every path that writes it, or add optimistic locking, and add a PostgreSQL race test.
 - Fix attempt: `20b30c6` (2026-12-04), committed straight to `main` by another session, without a test, a pull request or a security review (`CLAUDE.md` sections 8 to 10). That commit also cut this register down to its first 9 bugs; the sections were restored from `5110031`. `OrderService.cancelCustomerOrder` now reads the order with `findByIdForUpdate` (a row lock), as the webhook already did since `2bdefa5`. Whether every other path that writes an order takes the same lock is not checked yet, and there is no PostgreSQL race test.
+- Security review of `20b30c6` (2026-12-04, security-reviewer, run by Claude while monitoring `main`): REQUEST CHANGES for the commit. BUG-012 is **not fixed** (HIGH, CONFIRMED by reading the code):
+  - Only the customer cancel and the webhook take the row lock. The staff status change (`OrderService` line 471), the reassign (line 552) and the refund (line 698) still read the order with `findById`, and `OrderEntity` has no `@Version`.
+  - A staff CANCELLED or PREPARING can overwrite a webhook's PAID with UNPAID; a reassign can bring a cancelled order back and release its stock twice; PREPARING racing a cancel can both use and release the reserved stock (`REQ-007`, `REQ-008`).
+  - Fix: `findByIdForUpdate` in all three before the status is read; always lock the order, then the payment, then inventory rows; `@Version` through a new migration as a backstop. Marking the order paid (line 655) relies on the caller's lock and should take it too (INFO).
+  - Tests needed (PostgreSQL, two threads started together): cancel against a CAPTURED webhook; staff CANCELLED or PREPARING against a webhook; PREPARING against a customer cancel; reassign against cancel; refund against a staff status change; a second transaction blocks while the first holds the lock.
+  - Status FIXING.
 
 ### BUG-013: A webhook is not checked against the recorded payment's order, amount and currency
 - Severity: MEDIUM. CONFIRMED by reading the code.
@@ -222,6 +231,7 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
   - Case (b): the currency is never compared, so the order is paid.
 - Fix: not started. Require the webhook to match the recorded payment's order, amount and currency, and the order's currency.
 - Fix attempt: `20b30c6` (2026-12-04), committed straight to `main` by another session, without a test, a pull request or a security review (`CLAUDE.md` sections 8 to 10). That commit also cut this register down to its first 9 bugs; the sections were restored from `5110031`. A webhook for a transaction that is already recorded is refused with `400 WEBHOOK_TRANSACTION_MISMATCH` when its order, amount or currency differs from the recorded payment. No test yet.
+- Security review of `20b30c6` (2026-12-04, security-reviewer, run by Claude while monitoring `main`): REQUEST CHANGES for the commit. Case (a) is fixed (`PaymentService` lines 178 to 187). **Case (b) is not** (MEDIUM, CONFIRMED): for a new transaction the webhook's currency is never compared with the order's, and a missing currency defaults to the order's, so a signed `USD 350000` webhook still pays a `VND 350000` order (lines 171 to 173). Fix: require `currencyCode` and refuse it when it differs from the order's currency, with a test. Status FIXING. The review also found that a CAPTURED webhook after a cancel is stored only as `IGNORED_STALE`, with no payment row to refund; that is the open note under `BUG-008` (owner decision `B25`).
 
 ### BUG-014: An order total written in exponent form ties up the server for seconds, or fails with 500
 - Severity: MEDIUM. CONFIRMED by running it.
@@ -394,6 +404,7 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
 - Actual (inferred from the code): `PaymentService` line 149 runs `new BigDecimal(payload.amount().trim()).setScale(2, HALF_UP)`, the same pattern as `BUG-014`. `1e999999999` throws `ArithmeticException` (`500`), `1e4000000` builds a 4-million-digit number, and `500000.005` is rounded to `500000.01`.
 - Fix: not started. Use the same plain-amount check as `BUG-014` before parsing, with a test.
 - Fix attempt: `20b30c6` (2026-12-04), committed straight to `main` by another session, without a test, a pull request or a security review (`CLAUDE.md` sections 8 to 10). That commit also cut this register down to its first 9 bugs; the sections were restored from `5110031`. The webhook amount must match `\d{1,17}(\.\d{1,2})?` before it is parsed, or the webhook gets `400 INVALID_WEBHOOK_AMOUNT`. No test yet. Branch `fix/BUG-023-025-number-bounds` (`e5b0314`, stacked on `fix/BUG-031-bidi-control-characters`) makes the same check and adds `TEST-045`; it was written before `20b30c6` was seen, overlaps it and conflicts with `main` in `PaymentService`.
+- Security review of `20b30c6` (2026-12-04, security-reviewer, run by Claude while monitoring `main`): REQUEST CHANGES for the commit. BUG-023 is fixed (`PaymentService` line 149). Tests needed: `1e5`, `100.001`, `-5`, an 18-digit amount and non-ASCII digits each get `400`; a bad signature with a bad amount gets `401`.
 
 ### BUG-024: A product price or refund amount with more than 17 digits fails with 500
 - Severity: LOW. CONFIRMED by reading the code; not run. Only staff can send these values.
@@ -403,7 +414,8 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
 - Expected: `400` with a field error.
 - Actual (inferred from the code): `CatalogController` line 58 and `PaymentController` line 43 accept `^[0-9]+(\.[0-9]{1,2})?$`, with no limit on the number of digits. The columns are `numeric(19, 2)` (17 digits before the point), so the database refuses the value and the response is `500`. A very long value also costs CPU to parse.
 - Fix: not started. Limit the pattern to 1 to 17 digits (as in `BUG-014`), with a test.
-- Fix attempt: `20b30c6` (2026-12-04), committed straight to `main` by another session, without a test, a pull request or a security review (`CLAUDE.md` sections 8 to 10). That commit also cut this register down to its first 9 bugs; the sections were restored from `5110031`. `CatalogService` refuses a branch price above 99,999,999,999,999,999.99 with `400 INVALID_PRICE`. The refund amount is unchanged: an 18-digit refund is larger than any captured payment, so it gets `409` (INFERRED from the code), not `400`. No test yet. Branch `fix/BUG-023-025-number-bounds` (`e5b0314`) limits both request fields to 17 digits with a field error and adds `TEST-045`.
+- Fix attempt: `20b30c6` (2026-12-04), committed straight to `main` by another session, without a test, a pull request or a security review (`CLAUDE.md` sections 8 to 10). That commit also cut this register down to its first 9 bugs; the sections were restored from `5110031`. `CatalogService` refuses a branch price above 99,999,999,999,999,999.99 with `400 INVALID_PRICE`, and `PaymentService.createRefund` refuses a refund amount that is not 1 to 17 digits with at most 2 decimals with `400 INVALID_REFUND_AMOUNT`. No test yet. Branch `fix/BUG-023-025-number-bounds` (`e5b0314`) limits both request fields to 17 digits with a field error and adds `TEST-045`.
+- Security review of `20b30c6` (2026-12-04, security-reviewer, run by Claude while monitoring `main`): REQUEST CHANGES for the commit. BUG-024 is fixed for the price and refund inputs (`CatalogService` line 157, `PaymentService` line 283). An order total can still overflow (`BUG-033`).
 
 ### BUG-025: A branch delivery radius of 10,000 km or more fails with 500
 - Severity: LOW. CONFIRMED by reading the code; not run. Only head office can send this value.
@@ -414,6 +426,7 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
 - Actual (inferred from the code): `BranchController` line 45 has only `@DecimalMin("0.1")`. The column `branches.max_delivery_radius_km` is `numeric(6, 2)` (at most 9,999.99), so the database refuses the value and the response is `500`. Latitude and longitude already have both limits.
 - Fix: not started. Add an upper limit. The business maximum is NEEDS CONFIRMATION; until then the column limit (`9999.99`) can be enforced as `400`, with a test.
 - Fix attempt: `20b30c6` (2026-12-04), committed straight to `main` by another session, without a test, a pull request or a security review (`CLAUDE.md` sections 8 to 10). That commit also cut this register down to its first 9 bugs; the sections were restored from `5110031`. `BranchService` refuses a radius of 0 or less, or above 9,999.99 km, with `400 INVALID_DELIVERY_RADIUS` on create and update. No test yet. Branch `fix/BUG-023-025-number-bounds` (`e5b0314`) also puts `@DecimalMax("9999.99")` on the request field. The business maximum is still NEEDS CONFIRMATION.
+- Security review of `20b30c6` (2026-12-04, security-reviewer, run by Claude while monitoring `main`): REQUEST CHANGES for the commit. BUG-025 is fixed on create and update (`BranchService` lines 114 and 152). Tests needed: 10000 gets `400` and 9999.99 is accepted, on create and update.
 
 ### BUG-026: A stock transfer that names the same product twice fails with 500
 - Severity: LOW. CONFIRMED by reading the code; not run. Only branch staff can send this request.
@@ -427,6 +440,7 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
   - The transaction rolls back, so stock and the audit trail stay correct.
 - Fix: not started. Refuse repeated products with `400` at the start of each operation, with a test.
 - Fix attempt: `20b30c6` (2026-12-04), committed straight to `main` by another session, without a test, a pull request or a security review (`CLAUDE.md` sections 8 to 10). That commit also cut this register down to its first 9 bugs; the sections were restored from `5110031`. `createStockTransfer` refuses a repeated product with `400 DUPLICATE_TRANSFER_PRODUCT`. **Not fixed for dispatch and receipt:** `dispatchStockTransfer` (line 537) and `receiveStockTransfer` (line 617) still collect the lines with `Collectors.toMap` without a merge function, so a repeated product still gives `500` (CONFIRMED by reading the code at `20b30c6`). Status FIXING. No test yet.
+- Security review of `20b30c6` (2026-12-04, security-reviewer, run by Claude while monitoring `main`): REQUEST CHANGES for the commit. Create is fixed (`InventoryService` lines 476 to 483), and a line with no `productId` is refused there too.
 
 ### BUG-027: Validation errors and a missing Idempotency-Key come back without an error code or field errors
 - Severity: MEDIUM. CONFIRMED by running it. Every form in both apps is affected, and the API contract is not met.
@@ -469,7 +483,8 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
 - Expected: `409 DUPLICATE_RESOURCE`.
 - Actual (inferred from the code): `CatalogService` and `BranchService` look the value up as sent (`findBySlugIgnoreCase(slug)`, `findByCodeIgnoreCase(code)`) but save `slug.trim()` or `code.trim()`, so the check misses and the unique constraint fails with `500`. Zero-width characters inside an identifier also make look-alike SKUs and codes.
 - Fix: not started. Normalise once (trim, NFC) and use the same value for the check and the save; an identifier format rule waits for `B27`.
-- Fix attempt: `20b30c6` (2026-12-04), committed straight to `main` by another session, without a test, a pull request or a security review (`CLAUDE.md` sections 8 to 10). That commit also cut this register down to its first 9 bugs; the sections were restored from `5110031`. Category slugs and product SKUs on create, and branch codes on create and update, are trimmed once and the trimmed value is used for both the duplicate check and the save. No NFC normalisation, and the update paths of categories and products are not checked yet. No test yet.
+- Fix attempt: `20b30c6` (2026-12-04), committed straight to `main` by another session, without a test, a pull request or a security review (`CLAUDE.md` sections 8 to 10). That commit also cut this register down to its first 9 bugs; the sections were restored from `5110031`. Category slugs and product SKUs on create, and branch codes on create and update, are trimmed once and the trimmed value is used for both the duplicate check and the save. No NFC normalisation. No test yet.
+- Security review of `20b30c6` (2026-12-04, security-reviewer, run by Claude while monitoring `main`): REQUEST CHANGES for the commit. BUG-029 is fixed: there is no update path for a slug or a SKU. Tests needed: `" roses "` when `roses` exists gets `409`, the same for a SKU and for a branch code on create and update; updating a branch with its own code plus spaces gets `200`.
 
 ### BUG-030: The failed-login audit entry is built by joining strings, and login time shows whether an account exists
 - Severity: LOW. CONFIRMED by reading the code; the timing difference is INFERRED (not measured).
@@ -504,6 +519,33 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
 - Actual: `DEC-031` moves the backend to Spring Boot 3.4.13, probably the last free 3.4 release. A later CVE in Spring Framework 6.2, Spring Security 6.4 or Tomcat 10.1 would then have no free fix on this line.
 - Expected: the backend is on a line that still gets free security fixes, or a dependency scan lists the open CVEs and each one is handled.
 - Fix: not started. Needs the owner's decision: move to a supported line (a larger upgrade, possibly Spring Boot 4), or stay on 3.4 and override vulnerable libraries one by one after a dependency scan.
+
+### BUG-033: An order whose line total or total passes 99,999,999,999,999,999.99 fails with 500
+- Severity: LOW. CONFIRMED by reading the code; not run. It needs a branch price near the new maximum (`BUG-024`).
+- Found: 2026-12-04, security-reviewer, review of `20b30c6`.
+- Related: `REQ-006`, `NFR-008`
+- Steps to reproduce: set a branch price of `99999999999999999.99`, then quote or place an order of 2 of that product, or of 1 with home delivery (35,000 fee).
+- Expected: `422` (or `400`) saying the total is too large.
+- Actual (inferred from the code): `OrderService` lines 233 to 253 add the line totals and the delivery fee without a limit; the result does not fit `numeric(19, 2)`, so the insert fails with `500`.
+- Fix: not started. Check each line total and the order total against the column limit before saving, with a test.
+
+### BUG-034: A signed webhook refused for a mismatch leaves no record, so the provider retries it and nobody sees it
+- Severity: LOW. CONFIRMED by reading the code; not run.
+- Found: 2026-12-04, security-reviewer, review of `20b30c6`.
+- Related: `REQ-009`, `REQ-010`, `FR-026`
+- Steps to reproduce: send a correctly signed webhook whose amount differs from the order total, or whose transaction is recorded for another order (`BUG-013`).
+- Expected: the event is stored with an outcome such as `REJECTED_MISMATCH` and audited, so staff can see it and a retry is answered from the record.
+- Actual (inferred from the code): `PaymentService` lines 164 to 187 throw inside the transaction, which rolls back, so no event row or audit entry is left; a provider that retries on `4xx` sends it again and again.
+- Fix: not started. Save the refused event with its outcome and audit it, with a test. How the provider treats `4xx` depends on the provider (not decided yet).
+
+### BUG-035: Two reassigns in opposite directions for the same product can deadlock
+- Severity: LOW. INFERRED from the code; not run.
+- Found: 2026-12-04, security-reviewer, review of `20b30c6`.
+- Related: `REQ-007`, `NFR-008`
+- Steps to reproduce: at the same moment, reassign order 1 from branch A to branch B and order 2 from B to A, both holding the same product.
+- Expected: both succeed one after the other, or one is refused cleanly.
+- Actual (inferred from the code): `OrderService` lines 575 to 589 lock the inventory rows of the old branch and then the new one, so the two transactions lock the same rows in opposite order; PostgreSQL ends one with a deadlock error, returned as `500`.
+- Fix: not started. Lock all inventory rows of a reassign in one sorted order (branch ID, then product ID), with a PostgreSQL test.
 
 ## Template
 
