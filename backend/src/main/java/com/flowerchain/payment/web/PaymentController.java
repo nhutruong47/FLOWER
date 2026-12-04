@@ -42,7 +42,10 @@ public class PaymentController {
     }
 
     public record CreateRefundRequest(
-            @NotBlank @Pattern(regexp = "^[0-9]+(\\.[0-9]{1,2})?$") String refundAmount,
+            // At most 17 digits: the column is numeric(19, 2), and a longer value failed with 500 (BUG-024).
+            @NotBlank @Pattern(regexp = "^[0-9]{1,17}([.][0-9]{1,2})?$",
+                    message = "must be an amount of at most 17 digits and 2 decimals")
+            String refundAmount,
             @NotBlank @Size(max = 500) @MinVisibleChars(5) @NoBidiControls String reason,
             @Size(max = 128) @NoBidiControls String externalRefundRef) {}
 

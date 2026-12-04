@@ -25,6 +25,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
@@ -38,6 +39,9 @@ import org.springframework.transaction.support.TransactionOperations;
 public class PaymentService implements PaymentApi {
 
     private static final Set<String> SUPPORTED_PROVIDERS = Set.of("sandbox-hmac", "vnpay", "momo");
+    // A plain amount that fits numeric(19, 2): 1 to 17 digits and at most 2 decimals. Exponent forms such as
+    // "1e999999999" are refused before parsing, and a third decimal is refused, not rounded (BUG-023, BUG-024).
+    private static final Pattern PLAIN_AMOUNT = Pattern.compile("[0-9]{1,17}([.][0-9]{1,2})?");
 
     private final PaymentRepository paymentRepository;
     private final PaymentWebhookEventRepository webhookEventRepository;
@@ -144,12 +148,11 @@ public class PaymentService implements PaymentApi {
             return new WebhookAckDto(eventId, "ALREADY_PROCESSED_IDEMPOTENT");
         }
 
-        BigDecimal webhookAmount;
-        try {
-            webhookAmount = new BigDecimal(payload.amount().trim()).setScale(2, RoundingMode.HALF_UP);
-        } catch (NumberFormatException e) {
+        String plainWebhookAmount = payload.amount().trim();
+        if (!PLAIN_AMOUNT.matcher(plainWebhookAmount).matches()) {
             throw FlowerChainException.badRequest("INVALID_WEBHOOK_AMOUNT", "Invalid webhook amount format.");
         }
+        BigDecimal webhookAmount = new BigDecimal(plainWebhookAmount).setScale(2, RoundingMode.UNNECESSARY);
 
         String status = payload.status().trim().toUpperCase(Locale.ROOT);
         if (!"CAPTURED".equals(status) && !"FAILED".equals(status)) {
@@ -265,12 +268,11 @@ public class PaymentService implements PaymentApi {
                     "Only CAPTURED payments can be refunded (current status: " + payment.getStatus() + ").");
         }
 
-        BigDecimal refundAmount;
-        try {
-            refundAmount = new BigDecimal(refundAmountRaw.trim()).setScale(2, RoundingMode.HALF_UP);
-        } catch (NumberFormatException e) {
+        String plainRefundAmount = refundAmountRaw == null ? "" : refundAmountRaw.trim();
+        if (!PLAIN_AMOUNT.matcher(plainRefundAmount).matches()) {
             throw FlowerChainException.badRequest("INVALID_REFUND_AMOUNT", "Invalid refundAmount format.");
         }
+        BigDecimal refundAmount = new BigDecimal(plainRefundAmount).setScale(2, RoundingMode.UNNECESSARY);
         if (refundAmount.compareTo(BigDecimal.ZERO) <= 0) {
             throw FlowerChainException.badRequest("INVALID_REFUND_AMOUNT", "Refund amount must be positive.");
         }

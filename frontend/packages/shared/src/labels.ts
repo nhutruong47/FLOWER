@@ -387,6 +387,8 @@ const VALIDATION_MESSAGES: Array<[RegExp, (match: RegExpMatchArray) => string]> 
   [/^must be at most (\d+) bytes in UTF-8$/, (m) => `Quá dài: tối đa ${m[1]} byte (khoảng ${Math.floor(Number(m[1]) / 3)} chữ có dấu).`],
   // Backend constraint @NoBidiControls (BUG-031): an invisible character that reverses the text after it.
   [/^must not contain text-direction control characters$/, () => "Có ký tự ẩn làm đảo chiều chữ. Vui lòng gõ lại thay vì dán."],
+  // Branch prices and refunds must fit numeric(19, 2) (BUG-024).
+  [/^must be an amount of at most 17 digits and 2 decimals$/, () => "Số tiền chỉ gồm chữ số: tối đa 17 chữ số, có thể thêm dấu chấm và tối đa 2 số lẻ."],
 ];
 
 /**

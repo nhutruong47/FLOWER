@@ -44,7 +44,9 @@ public class BranchController {
             @NotBlank @Size(max = 32) @NoBidiControls String phone,
             @NotNull @DecimalMin("-90.0") @DecimalMax("90.0") BigDecimal latitude,
             @NotNull @DecimalMin("-180.0") @DecimalMax("180.0") BigDecimal longitude,
-            @NotNull @DecimalMin(value = "0.1") BigDecimal maxDeliveryRadiusKm,
+            // The column is numeric(6, 2); 10000 or more failed with 500 (BUG-025). The business maximum is not
+            // decided, so the column limit is the upper bound.
+            @NotNull @DecimalMin(value = "0.1") @DecimalMax("9999.99") BigDecimal maxDeliveryRadiusKm,
             @NotBlank @Size(max = 128) @NoBidiControls String operatingHours,
             @NotBlank @Pattern(regexp = "ACTIVE|INACTIVE") String status) {}
 

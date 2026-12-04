@@ -170,6 +170,13 @@ describe("TASK-032: shared Vietnamese formatting and labels", () => {
     );
   });
 
+  it("explains an amount that is too long or has too many decimals in Vietnamese (BUG-024)", () => {
+    expect(validationMessage("must be an amount of at most 17 digits and 2 decimals")).toBe(
+      "Số tiền chỉ gồm chữ số: tối đa 17 chữ số, có thể thêm dấu chấm và tối đa 2 số lẻ."
+    );
+    expect(validationMessage("must be less than or equal to 9999.99")).toBe("Phải nhỏ hơn hoặc bằng 9999.99.");
+  });
+
   it("renders the order receipt and status steps in Vietnamese", () => {
     const order = DEMO_ORDERS[0];
     render(

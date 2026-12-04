@@ -1211,7 +1211,7 @@ components:
         phone: { type: string, maxLength: 32 }
         latitude: { type: number, minimum: -90, maximum: 90 }
         longitude: { type: number, minimum: -180, maximum: 180 }
-        maxDeliveryRadiusKm: { type: number, exclusiveMinimum: 0 }
+        maxDeliveryRadiusKm: { type: number, minimum: 0.1, maximum: 9999.99, description: "Kilometres. The column is numeric(6, 2); the business maximum is not decided, so the column limit applies (BUG-025)." }
         operatingHours: { type: string, maxLength: 128 }
         status: { type: string, enum: [ACTIVE, INACTIVE] }
 
@@ -1420,8 +1420,8 @@ components:
       properties:
         unitPrice:
           type: string
-          pattern: "^[0-9]+(\\.[0-9]{1,2})?$"
-          description: "Non-negative decimal string mapped to BigDecimal"
+          pattern: "^[0-9]{1,17}([.][0-9]{1,2})?$"
+          description: "Non-negative decimal string mapped to BigDecimal: 1 to 17 digits and at most 2 decimals, to fit numeric(19, 2). Otherwise 400 VALIDATION_FAILED with the field error `must be an amount of at most 17 digits and 2 decimals` (BUG-024)."
         isSellable:
           type: boolean
 
@@ -1835,7 +1835,10 @@ components:
         transactionId: { type: string }
         orderId: { type: string, format: uuid }
         status: { type: string, enum: [CAPTURED, FAILED] }
-        amount: { type: string }
+        amount:
+          type: string
+          pattern: "^ *[0-9]{1,17}([.][0-9]{1,2})? *$"
+          description: "A plain amount: 1 to 17 digits and at most 2 decimals, spaces around it ignored. Exponent forms, signs, a third decimal and non-ASCII digits get 400 INVALID_WEBHOOK_AMOUNT before the order is read (BUG-023)."
         currencyCode: { type: string }
         occurredAt: { type: string, format: date-time }
 
@@ -1852,7 +1855,8 @@ components:
       properties:
         refundAmount:
           type: string
-          pattern: "^[0-9]+(\\.[0-9]{1,2})?$"
+          pattern: "^[0-9]{1,17}([.][0-9]{1,2})?$"
+          description: "1 to 17 digits and at most 2 decimals, to fit numeric(19, 2). Otherwise 400 VALIDATION_FAILED with the field error `must be an amount of at most 17 digits and 2 decimals` (BUG-024)."
         reason:
           type: string
           minLength: 5

@@ -57,7 +57,10 @@ public class CatalogController {
             Instant availableUntil) {}
 
     public record UpsertBranchPriceRequest(
-            @NotBlank @Pattern(regexp = "^[0-9]+(\\.[0-9]{1,2})?$") String unitPrice,
+            // At most 17 digits: the column is numeric(19, 2), and a longer value failed with 500 (BUG-024).
+            @NotBlank @Pattern(regexp = "^[0-9]{1,17}([.][0-9]{1,2})?$",
+                    message = "must be an amount of at most 17 digits and 2 decimals")
+            String unitPrice,
             @NotNull Boolean isSellable) {}
 
     @GetMapping("/api/v1/storefront/categories")
