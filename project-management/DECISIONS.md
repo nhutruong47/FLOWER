@@ -1,6 +1,6 @@
 # Decisions register
 
-- **Last updated:** 2026-11-23
+- **Last updated:** 2026-12-04
 - **Statuses:** `PROPOSED` (awaiting owner approval) · `ACCEPTED` · `REJECTED` · `SUPERSEDED` (link the replacement)
 - **Rules:** IDs are never reused. A decision changes only through a new entry that supersedes it. Major architecture decisions also get an ADR in [docs/adr/](../docs/adr/).
 
@@ -34,3 +34,4 @@
 | DEC-026 | Initial live storefront checkout accepts cash on delivery only; online payment and cash collection reconciliation are deferred. | ACCEPTED | Owner: “chốt COD, làm luồng đặt hàng thật trước” | 2026-12-02 | `B4`, `REQ-018`, `TASK-019` |
 | DEC-028 | Enforce append-only immutability on `audit_logs` and `inventory_movements` at the database layer via PostgreSQL `BEFORE UPDATE OR DELETE` triggers (plus least-privilege DB role without `UPDATE`/`DELETE` grants) before production launch. | PROPOSED | Engineering (test strategy A12) | 2026-12-02 | `REQ-008`, `TEST-005`, `TEST-010` |
 | DEC-030 | User interface language is **Vietnamese only** for the admin app and the storefront (glossary `docs/ui-ux/vietnamese-glossary.md`). The storefront font is **Be Vietnam Pro** (SIL OFL 1.1), self-hosted as unicode-range subsets (latin, latin-ext, vietnamese; weights 400–700); Instrument Serif stays only for the "FlowerChain" wordmark; the admin app keeps the system UI font. Storefront **URL paths stay English**. Backend API texts stay English. | ACCEPTED | Owner answers B7a ("DỊCH TOÀN BỘ"), B7d a, B7e a (2026-12-02) | 2026-12-02 | TASK-031, TASK-032, TASK-033 |
+| DEC-031 | Upgrade the backend from Spring Boot 3.4.3 to **3.4.13**, the latest 3.4.x, which brings Spring Security 6.4 with the fix for CVE-2025-22228 (bcrypt and passwords over 72 bytes). | ACCEPTED | Owner answer "2a" (2026-12-02) | 2026-12-02 | `BUG-028`, `TEST-041`; branch `fix/BUG-028-spring-boot-upgrade`. Follow-up: `BUG-032` (the 3.4 line no longer gets free updates) |

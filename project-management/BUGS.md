@@ -1,6 +1,6 @@
 # Bugs
 
-- **Last updated:** 2026-12-02
+- **Last updated:** 2026-12-04
 - **Statuses:** `OPEN` → `FIXING` → `VERIFYING` → `CLOSED` (or `WONT_FIX` with the owner's approval)
 - **Severity:** `CRITICAL` (data loss, security, payments, negative stock) · `HIGH` · `MEDIUM` · `LOW`
 - **Rules:** every bug has steps to reproduce, the expected and actual results, and the TEST ID that proves the fix. Critical and high bugs block a release. Log every defect, including one found and fixed inside the same task ([test-strategy.md](../docs/testing/test-strategy.md), P4).
@@ -17,7 +17,7 @@
 | BUG-008 | A later webhook for an already recorded transaction is acknowledged and dropped | CRITICAL | security-reviewer, BUG-006 review (2026-12-02) | `REQ-010`, `FR-026` | VERIFYING |
 | BUG-009 | Every prerendered storefront page contained the homepage | MEDIUM | Claude, TASK-026 (2026-12-02) | `FR-009`, `NFR-002`, TASK-026 | CLOSED |
 | BUG-010 | Coming back to the homepage resets the chosen shop and reloads the bouquets | LOW | Claude, monitoring TASK-030 on main (2026-12-02) | TASK-026, TASK-030, `NFR-013` | VERIFYING |
-| BUG-011 | The order API accepts online-payment orders although checkout is cash on delivery only | HIGH | security-reviewer, review of `2bdefa5` (2026-12-02) | `DEC-026`, `REQ-018`, `REQ-010` | OPEN |
+| BUG-011 | The order API accepts online-payment orders although checkout is cash on delivery only | HIGH | security-reviewer, review of `2bdefa5` (2026-12-02) | `DEC-026`, `REQ-018`, `REQ-010` | VERIFYING |
 | BUG-012 | A customer cancel and a payment webhook can overwrite each other's order update | HIGH | security-reviewer, review of `2bdefa5` (2026-12-02) | `REQ-010`, `REQ-005`, `FR-026` | OPEN |
 | BUG-013 | A webhook is not checked against the recorded payment's order, amount and currency | MEDIUM | security-reviewer, review of `2bdefa5` (2026-12-02) | `REQ-009`, `REQ-010`, `FR-026` | OPEN |
 | BUG-014 | An order total written in exponent form ties up the server for seconds, or fails with 500 | MEDIUM | Claude, input-data test run (2026-12-02) | `FR-021`, `NFR-001`, `NFR-003`, `NFR-008` | VERIFYING |
@@ -34,10 +34,11 @@
 | BUG-025 | A branch delivery radius of 10,000 km or more fails with 500 | LOW | security-reviewer, review of the BUG-014/015 fix (2026-12-02) | `REQ-014`, `NFR-008` | OPEN |
 | BUG-026 | A stock transfer that names the same product twice fails with 500 | LOW | security-reviewer, review of the BUG-014/015 fix (2026-12-02) | `REQ-015`, `REQ-008`, `NFR-008` | OPEN |
 | BUG-027 | Validation errors and a missing Idempotency-Key come back without an error code or field errors | MEDIUM | security-reviewer, review of the BUG-016 to BUG-021 fix; confirmed by Claude (2026-12-02) | `FR-002`, `FR-021`, `NFR-004`, `NFR-008` | VERIFYING |
-| BUG-028 | The backend uses Spring Security 6.4.3, which is affected by CVE-2025-22228 (bcrypt and long passwords) | MEDIUM | security-reviewer, review of the BUG-016 to BUG-021 fix (2026-12-02) | `FR-003`, `NFR-007` | OPEN |
+| BUG-028 | The backend uses Spring Security 6.4.3, which is affected by CVE-2025-22228 (bcrypt and long passwords) | MEDIUM | security-reviewer, review of the BUG-016 to BUG-021 fix (2026-12-02) | `FR-003`, `NFR-007` | VERIFYING |
 | BUG-029 | A slug, SKU or branch code with spaces around it passes the duplicate check and fails with 500 | LOW | security-reviewer, review of the BUG-016 to BUG-021 fix (2026-12-02) | `FR-004`, `FR-007`, `NFR-008` | OPEN |
 | BUG-030 | The failed-login audit entry is built by joining strings, and login time shows whether an account exists | LOW | security-reviewer, review of the BUG-016 to BUG-021 fix (2026-12-02) | `FR-003`, `REQ-008` | OPEN |
-| BUG-031 | Names and reasons may contain text-direction control characters that reverse text on staff screens | LOW | security-reviewer, review of the BUG-016 to BUG-021 fix (2026-12-02) | `FR-002`, `FR-021`, `REQ-008` | OPEN |
+| BUG-031 | Names and reasons may contain text-direction control characters that reverse text on staff screens | LOW | security-reviewer, review of the BUG-016 to BUG-021 fix (2026-12-02) | `FR-002`, `FR-021`, `REQ-008` | VERIFYING |
+| BUG-032 | Spring Boot 3.4 no longer gets free security updates | MEDIUM | security-reviewer, review of the BUG-028 fix (2026-12-04) | `BUG-028`, `DEC-031`, `NFR-007` | OPEN |
 
 Entries BUG-001 to BUG-003 were logged on 2026-12-02 (TASK-020) from the TASK-018 records in TASKS.md and PROGRESS.md. Their steps are reconstructed from those records, and their severities were assigned by QA and have not been reviewed yet.
 
@@ -188,7 +189,11 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
   - `OrderService` enforces cash on delivery only when `confirmedProcessingBranchId` is sent, so an `ONLINE_GATEWAY` order is accepted and left in `PENDING_PAYMENT`.
   - No payment provider is connected, so such an order is never paid.
   - It is also the entry point for the race in `BUG-012`.
-- Fix: not started. Reject every payment method except `COD` at the API until online payment is approved, and add a test.
+- Fix: branch `fix/BUG-011-cod-only-checkout` (`359ab6b`, `d474dc4`), not merged. Both storefront order endpoints (`POST /storefront/orders` and `POST /storefront/orders/cod`) go through `OrderService.placeStorefrontCheckoutOrder`. It refuses anything but a home delivery paid by cash on delivery with `400 COD_DELIVERY_REQUIRED`, before any customer, branch, catalog or stock call and before the idempotency record is written.
+- Fix verified by: `TEST-040` (unit and PostgreSQL integration). `./mvnw.cmd -o test -B` 56 run, 0 failures (`d474dc4`); Backend CI runs `46857621388` (`359ab6b`) and `47288892797` (`d474dc4`) passed.
+- Security review (2026-12-04): APPROVE WITH FOLLOW-UPS. The reviewer found no way around the check.
+  - Done in `d474dc4`: the integration case for online payment no longer sends a confirmed branch. An older check refused that with the same code, so the case passed even without the fix. The test also checks that no idempotency record is written.
+  - Open (INFO): `placeOrder` is still public and accepts every method; only tests call it, and an architecture rule could keep web code on the checkout method. `POST /storefront/orders` takes cash on delivery without a confirmed processing branch, unlike `/orders/cod`, and its documented values still list pickup and online payment; under `DEC-026` it could be retired. Online-paid or pickup orders placed before the fix stay `PENDING_PAYMENT` with their stock reserved, so any database that ran `main` should be checked for them before release.
 
 ### BUG-012: A customer cancel and a payment webhook can overwrite each other's order update
 - Severity: HIGH. CONFIRMED by reading the code; not reproduced yet.
@@ -339,7 +344,7 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
   - A new rule `@MaxUtf8Bytes(72)` on the password at customer registration and at staff account creation. A longer password gets `400` with a Vietnamese message that also says about 24 accented letters.
   - Login is unchanged (still up to 128 characters), so every existing account can still log in. An account created before the fix with a longer password still logs in on its first 72 bytes only.
 - Fix verified by: `TEST-036` (`InputValidationRulesTest`: 72 ASCII bytes accepted, 73 refused; 24 and 25 `ồ`; 18 and 19 `🌸`; a 128-character login password still valid). Backend CI run `46847115223` and Frontend CI run `46847115098` passed on `ff5ffb3`.
-- Review follow-up (`a487cbd`, after the security review of this branch: APPROVE WITH FOLLOW-UPS): the field message reaches the client only since `BUG-027` was fixed. The library itself is still affected by CVE-2025-22228 (`BUG-028`). The QA account registered in `flowerchain_dev` to reproduce this bug still has a password over 72 bytes; deleting it needs the owner's approval.
+- Review follow-up (`a487cbd`, after the security review of this branch: APPROVE WITH FOLLOW-UPS): the field message reaches the client only since `BUG-027` was fixed. The library itself is still affected by CVE-2025-22228 (`BUG-028`). The QA account registered in `flowerchain_dev` to reproduce this bug still has a password over 72 bytes; deleting it needs the owner's approval. The owner approved (answer "3a", 2026-12-02): `qa-mx5vg947-pw-33@example.test` was deleted from `flowerchain_dev`, and 17 QA customers remain.
 - Moves to CLOSED when merged.
 
 ### BUG-021: The revenue report counts an order on a period boundary in both adjacent periods
@@ -421,13 +426,22 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
 - Moves to CLOSED when merged.
 
 ### BUG-028: The backend uses Spring Security 6.4.3, which is affected by CVE-2025-22228 (bcrypt and long passwords)
-- Severity: MEDIUM. The version is CONFIRMED (`backend/pom.xml`: Spring Boot 3.4.3, which brings Spring Security 6.4.3). How the fixed version treats long passwords at login is NEEDS CONFIRMATION.
+- Severity: MEDIUM. The version is CONFIRMED (`backend/pom.xml`: Spring Boot 3.4.3, which brings Spring Security 6.4.3). Since Spring Security 6.4.4 the encoder refuses to hash more than 72 bytes (CONFIRMED by `TEST-041`).
 - Found: 2026-12-02, security-reviewer, review of the BUG-016 to BUG-021 fix.
 - Related: `FR-003`, `NFR-007`, `BUG-020`
 - Actual:
   - `BUG-020` is this CVE. Since `a487cbd` no new password can exceed 72 bytes, but the library is still a known-vulnerable version from February 2025.
   - After an upgrade, the encoder may throw for passwords over 72 bytes. Login calls `matches()` directly (`CustomerService`, `IdentityService`), which could turn a failed login into `500` and skip the failed-login audit entry.
-- Fix: not started. Upgrading needs the owner's approval (dependency change, `CLAUDE.md` §12). Then add a test: a login with a 100-byte password gets `401` and writes the failure audit entry.
+- Fix: the owner approved the upgrade to the latest 3.4.x (answer "2a", 2026-12-02; `DEC-031`). Branch `fix/BUG-028-spring-boot-upgrade` (`2acc130`, `297f58c`), not merged:
+  - Spring Boot 3.4.13.
+  - Registration and staff creation refuse a password over 72 bytes with `400 PASSWORD_TOO_LONG`, before the email lookup and before hashing.
+  - A login with such a password is an ordinary failed login (`401`, failure audit entry) without calling bcrypt.
+  - A Vietnamese label for the new code, and a row in `docs/api/errors-auth-and-examples.md`.
+- Fix verified by: `TEST-041`. `./mvnw.cmd -o test -B` 54 run, 0 failures (`297f58c`); frontend unit tests 47 passed (`2acc130`); Backend CI `47286673449` and Frontend CI `47286673712` passed on `297f58c`.
+- Security review (2026-12-04): APPROVE WITH FOLLOW-UPS.
+  - Done in `297f58c`: the length check runs before the email lookup, so `400` versus `409` no longer shows whether an email is registered; the comment on `matches` is corrected; a 72-byte Vietnamese password case was added.
+  - Logged as `BUG-032`: the 3.4 line no longer gets free updates.
+  - The QA account with a password over 72 bytes was already deleted (see `BUG-020`). Any other account created with such a password before the upgrade can no longer sign in, and there is no reset path.
 
 ### BUG-029: A slug, SKU or branch code with spaces around it passes the duplicate check and fails with 500
 - Severity: LOW. CONFIRMED by reading the code; not run. Only staff can send these values.
@@ -454,7 +468,23 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
 - Steps to reproduce: register with a `fullName` that contains U+202E (right-to-left override), or give a cancel reason with it.
 - Expected: refused, or stored without the control characters.
 - Actual: `@MinVisibleChars` does not count them, but the text is stored as sent, so staff screens show the text after it reversed. Names, recipient names and audit reasons can be made to look like something else.
-- Fix: not started. The owner chooses between refusing and removing these characters (`B27` d).
+- Fix: the owner chose to refuse them (`B27` d, answer "4a", 2026-12-02). Branch `fix/BUG-031-bidi-control-characters` (`6f96280`, `b73ebba`), stacked on `fix/BUG-016-021-input-validation`, not merged:
+  - New rule `@NoBidiControls` (U+202A to U+202E, U+2066 to U+2069) on every text field of a request body, except passwords and fields already limited by `@Pattern`.
+  - A hit gets `400 VALIDATION_FAILED` with a field error, shown in Vietnamese.
+  - Right-to-left letters and the plain direction marks (U+200E, U+200F, U+061C) are accepted.
+- Fix verified by: `TEST-042`. `./mvnw.cmd -o test -B` 122 run, 0 failures; frontend unit tests 49 passed; Backend CI `47288666357` and Frontend CI `47288666295` passed on `b73ebba`.
+- Security review (2026-12-04): APPROVE WITH FOLLOW-UPS.
+  - Done in `b73ebba`: emails, phone numbers, references, descriptions and codes are checked too; the test finds every request body by reflection and also checks `@Valid`.
+  - Also done in `b73ebba`: the first version wrote the characters raw in two source files (the "Trojan Source" pattern). They are now escapes, and a backend and a frontend test fail on any raw one.
+  - Open: a format rule for phone numbers waits for `B27` (a). Showing user text inside `<bdi>` in the apps would add defence in depth.
+
+### BUG-032: Spring Boot 3.4 no longer gets free security updates
+- Severity: MEDIUM. NEEDS CONFIRMATION: the end of free support for 3.4.x (2025-12-31) and the lines supported today come from the security reviewer's knowledge of the release calendar, not from a check against spring.io.
+- Found: 2026-12-04, security-reviewer, review of the `BUG-028` fix.
+- Related: `BUG-028`, `DEC-031`, `NFR-007`
+- Actual: `DEC-031` moves the backend to Spring Boot 3.4.13, probably the last free 3.4 release. A later CVE in Spring Framework 6.2, Spring Security 6.4 or Tomcat 10.1 would then have no free fix on this line.
+- Expected: the backend is on a line that still gets free security fixes, or a dependency scan lists the open CVEs and each one is handled.
+- Fix: not started. Needs the owner's decision: move to a supported line (a larger upgrade, possibly Spring Boot 4), or stay on 3.4 and override vulnerable libraries one by one after a dependency scan.
 
 ## Template
 
