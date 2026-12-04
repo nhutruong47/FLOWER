@@ -152,18 +152,18 @@
   --color-focus: #9a3b52;
   --tint-moss: #eee1db;
   --tint-clay: #f4e4d2;
-  /* Headings are Vietnamese (TASK-032), so they use the body family instead of Instrument Serif, which is kept
-     only for the Latin "FlowerChain" wordmark. Shared h1–h3 rules read these variables too. Be Vietnam Pro
-     (TASK-033) covers every Vietnamese letter and "₫", so no letter falls back to a system font any more. */
-  --font-display: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
+  /* Editorial Luxury serif for Vietnamese headings (Cormorant Garamond supports full Vietnamese diacritics
+     and italic glyphs), paired with Be Vietnam Pro for crisp body copy and tabular VND numerals. */
+  --font-display: "Cormorant Garamond", Georgia, "Times New Roman", serif;
   --font-body: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
-  --font-brand: "Instrument Serif", Georgia, serif;
-  --display-weight: 500;
-  --tracking-display: -0.02em;
-  --shop-paper-shadow: #2e1b1e21;
+  --font-brand: "Cormorant Garamond", "Instrument Serif", Georgia, serif;
+  --display-weight: 600;
+  --tracking-display: -0.015em;
+  --shop-paper-shadow: rgba(44, 34, 32, 0.1);
+  --shop-card-shadow: 0 14px 34px -20px rgba(44, 34, 32, 0.24), 0 2px 6px -2px rgba(44, 34, 32, 0.06);
   --shop-gutter: clamp(1rem, 4.4vw, 4.5rem);
   --shop-width: 1440px;
-  --shop-header-height: 72px;
+  --shop-header-height: 76px;
 
   display: flex;
   flex-direction: column;
@@ -173,12 +173,11 @@
   font-family: var(--font-body);
 }
 
-/* An accented phrase in a heading changes colour, not slant: Be Vietnam Pro is loaded without an italic, and a
-   synthesised slant would distort the Vietnamese diacritics. */
+/* Accented editorial phrases use true Cormorant Garamond italic in deep rose-burgundy. */
 .flower-shop :is(h1, h2, h3) em {
   color: var(--color-accent);
-  font-style: normal;
-  font-weight: inherit;
+  font-style: italic;
+  font-weight: 500;
 }
 
 .shop-wrap {

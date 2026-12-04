@@ -58,6 +58,36 @@ function requestProblem(problem: ProblemDetail): { message: string; code: string
 
 type SortOrder = "default" | "price-asc" | "price-desc";
 
+const GIFT_OCCASIONS = ["Sinh nhật", "Khai trương", "Kỷ niệm", "Chúc mừng", "Cảm ơn"] as const;
+
+const CARE_GUIDE_BY_UNIT: Record<string, readonly string[]> = {
+  BOUQUET: [
+    "Cắt vát gốc cành hoa 1–2 cm dưới vòi nước sạch trước khi cắm vào bình.",
+    "Thay nước sạch mỗi 1–2 ngày và loại bỏ lá ngập dưới mực nước.",
+    "Đặt hoa nơi thoáng mát, tránh ánh nắng trực tiếp và luồng gió điều hòa.",
+  ],
+  BASKET: [
+    "Châm thêm 50–80 ml nước sạch trực tiếp vào phần xốp cắm hoa mỗi ngày.",
+    "Phun sương nhẹ lên cánh hoa vào buổi sáng giúp hoa giữ độ căng mọng.",
+    "Tránh đặt giỏ hoa gần trái cây chín hoặc nguồn nhiệt cao.",
+  ],
+  BOX: [
+    "Tưới nhẹ nước vào giữa miếng xốp giữ ẩm mỗi 24 giờ, tránh làm ướt vỏ hộp giấy.",
+    "Đặt hộp hoa trên mặt phẳng mát mẻ, tránh nắng gắt để giữ phom dáng hoa.",
+    "Tỉa nhẹ các cánh ngoài nếu có dấu hiệu héo để hộp hoa luôn tươi mới.",
+  ],
+  STAND: [
+    "Phun sương đều lên hoa và lá 1–2 lần/ngày nếu đặt ở sảnh khai trương ngoài trời.",
+    "Bổ sung nước vào khối xốp ở hai tầng kệ vào cuối ngày để giữ hoa tươi lâu.",
+    "Ưu tiên đặt kệ nơi có mái che nhẹ để giữ màu sắc rực rỡ suốt sự kiện.",
+  ],
+  POT: [
+    "Tưới nhẹ vào phần rễ và giá thể 4–5 ngày/lần, không để nước đọng trên ngọn lá.",
+    "Đặt chậu lan nơi có ánh sáng tán xạ dịu nhẹ (20–28°C), tránh nắng trưa gắt.",
+    "Lan hồ điệp có thể trưng bày bền đẹp từ 4–6 tuần khi chăm sóc đúng cách.",
+  ],
+};
+
 interface NotificationItem {
   id: string;
   title?: string;
@@ -74,6 +104,8 @@ export function LiveCatalogPage({
   onOpenProduct,
   cart,
   onOpenCart,
+  wishlistIds = [],
+  onToggleWishlist,
 }: {
   shops: LiveBranches;
   selectedBranchId: string | null;
@@ -81,6 +113,8 @@ export function LiveCatalogPage({
   onOpenProduct: (sku: string) => void;
   cart: LiveCartController;
   onOpenCart: () => void;
+  wishlistIds?: readonly string[];
+  onToggleWishlist?: (productId: string) => void;
 }) {
   const branches = shops.state.status === "ready" ? shops.state.data : [];
   const activeBranch = branches.find((b) => b.id === selectedBranchId) ?? branches[0] ?? null;
@@ -245,66 +279,83 @@ export function LiveCatalogPage({
         />
       ) : (
         <div className="shop-product-grid" data-testid="live-catalog-grid">
-          {filteredProducts.map((product) => (
-            <article key={product.productId} className="shop-product" data-testid={`live-catalog-card-${product.sku}`}>
-              <a
-                className="shop-product-photo"
-                href={`/bouquets/${encodeURIComponent(product.sku.toLowerCase())}`}
-                aria-label={`Xem chi tiết ${product.name}`}
-                onClick={(e) => {
-                  e.preventDefault();
-                  onOpenProduct(product.sku);
-                }}
-              >
-                {product.imageUrl && (
-                  <img src={product.imageUrl} alt={product.name} loading="lazy" decoding="async" />
-                )}
-              </a>
-              <div className="shop-product-info">
-                <span className="live-card-sku">
-                  {product.sku}{product.unitLabel ? ` · Đơn vị: ${unitLabelText(product.unitLabel)}` : ""}
-                </span>
-                <h2 className="shop-product-title">
-                  <a
-                    href={`/bouquets/${encodeURIComponent(product.sku.toLowerCase())}`}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      onOpenProduct(product.sku);
-                    }}
-                  >
-                    {product.name}
-                  </a>
-                </h2>
-                {product.description && <p className="shop-product-description">{product.description}</p>}
-                <span className="shop-product-stock" data-available={product.inStock}>
-                  {product.inStock ? `Còn ${product.availableStock} tại chi nhánh này` : "Tạm hết hàng tại đây"}
-                </span>
-                <div className="shop-product-purchase">
-                  <span className="shop-product-price tabular-nums">{formatVnd(product.unitPrice)}</span>
-                </div>
-                <div className="live-card-actions">
-                  <Button
-                    variant="secondary"
-                    onClick={() => onOpenProduct(product.sku)}
-                  >
-                    Chi tiết
-                  </Button>
-                  {product.inStock ? (
-                    <Button
-                      variant="primary"
-                      onClick={() => handleAdd(product)}
-                    >
-                      {justAddedSku === product.sku ? "Đã thêm vào giỏ" : "Thêm vào giỏ"}
-                    </Button>
-                  ) : (
-                    <Button variant="secondary" onClick={() => onOpenProduct(product.sku)}>
-                      Xem chi nhánh khác
-                    </Button>
+          {filteredProducts.map((product) => {
+            const isSaved = wishlistIds.includes(product.productId);
+            return (
+              <article key={product.productId} className="shop-product" data-testid={`live-catalog-card-${product.sku}`}>
+                <a
+                  className="shop-product-photo"
+                  href={`/bouquets/${encodeURIComponent(product.sku.toLowerCase())}`}
+                  aria-label={`Xem chi tiết ${product.name}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onOpenProduct(product.sku);
+                  }}
+                >
+                  {product.unitLabel && (
+                    <span className="atelier-card-badge">{unitLabelText(product.unitLabel)}</span>
                   )}
+                  {product.imageUrl && (
+                    <img src={product.imageUrl} alt={product.name} loading="lazy" decoding="async" />
+                  )}
+                </a>
+                {onToggleWishlist && (
+                  <button
+                    type="button"
+                    className="shop-product-save"
+                    aria-label={isSaved ? `Bỏ lưu ${product.name}` : `Lưu yêu thích ${product.name}`}
+                    aria-pressed={isSaved}
+                    onClick={() => onToggleWishlist(product.productId)}
+                  >
+                    <span aria-hidden="true">{isSaved ? "♥" : "♡"}</span>
+                  </button>
+                )}
+                <div className="shop-product-info">
+                  <span className="live-card-sku">
+                    {product.sku}{product.unitLabel ? ` · Đơn vị: ${unitLabelText(product.unitLabel)}` : ""}
+                  </span>
+                  <h2 className="shop-product-title">
+                    <a
+                      href={`/bouquets/${encodeURIComponent(product.sku.toLowerCase())}`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onOpenProduct(product.sku);
+                      }}
+                    >
+                      {product.name}
+                    </a>
+                  </h2>
+                  {product.description && <p className="shop-product-description">{product.description}</p>}
+                  <span className="shop-product-stock" data-available={product.inStock}>
+                    {product.inStock ? `Còn ${product.availableStock} tại chi nhánh này` : "Tạm hết hàng tại đây"}
+                  </span>
+                  <div className="shop-product-purchase">
+                    <span className="shop-product-price tabular-nums">{formatVnd(product.unitPrice)}</span>
+                  </div>
+                  <div className="live-card-actions">
+                    <Button
+                      variant="secondary"
+                      onClick={() => onOpenProduct(product.sku)}
+                    >
+                      Chi tiết
+                    </Button>
+                    {product.inStock ? (
+                      <Button
+                        variant="primary"
+                        onClick={() => handleAdd(product)}
+                      >
+                        {justAddedSku === product.sku ? "Đã thêm vào giỏ" : "Thêm vào giỏ"}
+                      </Button>
+                    ) : (
+                      <Button variant="secondary" onClick={() => onOpenProduct(product.sku)}>
+                        Xem chi nhánh khác
+                      </Button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            </article>
-          ))}
+              </article>
+            );
+          })}
         </div>
       )}
 
@@ -327,6 +378,10 @@ export function LiveProductDetailPage({
   onBackToCatalog,
   cart,
   onGoToCheckout,
+  wishlistIds = [],
+  onToggleWishlist,
+  onGoHome,
+  onOpenProduct,
 }: {
   sku: string;
   shops: LiveBranches;
@@ -335,12 +390,22 @@ export function LiveProductDetailPage({
   onBackToCatalog: () => void;
   cart: LiveCartController;
   onGoToCheckout: () => void;
+  wishlistIds?: readonly string[];
+  onToggleWishlist?: (productId: string) => void;
+  onGoHome?: () => void;
+  onOpenProduct?: (sku: string) => void;
 }) {
   const branches = shops.state.status === "ready" ? shops.state.data : [];
   const activeBranch = branches.find((b) => b.id === selectedBranchId) ?? branches[0] ?? null;
+  const branchCatalog = useLiveBranchProducts(activeBranch?.id ?? null, 50);
   const [offers, setOffers] = useState<CrossBranchOffer[] | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [addedNotice, setAddedNotice] = useState(false);
+  const [occasion, setOccasion] = useState<string>("");
+  const [giftNote, setGiftNote] = useState<string>("");
+  const [activeTab, setActiveTab] = useState<"details" | "care" | "delivery">("details");
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
     if (branches.length === 0) return;
@@ -356,6 +421,16 @@ export function LiveProductDetailPage({
   const fallbackOffer = offers?.find((o) => o.product !== null) ?? null;
   const displayProduct = currentOffer?.product ?? fallbackOffer?.product ?? null;
   const maxQty = Math.max(1, currentOffer?.product?.availableStock ?? 1);
+
+  const relatedProducts = useMemo(() => {
+    if (branchCatalog.state.status !== "ready" || !displayProduct) return [];
+    const others = branchCatalog.state.data.items.filter(
+      (item) => item.sku.toUpperCase() !== displayProduct.sku.toUpperCase() && item.inStock,
+    );
+    const sameCategory = others.filter((item) => item.categoryId === displayProduct.categoryId);
+    const rest = others.filter((item) => item.categoryId !== displayProduct.categoryId);
+    return [...sameCategory, ...rest].slice(0, 4);
+  }, [branchCatalog.state, displayProduct]);
 
   useEffect(() => {
     setQuantity((q) => Math.min(Math.max(1, q), maxQty));
@@ -378,9 +453,33 @@ export function LiveProductDetailPage({
   }
 
   const inStockHere = Boolean(currentOffer?.product?.inStock);
+  const isSaved = wishlistIds.includes(displayProduct.productId);
+  const careTips = CARE_GUIDE_BY_UNIT[displayProduct.unitLabel ?? "BOUQUET"] ?? CARE_GUIDE_BY_UNIT.BOUQUET;
+
+  function handleShare() {
+    if (typeof window === "undefined") return;
+    const url = window.location.href;
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(url).catch(() => {});
+    }
+    setCopiedLink(true);
+    window.setTimeout(() => setCopiedLink(false), 1800);
+  }
 
   return (
     <section data-testid="live-product-detail">
+      <nav className="atelier-breadcrumb" aria-label="Đường dẫn trang">
+        {onGoHome && (
+          <>
+            <button type="button" onClick={onGoHome}>Trang chủ</button>
+            <span aria-hidden="true">›</span>
+          </>
+        )}
+        <button type="button" onClick={onBackToCatalog}>Danh mục hoa</button>
+        <span aria-hidden="true">›</span>
+        <span aria-current="page">{displayProduct.name}</span>
+      </nav>
+
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "1rem" }}>
         <Button variant="secondary" onClick={onBackToCatalog}>
           ← Quay lại danh mục hoa
@@ -404,17 +503,50 @@ export function LiveProductDetailPage({
       </div>
 
       <div className="live-detail-layout">
-        <div className="live-detail-photo">
+        <div
+          className="live-detail-photo atelier-detail-photo-wrap"
+          role="button"
+          tabIndex={0}
+          aria-label={`Phóng to ảnh ${displayProduct.name}`}
+          onClick={() => setLightboxOpen(true)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              setLightboxOpen(true);
+            }
+          }}
+        >
           {displayProduct.imageUrl && (
             <img src={displayProduct.imageUrl} alt={displayProduct.name} />
           )}
+          <span className="atelier-zoom-hint">Nhấn để xem ảnh lớn</span>
         </div>
 
         <div className="live-detail-panel">
           <span className="live-card-sku">
             SKU: {displayProduct.sku}{displayProduct.unitLabel ? ` · Đơn vị: ${unitLabelText(displayProduct.unitLabel)}` : ""}
           </span>
-          <h1>{displayProduct.name}</h1>
+
+          <div className="atelier-detail-header-row">
+            <h1>{displayProduct.name}</h1>
+            <div className="atelier-detail-utility-btns">
+              {onToggleWishlist && (
+                <button
+                  type="button"
+                  className="atelier-icon-pill"
+                  aria-pressed={isSaved}
+                  onClick={() => onToggleWishlist(displayProduct.productId)}
+                >
+                  <span aria-hidden="true">{isSaved ? "♥" : "♡"}</span>
+                  <span>{isSaved ? "Đã lưu" : "Yêu thích"}</span>
+                </button>
+              )}
+              <button type="button" className="atelier-icon-pill" onClick={handleShare}>
+                {copiedLink ? "Đã chép link ✓" : "Chia sẻ"}
+              </button>
+            </div>
+          </div>
+
           <p>{displayProduct.description}</p>
 
           <div className="live-detail-price-box">
@@ -432,50 +564,138 @@ export function LiveProductDetailPage({
             )}
 
             {inStockHere && currentOffer?.product && (
-              <div className="live-qty-row">
-                <div className="live-qty-stepper" aria-label="Chọn số lượng">
-                  <button
-                    type="button"
-                    aria-label="Giảm số lượng"
-                    disabled={quantity <= 1}
-                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                  >
-                    −
-                  </button>
-                  <span>{quantity}</span>
-                  <button
-                    type="button"
-                    aria-label="Tăng số lượng"
-                    disabled={quantity >= maxQty}
-                    onClick={() => setQuantity((q) => Math.min(maxQty, q + 1))}
-                  >
-                    +
-                  </button>
+              <>
+                <div className="atelier-gift-box">
+                  <h2 className="atelier-gift-box-title">Tùy chọn quà tặng &amp; thiệp chúc mừng miễn phí</h2>
+                  <div className="atelier-occasion-pills" role="group" aria-label="Chọn dịp tặng hoa">
+                    {GIFT_OCCASIONS.map((item) => (
+                      <button
+                        key={item}
+                        type="button"
+                        className="atelier-occasion-pill"
+                        aria-pressed={occasion === item}
+                        onClick={() => setOccasion((curr) => (curr === item ? "" : item))}
+                      >
+                        {item}
+                      </button>
+                    ))}
+                  </div>
+                  <FormField id="detail-gift-note" label="Lời nhắn in thiệp (tùy chọn)">
+                    <textarea
+                      id="detail-gift-note"
+                      className="atelier-gift-textarea"
+                      maxLength={220}
+                      placeholder="VD: Chúc mừng sinh nhật thật rực rỡ! — Từ Minh"
+                      value={giftNote}
+                      onChange={(e) => setGiftNote(e.target.value)}
+                    />
+                  </FormField>
                 </div>
 
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    cart.addItem(currentOffer.product!, quantity);
-                    setAddedNotice(true);
-                    window.setTimeout(() => setAddedNotice(false), 1800);
-                  }}
-                >
-                  {addedNotice ? "Đã thêm vào giỏ" : "Thêm vào giỏ"}
-                </Button>
+                <div className="live-qty-row">
+                  <div className="live-qty-stepper" aria-label="Chọn số lượng">
+                    <button
+                      type="button"
+                      aria-label="Giảm số lượng"
+                      disabled={quantity <= 1}
+                      onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                    >
+                      −
+                    </button>
+                    <span>{quantity}</span>
+                    <button
+                      type="button"
+                      aria-label="Tăng số lượng"
+                      disabled={quantity >= maxQty}
+                      onClick={() => setQuantity((q) => Math.min(maxQty, q + 1))}
+                    >
+                      +
+                    </button>
+                  </div>
 
-                <Button
-                  variant="primary"
-                  onClick={() => {
-                    cart.addItem(currentOffer.product!, quantity);
-                    onGoToCheckout();
-                  }}
-                >
-                  Đặt giao ngay
-                </Button>
-              </div>
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      cart.addItem(currentOffer.product!, quantity, { occasion, giftNote });
+                      setAddedNotice(true);
+                      window.setTimeout(() => setAddedNotice(false), 1800);
+                    }}
+                  >
+                    {addedNotice ? "Đã thêm vào giỏ" : "Thêm vào giỏ"}
+                  </Button>
+
+                  <Button
+                    variant="primary"
+                    onClick={() => {
+                      cart.addItem(currentOffer.product!, quantity, { occasion, giftNote });
+                      onGoToCheckout();
+                    }}
+                  >
+                    Đặt giao ngay
+                  </Button>
+                </div>
+              </>
             )}
           </div>
+        </div>
+      </div>
+
+      <div className="atelier-tabs">
+        <div className="atelier-tab-list" role="tablist" aria-label="Thông tin chi tiết mẫu hoa">
+          <button
+            type="button"
+            role="tab"
+            className="atelier-tab-btn"
+            aria-selected={activeTab === "details"}
+            onClick={() => setActiveTab("details")}
+          >
+            Mô tả &amp; Quy cách
+          </button>
+          <button
+            type="button"
+            role="tab"
+            className="atelier-tab-btn"
+            aria-selected={activeTab === "care"}
+            onClick={() => setActiveTab("care")}
+          >
+            Hướng dẫn chăm sóc
+          </button>
+          <button
+            type="button"
+            role="tab"
+            className="atelier-tab-btn"
+            aria-selected={activeTab === "delivery"}
+            onClick={() => setActiveTab("delivery")}
+          >
+            Giao hàng &amp; Thanh toán
+          </button>
+        </div>
+
+        <div className="atelier-tab-panel" role="tabpanel">
+          {activeTab === "details" && (
+            <>
+              <p>{displayProduct.description}</p>
+              <ul>
+                <li><strong>Mã sản phẩm:</strong> {displayProduct.sku}</li>
+                <li><strong>Quy cách:</strong> {displayProduct.unitLabel ? unitLabelText(displayProduct.unitLabel) : "Hoa tươi tuyển chọn"} — cắm thủ công mới tại cửa hàng khi xác nhận đơn.</li>
+                <li><strong>Quà tặng kèm:</strong> Thiệp chúc mừng in lời nhắn riêng theo yêu cầu.</li>
+              </ul>
+            </>
+          )}
+          {activeTab === "care" && (
+            <ul>
+              {careTips.map((tip) => (
+                <li key={tip}>{tip}</li>
+              ))}
+            </ul>
+          )}
+          {activeTab === "delivery" && (
+            <ul>
+              <li>Hệ thống tự động chọn chi nhánh FlowerChain gần địa chỉ người nhận nhất có đủ hàng cho toàn bộ giỏ.</li>
+              <li>Tổng tiền (gồm giá tại chi nhánh giao và phí giao hàng) được hiển thị rõ để bạn xác nhận trước khi chốt đơn.</li>
+              <li>Thanh toán tiền mặt trực tiếp khi nhận hoa (COD).</li>
+            </ul>
+          )}
         </div>
       </div>
 
@@ -520,6 +740,67 @@ export function LiveProductDetailPage({
           </tbody>
         </table>
       </div>
+
+      {relatedProducts.length > 0 && onOpenProduct && (
+        <div className="atelier-related" data-testid="related-products">
+          <h2>Có thể bạn <em>cũng thích</em></h2>
+          <div className="shop-product-grid">
+            {relatedProducts.map((rel) => (
+              <article key={rel.productId} className="shop-product">
+                <a
+                  className="shop-product-photo"
+                  href={`/bouquets/${encodeURIComponent(rel.sku.toLowerCase())}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onOpenProduct(rel.sku);
+                  }}
+                >
+                  {rel.unitLabel && <span className="atelier-card-badge">{unitLabelText(rel.unitLabel)}</span>}
+                  {rel.imageUrl && <img src={rel.imageUrl} alt={rel.name} loading="lazy" decoding="async" />}
+                </a>
+                <div className="shop-product-info">
+                  <span className="live-card-sku">{rel.sku}</span>
+                  <h3 className="shop-product-title">
+                    <a
+                      href={`/bouquets/${encodeURIComponent(rel.sku.toLowerCase())}`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onOpenProduct(rel.sku);
+                      }}
+                    >
+                      {rel.name}
+                    </a>
+                  </h3>
+                  <div className="shop-product-purchase">
+                    <span className="shop-product-price tabular-nums">{formatVnd(rel.unitPrice)}</span>
+                    <Button variant="secondary" onClick={() => onOpenProduct(rel.sku)}>
+                      Xem
+                    </Button>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {lightboxOpen && displayProduct.imageUrl && (
+        <div
+          className="atelier-lightbox-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Ảnh lớn ${displayProduct.name}`}
+          onClick={() => setLightboxOpen(false)}
+        >
+          <div className="atelier-lightbox-content" onClick={(e) => e.stopPropagation()}>
+            <img src={displayProduct.imageUrl} alt={displayProduct.name} />
+            <p className="atelier-lightbox-caption">{displayProduct.name}</p>
+            <Button variant="secondary" onClick={() => setLightboxOpen(false)}>
+              Đóng ảnh
+            </Button>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
@@ -575,6 +856,13 @@ export function LiveCartDrawer({
                 <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem" }}>
                   <strong>{item.name}</strong>
                   <span className="live-card-sku">{item.sku}</span>
+                  {(item.occasion || item.giftNote) && (
+                    <div className="atelier-cart-gift-tag">
+                      {item.occasion && <strong>Dịp: {item.occasion}</strong>}
+                      {item.occasion && item.giftNote ? " · " : ""}
+                      {item.giftNote && <span>Thiệp: “{item.giftNote}”</span>}
+                    </div>
+                  )}
                   <span className="tabular-nums">{formatVnd(item.unitPrice)}</span>
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem" }}>
                     <div className="live-qty-stepper">

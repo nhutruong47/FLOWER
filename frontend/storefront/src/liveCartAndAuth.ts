@@ -9,6 +9,8 @@ export interface LiveCartItem {
   unitPrice: string;
   availableStock: number;
   quantity: number;
+  occasion?: string;
+  giftNote?: string;
 }
 
 const CART_STORAGE_KEY = "flowerchain:live-cart:v1";
@@ -48,7 +50,11 @@ export interface LiveCartController {
   items: LiveCartItem[];
   totalCount: number;
   subtotal: number;
-  addItem: (product: StorefrontProductResponse, quantity?: number) => void;
+  addItem: (
+    product: StorefrontProductResponse,
+    quantity?: number,
+    options?: { occasion?: string; giftNote?: string },
+  ) => void;
   /** availableStock, when given, is the stock at the shop the customer is looking at now; it replaces the stored one. */
   setQuantity: (productId: string, quantity: number, availableStock?: number) => void;
   removeItem: (productId: string) => void;
@@ -62,39 +68,52 @@ export function useLiveCart(): LiveCartController {
     writeStoredCart(items);
   }, [items]);
 
-  const addItem = useCallback((product: StorefrontProductResponse, quantity = 1) => {
-    const safeQty = Math.max(1, Math.floor(quantity));
-    setItems((prev) => {
-      const existing = prev.find((line) => line.productId === product.productId);
-      const maxStock = Math.max(1, product.availableStock || 1);
-      if (existing) {
-        const nextQty = Math.min(maxStock, existing.quantity + safeQty);
-        return prev.map((line) =>
-          line.productId === product.productId
-            ? {
-                ...line,
-                unitPrice: product.unitPrice,
-                availableStock: product.availableStock,
-                imageUrl: product.imageUrl ?? line.imageUrl,
-                quantity: nextQty,
-              }
-            : line,
-        );
-      }
-      return [
-        ...prev,
-        {
-          productId: product.productId,
-          sku: product.sku,
-          name: product.name,
-          imageUrl: product.imageUrl,
-          unitPrice: product.unitPrice,
-          availableStock: product.availableStock,
-          quantity: Math.min(maxStock, safeQty),
-        },
-      ];
-    });
-  }, []);
+  const addItem = useCallback(
+    (
+      product: StorefrontProductResponse,
+      quantity = 1,
+      options?: { occasion?: string; giftNote?: string },
+    ) => {
+      const safeQty = Math.max(1, Math.floor(quantity));
+      const cleanOccasion = options?.occasion?.trim() || undefined;
+      const cleanNote = options?.giftNote?.trim() || undefined;
+      setItems((prev) => {
+        const existing = prev.find((line) => line.productId === product.productId);
+        const maxStock = Math.max(1, product.availableStock || 1);
+        if (existing) {
+          const nextQty = Math.min(maxStock, existing.quantity + safeQty);
+          return prev.map((line) =>
+            line.productId === product.productId
+              ? {
+                  ...line,
+                  unitPrice: product.unitPrice,
+                  availableStock: product.availableStock,
+                  imageUrl: product.imageUrl ?? line.imageUrl,
+                  quantity: nextQty,
+                  occasion: cleanOccasion ?? line.occasion,
+                  giftNote: cleanNote ?? line.giftNote,
+                }
+              : line,
+          );
+        }
+        return [
+          ...prev,
+          {
+            productId: product.productId,
+            sku: product.sku,
+            name: product.name,
+            imageUrl: product.imageUrl,
+            unitPrice: product.unitPrice,
+            availableStock: product.availableStock,
+            quantity: Math.min(maxStock, safeQty),
+            occasion: cleanOccasion,
+            giftNote: cleanNote,
+          },
+        ];
+      });
+    },
+    [],
+  );
 
   const setQuantity = useCallback((productId: string, quantity: number, availableStock?: number) => {
     setItems((prev) => {

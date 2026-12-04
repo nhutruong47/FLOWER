@@ -54,6 +54,7 @@ import "./storefront.css";
 import "./storefront-collection.css";
 import "./storefront-footer.css";
 import "./storefront-motion-3d.css";
+import "./storefront-luxury.css";
 
 interface CartLine {
   productId: string;
@@ -686,6 +687,9 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
   return (
     <div className="flower-shop">
       <a className="shop-skip" href="#shop-content">Bỏ qua, tới nội dung chính</a>
+      <div className="atelier-announcement">
+        <span>FlowerChain Atelier · Hoa tươi tuyển chọn theo mùa · Cắm thủ công tại từng chi nhánh · Thanh toán khi nhận hàng</span>
+      </div>
       <header className="shop-header">
         <div className="shop-wrap shop-header-inner">
           <StorefrontWordmark onClick={() => setRoute("home")} />
@@ -838,6 +842,33 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
               </div>
             </HomeHero>
 
+            <section className="atelier-pillars" aria-label="Điểm nổi bật tại FlowerChain">
+              <div className="shop-wrap">
+                <ul className="atelier-pillars-grid">
+                  <li className="atelier-pillar">
+                    <span className="atelier-pillar-kicker">01 · Tuyển chọn</span>
+                    <strong>Hoa tươi theo mùa</strong>
+                    <span>Cắt mới và tuyển chọn kỹ lưỡng tại từng cửa hàng.</span>
+                  </li>
+                  <li className="atelier-pillar">
+                    <span className="atelier-pillar-kicker">02 · Thủ công</span>
+                    <strong>Cắm hoa theo từng đơn</strong>
+                    <span>Tặng kèm thiệp in lời nhắn riêng theo dịp tặng.</span>
+                  </li>
+                  <li className="atelier-pillar">
+                    <span className="atelier-pillar-kicker">03 · Minh bạch</span>
+                    <strong>Giá rõ theo chi nhánh</strong>
+                    <span>Hiển thị chính xác giá và tồn kho thực tế trước khi đặt.</span>
+                  </li>
+                  <li className="atelier-pillar">
+                    <span className="atelier-pillar-kicker">04 · An tâm</span>
+                    <strong>Thanh toán khi nhận</strong>
+                    <span>Đặt giao tận nơi và thanh toán tiền mặt khi hoa tới tay.</span>
+                  </li>
+                </ul>
+              </div>
+            </section>
+
             {demoMode ? (
               <section className="shop-wrap shop-collection" aria-labelledby="shop-collection-title">
                 <div className="shop-section-head">
@@ -875,6 +906,8 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
             onOpenProduct={(targetSku) => setRoute("product-detail", targetSku)}
             cart={liveCart}
             onOpenCart={() => setCartDrawerOpen(true)}
+            wishlistIds={wishlistIds}
+            onToggleWishlist={handleToggleWishlist}
           />
         )}
         {route === "catalog" && demoMode && (
@@ -956,6 +989,10 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
             onBackToCatalog={() => setRoute("catalog")}
             cart={liveCart}
             onGoToCheckout={() => setRoute("order-delivery")}
+            wishlistIds={wishlistIds}
+            onToggleWishlist={handleToggleWishlist}
+            onGoHome={() => setRoute("home")}
+            onOpenProduct={(targetSku) => setRoute("product-detail", targetSku)}
           />
         )}
         {route === "product-detail" && demoMode && (
