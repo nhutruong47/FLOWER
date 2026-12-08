@@ -549,6 +549,43 @@ export function LiveDeliveryOrder({
               {preset.label}
             </button>
           ))}
+          <button
+            type="button"
+            className="atelier-occasion-pill"
+            disabled={locked}
+            onClick={async () => {
+              const form = document.getElementById("live-address-form") as HTMLFormElement | null;
+              if (!form) return;
+              const data = new FormData(form);
+              const q = [
+                fieldValue(data, "deliveryStreetAddress"),
+                fieldValue(data, "deliveryDistrict"),
+                fieldValue(data, "deliveryCity"),
+              ].filter(Boolean).join(", ");
+              if (q.length < 3) {
+                setMessage("Hãy nhập địa chỉ, quận hoặc thành phố trước khi tìm tọa độ tự động.");
+                return;
+              }
+              try {
+                const res = await publicApi.get<{ latitude: number; longitude: number; district?: string; city?: string }>(
+                  `${storefront}/geocode?q=${encodeURIComponent(q)}`,
+                );
+                const setVal = (name: string, val: string) => {
+                  const el = form.elements.namedItem(name);
+                  if (el instanceof HTMLInputElement && val) el.value = val;
+                };
+                setVal("deliveryLatitude", String(res.latitude));
+                setVal("deliveryLongitude", String(res.longitude));
+                if (res.district && !fieldValue(data, "deliveryDistrict")) setVal("deliveryDistrict", res.district);
+                if (res.city && !fieldValue(data, "deliveryCity")) setVal("deliveryCity", res.city);
+                clearReview();
+              } catch {
+                setMessage("Chưa tìm được tọa độ cho địa chỉ này. Bạn hãy chọn nhanh khu vực hoặc nhập tọa độ thủ công.");
+              }
+            }}
+          >
+            Tìm tọa độ từ địa chỉ
+          </button>
         </div>
         {/* Submitted by the "Lấy báo giá giao hàng" button in the order box (form="live-address-form"). */}
         <form id="live-address-form" method="post" onChange={clearReview} onSubmit={requestQuote} aria-busy={busy === "quote"}>

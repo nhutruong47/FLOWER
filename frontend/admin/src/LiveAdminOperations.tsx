@@ -50,6 +50,7 @@ export function LiveAdminOperations() {
   // Price update form
   const [priceProductId, setPriceProductId] = useState("");
   const [priceAmount, setPriceAmount] = useState("");
+  const [uploadedImageUrl, setUploadedImageUrl] = useState("");
   // Goods receipt form
   const [receiptProductId, setReceiptProductId] = useState("");
   const [receiptQty, setReceiptQty] = useState("10");
@@ -347,6 +348,44 @@ export function LiveAdminOperations() {
             </FormField>
             <Button type="submit" loading={busy}>Cập nhật giá chi nhánh</Button>
           </form>
+
+          <div className="admin-card" style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+            <h3>Tải ảnh sản phẩm lên Storage / CDN</h3>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (!file || !session) return;
+                setBusy(true);
+                setError("");
+                setNotice("");
+                try {
+                  const form = new FormData();
+                  form.append("file", file);
+                  const res = await fetch("/api/v1/admin/media/upload", {
+                    method: "POST",
+                    headers: { Authorization: `Bearer ${session.accessToken}` },
+                    body: form,
+                  });
+                  if (!res.ok) throw new Error("Upload failed");
+                  const data = (await res.json()) as { url: string; storage: string };
+                  setUploadedImageUrl(data.url);
+                  setNotice(`Đã tải ảnh lên (${data.storage}): ${data.url}`);
+                } catch {
+                  setError("Không thể tải ảnh lên. Kiểm tra định dạng JPG/PNG/WebP và dung lượng <= 5 MB.");
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            />
+            {uploadedImageUrl && (
+              <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
+                <img src={uploadedImageUrl} alt="Ảnh vừa tải lên" style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 4 }} />
+                <code>{uploadedImageUrl}</code>
+              </div>
+            )}
+          </div>
 
           <div className="admin-card">
             <h2>Danh mục sản phẩm ({products.length})</h2>

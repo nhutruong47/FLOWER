@@ -37,5 +37,30 @@ management:
 flowerchain:
   security:
     cors-allowed-origins: ${FLOWERCHAIN_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:5174}
+    turnstile-secret-key: ${FLOWERCHAIN_TURNSTILE_SECRET_KEY:}
   payment:
     webhook-secret: ${FLOWERCHAIN_PAYMENT_WEBHOOK_SECRET:dev-only-placeholder-webhook-secret-change-in-env}
+    vnpay-tmn-code: ${FLOWERCHAIN_VNPAY_TMN_CODE:}
+    vnpay-hash-secret: ${FLOWERCHAIN_VNPAY_HASH_SECRET:}
+    vnpay-return-url: ${FLOWERCHAIN_VNPAY_RETURN_URL:http://localhost:5173/payment-status}
+    payos-client-id: ${FLOWERCHAIN_PAYOS_CLIENT_ID:}
+    payos-api-key: ${FLOWERCHAIN_PAYOS_API_KEY:}
+    payos-checksum-key: ${FLOWERCHAIN_PAYOS_CHECKSUM_KEY:}
+  geocoding:
+    goong-api-key: ${FLOWERCHAIN_GOONG_API_KEY:}
+  notification:
+    resend-api-key: ${FLOWERCHAIN_RESEND_API_KEY:}
+    email-from: ${FLOWERCHAIN_EMAIL_FROM:FlowerChain <no-reply@flowerchain.vn>}
+    zalo-zns-url: ${FLOWERCHAIN_ZALO_ZNS_URL:}
+    zalo-zns-token: ${FLOWERCHAIN_ZALO_ZNS_TOKEN:}
+  storage:
+    endpoint: ${FLOWERCHAIN_STORAGE_ENDPOINT:}
+    bucket: ${FLOWERCHAIN_STORAGE_BUCKET:}
+    region: ${FLOWERCHAIN_STORAGE_REGION:auto}
+    access-key: ${FLOWERCHAIN_STORAGE_ACCESS_KEY:}
+    secret-key: ${FLOWERCHAIN_STORAGE_SECRET_KEY:}
+    public-url: ${FLOWERCHAIN_STORAGE_PUBLIC_URL:}
+    local-dir: ${FLOWERCHAIN_STORAGE_LOCAL_DIR:uploads}
+  courier:
+    ahamove-base-url: ${FLOWERCHAIN_AHAMOVE_BASE_URL:https://api.ahamove.com/v1}
+    ahamove-api-key: ${FLOWERCHAIN_AHAMOVE_API_KEY:}

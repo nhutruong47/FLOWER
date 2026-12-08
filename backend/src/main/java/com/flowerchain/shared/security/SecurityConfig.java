@@ -39,6 +39,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/storefront/branches").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/storefront/categories").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/storefront/branches/*/products").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/storefront/geocode").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/media/*").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/storefront/auth/register").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/storefront/auth/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/admin/auth/login").permitAll()
