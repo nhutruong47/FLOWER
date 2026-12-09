@@ -50,7 +50,8 @@ class OnlineOrderStaffTransitionTest {
                 "PENDING_PAYMENT", paymentMethod, "UNPAID", "VND", new BigDecimal("450000.00"), BigDecimal.ZERO,
                 BigDecimal.ZERO, new BigDecimal("450000.00"), "Lan", "0900000001", "12 Nguyen Hue", "Quan 1", "HCM",
                 new BigDecimal("10.770000"), new BigDecimal("106.700000"), null, null, NOW.plusSeconds(900), NOW);
-        when(orderRepository.findById(order.getId())).thenReturn(Optional.of(order));
+        // BUG-012: a staff change reads the order with the row lock.
+        when(orderRepository.findByIdForUpdate(order.getId())).thenReturn(Optional.of(order));
         when(orderRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(lineRepository.findByOrderId(order.getId())).thenReturn(List.of());
         return order;

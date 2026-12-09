@@ -134,7 +134,9 @@ class PaymentPipelineHardeningTest {
         assertThat(event.getValue().processingBranchId()).isEqualTo(branchId);
 
         // Staff refund it in full: the payment becomes REFUNDED, the cancelled order's payment status is untouched.
-        when(paymentRepository.findById(payment.getId())).thenReturn(Optional.of(payment));
+        // BUG-012: a refund locks the order first, then reads the payment with its own lock.
+        when(paymentRepository.findOrderIdById(payment.getId())).thenReturn(Optional.of(orderId));
+        when(paymentRepository.findByIdForUpdate(payment.getId())).thenReturn(Optional.of(payment));
         when(refundRepository.findByPaymentId(payment.getId())).thenReturn(List.of());
         when(refundRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         paymentService.createRefund(

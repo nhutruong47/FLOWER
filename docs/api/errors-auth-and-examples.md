@@ -43,6 +43,8 @@ Every error response uses `Content-Type: application/problem+json` and never exp
 |---|---|---|---|---|
 | `400` | `VALIDATION_FAILED` | `/problems/validation-failed` | Bean Validation failure on request fields (includes `errors` map of field names to messages) or invalid query parameter (`size > 100`). | `NFR-001`, `NFR-008` |
 | `400` | `IDEMPOTENCY_KEY_REQUIRED` | `/problems/idempotency-key-required` | Missing `Idempotency-Key` header on order placement or refund creation. | `NFR-004` |
+| `400` | `WEBHOOK_CURRENCY_MISMATCH` | `/problems/webhook-currency-mismatch` | A verified payment webhook names a currency other than the order's (`USD 350000` for a `VND 350000` order). The order is not paid and no payment is recorded. A webhook without `currencyCode` gets `INVALID_WEBHOOK_PAYLOAD` (`BUG-013`). | `REQ-009`, `FR-025`, `FR-026` |
+| `400` | `DUPLICATE_TRANSFER_PRODUCT` | `/problems/duplicate-transfer-product` | A stock transfer create, dispatch or receipt names the same product twice, or a line has no product. Checked after branch scope and before the transfer is locked; nothing changes (`BUG-026`). | `REQ-015`, `REQ-008`, `FR-018` |
 | `401` | `AUTH_UNAUTHORIZED` | `/problems/unauthorized` | Missing, expired, or invalid authentication token/session, or invalid login credentials. | `FR-001`, `FR-002` |
 | `401` | `WEBHOOK_SIGNATURE_INVALID` | `/problems/webhook-signature-invalid` | Missing or invalid cryptographic signature on `/api/v1/webhooks/payments/{provider}`. Performs zero state changes. | `REQ-009`, `FR-025` |
 | `403` | `AUTH_FORBIDDEN_ROLE` | `/problems/forbidden-role` | Authenticated user's role is not permitted for the endpoint (e.g., branch staff calling `POST /api/v1/admin/products`). | `REQ-003`, `FR-006`, `FR-010` |

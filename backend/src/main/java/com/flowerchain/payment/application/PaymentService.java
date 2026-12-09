@@ -125,10 +125,11 @@ public class PaymentService implements PaymentApi {
                 || payload.transactionId() == null || payload.transactionId().isBlank()
                 || payload.orderId() == null
                 || payload.status() == null || payload.status().isBlank()
-                || payload.amount() == null || payload.amount().isBlank()) {
+                || payload.amount() == null || payload.amount().isBlank()
+                || payload.currencyCode() == null || payload.currencyCode().isBlank()) {
             throw FlowerChainException.badRequest(
                     "INVALID_WEBHOOK_PAYLOAD",
-                    "Payment webhook requires eventId, transactionId, orderId, status, and amount.");
+                    "Payment webhook requires eventId, transactionId, orderId, status, amount, and currencyCode.");
         }
 
         return recordIdempotently(provider, payload.eventId().trim(), payload.transactionId().trim(), payload);
@@ -217,9 +218,13 @@ public class PaymentService implements PaymentApi {
                             + " does not match order total " + order.totalAmount().toPlainString() + ".");
         }
 
-        String currency = payload.currencyCode() != null && !payload.currencyCode().isBlank()
-                ? payload.currencyCode().trim().toUpperCase(Locale.ROOT)
-                : order.currencyCode();
+        // BUG-013: the webhook must name the order's currency; the right number in another currency pays nothing.
+        String currency = payload.currencyCode().trim().toUpperCase(Locale.ROOT);
+        if (!currency.equalsIgnoreCase(order.currencyCode())) {
+            throw FlowerChainException.badRequest(
+                    "WEBHOOK_CURRENCY_MISMATCH",
+                    "Webhook currency " + currency + " does not match the order currency.");
+        }
 
         // BUG-008 & BUG-013: Check if this transaction already exists and verify it matches order, amount, and currency.
         Optional<PaymentEntity> existingTx =
@@ -377,11 +382,16 @@ public class PaymentService implements PaymentApi {
             UUID staffActorId,
             boolean callerHasGlobalAccess,
             Set<UUID> callerAuthorizedBranchIds) {
-        PaymentEntity payment = paymentRepository
-                .findById(paymentId)
+        // BUG-012: lock the order first, then read the payment with its own lock, then the refunds, so two refunds for
+        // one order, or a refund and a staff status change, run one after another and decide on what is committed.
+        // Lock order as in the webhook: the order, then the payment.
+        UUID paymentOrderId = paymentRepository
+                .findOrderIdById(paymentId)
                 .orElseThrow(() -> FlowerChainException.notFound("Payment " + paymentId + " not found."));
-
-        OrderForPaymentDto order = orderApi.getOrderForPaymentOrThrow(payment.getOrderId());
+        OrderForPaymentDto order = orderApi.lockOrderForPaymentOrThrow(paymentOrderId);
+        PaymentEntity payment = paymentRepository
+                .findByIdForUpdate(paymentId)
+                .orElseThrow(() -> FlowerChainException.notFound("Payment " + paymentId + " not found."));
         if (!callerHasGlobalAccess
                 && (callerAuthorizedBranchIds == null
                         || !callerAuthorizedBranchIds.contains(order.processingBranchId()))) {

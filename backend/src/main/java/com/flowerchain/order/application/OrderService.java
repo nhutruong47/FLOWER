@@ -480,6 +480,9 @@ public class OrderService implements OrderApi {
         return toDetailDto(order, orderLineRepository.findByOrderId(orderId));
     }
 
+    // BUG-012: every path that changes an order reads it with the row lock (findByIdForUpdate), so a staff
+    // change, a reassign, a refund, a customer cancel and a payment webhook run one after another and none of
+    // them writes back a copy that is out of date. Lock order: the order, then its payment, then stock rows.
     @Transactional
     public OrderDetailDto transitionOrderStatusByStaff(
             UUID orderId,
@@ -489,7 +492,7 @@ public class OrderService implements OrderApi {
             boolean callerHasGlobalAccess,
             Set<UUID> callerAuthorizedBranchIds) {
         OrderEntity order = orderRepository
-                .findById(orderId)
+                .findByIdForUpdate(orderId)
                 .orElseThrow(() -> FlowerChainException.notFound("Order " + orderId + " not found."));
         if (!callerHasGlobalAccess
                 && (callerAuthorizedBranchIds == null || !callerAuthorizedBranchIds.contains(order.getProcessingBranchId()))) {
@@ -580,7 +583,7 @@ public class OrderService implements OrderApi {
             String reason,
             UUID staffActorId) {
         OrderEntity order = orderRepository
-                .findById(orderId)
+                .findByIdForUpdate(orderId)
                 .orElseThrow(() -> FlowerChainException.notFound("Order " + orderId + " not found."));
 
         if (!"PENDING_PAYMENT".equals(order.getStatus()) && !"CONFIRMED".equals(order.getStatus())) {
@@ -683,9 +686,11 @@ public class OrderService implements OrderApi {
     @Transactional
     public void markOrderPaidByVerifiedWebhook(UUID orderId, UUID paymentId, String providerTransactionId) {
         OrderEntity order = orderRepository
-                .findById(orderId)
+                .findByIdForUpdate(orderId)
                 .orElseThrow(() -> FlowerChainException.notFound("Order " + orderId + " not found."));
         String fromStatus = order.getStatus();
+        // The audit keeps the payment status the order really had (BUG-036), not an assumed UNPAID.
+        String fromPaymentStatus = order.getPaymentStatus();
         Instant now = Instant.now(clock);
         order.markPaidAndConfirmed(now);
         orderRepository.save(order);
@@ -710,7 +715,7 @@ public class OrderService implements OrderApi {
                 orderId,
                 paymentId,
                 "WEBHOOK",
-                "{\"status\":\"" + fromStatus + "\",\"paymentStatus\":\"UNPAID\"}",
+                "{\"status\":\"" + fromStatus + "\",\"paymentStatus\":\"" + fromPaymentStatus + "\"}",
                 "{\"status\":\"" + order.getStatus() + "\",\"paymentStatus\":\"PAID\"}"));
 
         eventPublisher.publishEvent(new OrderStatusChangedEvent(
@@ -727,7 +732,7 @@ public class OrderService implements OrderApi {
     public void recordOrderRefunded(
             UUID orderId, BigDecimal refundedAmount, boolean fullRefund, UUID staffActorId, String reason) {
         OrderEntity order = orderRepository
-                .findById(orderId)
+                .findByIdForUpdate(orderId)
                 .orElseThrow(() -> FlowerChainException.notFound("Order " + orderId + " not found."));
         String oldPaymentStatus = order.getPaymentStatus();
         String newPaymentStatus = fullRefund ? "REFUNDED" : "PARTIALLY_REFUNDED";
