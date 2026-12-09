@@ -13,7 +13,7 @@
 | Infrastructure & CI/CD | `.github/workflows/backend-ci.yml`, `.github/workflows/frontend-ci.yml`, `infra/Dockerfile.backend`, `infra/Dockerfile.frontend`, `infra/docker-compose.yml`, and `docs/deployment/README.md` complete. |
 | Security & Hooks | `protect-secrets` hook active and verified (`27/27 PASS`); `REQ-001`..`017` baseline business rules enforced in DB constraints, service logic, API controllers, and UI components. |
 
-## Online payment and integrations (2026-12-09, branch `feat/TASK-044-integrations-wiring`, uncommitted)
+## Online payment and integrations (2026-12-09, on `main` since `a5e2246`; Backend and Frontend CI passed)
 
 - `TASK-043` DONE (register of the `3250645` adapters). `TASK-044` (UI wiring: online payment, Turnstile, Ahamove button, email/Zalo) and `TASK-045` (VNPay IPN and PayOS webhooks) are in `FIXING`. First security review: REQUEST CHANGES; re-review: **APPROVE WITH FINDINGS for merging**, go-live still blocked (`BLK-004`). All findings of both reviews that belong to this branch are fixed.
 - Local evidence: backend `sh ./mvnw -o -B test` 85 run, 0 failures; frontend typecheck and build exit 0, 72 unit tests passed. The PostgreSQL tests (`TEST-062`, `TEST-063`, `TEST-068`, `TEST-070`) need CI; nothing is pushed.

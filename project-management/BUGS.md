@@ -653,8 +653,8 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
 - Steps to reproduce: pay an online order of branch B; sign in as branch A staff and open the notifications.
 - Expected: only staff of branch B (and head office) see it.
 - Actual (before the fix): `NotificationService#onPaymentVerified` saved the notification with no branch, and notifications without a branch are shown to every branch, so branch A saw branch B's order id, transaction id and amount.
-- Fix: branch `feat/TASK-044-integrations-wiring` (uncommitted): `PaymentVerifiedEvent` carries `processingBranchId` and the notification is saved with it.
-- Fix verified by: `TEST-071` (unit: both payment notifications are saved with the processing branch), `sh ./mvnw -o -B test` 2026-12-09, 85 run, 0 failures. No PostgreSQL check yet.
+- Fix: `main` `a5e2246` (from branch `feat/TASK-044-integrations-wiring`): `PaymentVerifiedEvent` carries `processingBranchId` and the notification is saved with it.
+- Fix verified by: `TEST-071` (unit: both payment notifications are saved with the processing branch), `sh ./mvnw -o -B test` 2026-12-09, 85 run, 0 failures; Backend CI run `48270402657` on `main` `a5e2246` passed (no integration test asserts the notification's branch yet).
 
 ### BUG-045: Zalo ZNS messages stop once the fixed OA access token expires
 - Severity: MEDIUM. The code part is CONFIRMED by reading it. The expiry is INFERRED from Zalo's OA API v4 documentation (access token valid about 25 hours, refresh token about 3 months) and NEEDS CONFIRMATION against the OA the shop uses.
