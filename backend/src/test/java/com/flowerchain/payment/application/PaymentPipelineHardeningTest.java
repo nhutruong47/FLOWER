@@ -25,9 +25,11 @@ import com.flowerchain.shared.api.BranchAuthorizationGuard;
 import com.flowerchain.shared.api.FlowerChainException;
 import com.flowerchain.shared.api.IdempotencyExecutor;
 import java.math.BigDecimal;
+import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -51,6 +53,9 @@ class PaymentPipelineHardeningTest {
 
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-09T03:30:00Z"), ZoneOffset.UTC);
 
+    // Made at run time: the backend has no default webhook secret, and none is written here (BUG-022).
+    private static final String WEBHOOK_SECRET = randomWebhookSecret();
+
     private final PaymentRepository paymentRepository = mock(PaymentRepository.class);
     private final PaymentWebhookEventRepository webhookRepository = mock(PaymentWebhookEventRepository.class);
     private final PaymentRefundRepository refundRepository = mock(PaymentRefundRepository.class);
@@ -60,7 +65,7 @@ class PaymentPipelineHardeningTest {
     private final PaymentService paymentService = new PaymentService(
             paymentRepository, webhookRepository, refundRepository, orderApi, auditApi,
             new ObjectMapper().registerModule(new JavaTimeModule()), publisher, CLOCK,
-            TransactionOperations.withoutTransaction(), "test-webhook-secret-key", false);
+            TransactionOperations.withoutTransaction(), WEBHOOK_SECRET, false);
 
     private final UUID orderId = UUID.randomUUID();
     private final UUID branchId = UUID.randomUUID();
@@ -176,5 +181,11 @@ class PaymentPipelineHardeningTest {
                 .isEqualTo("IGNORED_STALE");
         verify(paymentRepository, never()).saveAndFlush(any());
         verify(publisher, never()).publishEvent(any(Object.class));
+    }
+
+    private static String randomWebhookSecret() {
+        byte[] bytes = new byte[32];
+        new SecureRandom().nextBytes(bytes);
+        return HexFormat.of().formatHex(bytes);
     }
 }

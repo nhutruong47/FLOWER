@@ -1,7 +1,7 @@
 # Deployment, CI/CD, and Production Readiness Runbook
 
 - **Status:** APPROVED
-- **Last updated:** 2026-12-01
+- **Last updated:** 2026-12-04
 - **Owner:** devops-engineer · **Phases:** 11 & 12 (Deployment Preparation & Production Readiness)
 
 ---
@@ -27,7 +27,7 @@ Never commit `.env` files or real credentials. Copy `backend/.env.example` to a 
 | `SPRING_DATASOURCE_URL` | Yes | `jdbc:postgresql://localhost:5432/flowerchain` | PostgreSQL 16 JDBC connection URL |
 | `SPRING_DATASOURCE_USERNAME` | Yes | `flowerchain` | Database user |
 | `SPRING_DATASOURCE_PASSWORD` | Yes | *(must be supplied via secret store)* | Database password |
-| `FLOWERCHAIN_PAYMENT_WEBHOOK_SECRET` | Yes | *(must be supplied via secret store)* | Cryptographic HMAC-SHA256 secret used to verify `/api/v1/webhooks/payments/{provider}` (`REQ-009`) |
+| `FLOWERCHAIN_PAYMENT_WEBHOOK_SECRET` | Yes | *(no default; must be supplied via secret store)* | Cryptographic HMAC-SHA256 secret used to verify `/api/v1/webhooks/payments/{provider}` (`REQ-009`). The backend refuses to start when it is missing, shorter than 32 bytes, or a value published in the repository (`BUG-022`). `run-local.bat` makes a random one for each local run when it is not set. |
 | `FLOWERCHAIN_CORS_ALLOWED_ORIGINS` | Yes | `http://localhost:5173,http://localhost:5174` | Comma-separated allowed origins for Storefront and Admin apps |
 
 ---
