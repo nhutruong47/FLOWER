@@ -1,6 +1,6 @@
 # Tasks
 
-- **Last updated:** 2026-12-02
+- **Last updated:** 2026-12-09
 
 ## Status workflow
 
@@ -67,6 +67,9 @@ Every new task must specify:
 | TASK-032 | Whole user interface in Vietnamese: glossary, shared formats and labels, admin app, storefront (incl. SEO) | Post-demo hardening | Orchestrator + 3 frontend-developer agents | CODE_REVIEW | TASK-031, B7a |
 | TASK-033 | Storefront font that covers Vietnamese: self-hosted Be Vietnam Pro | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-032, B7d |
 | TASK-034 | Storefront checkout structure: cart, account and delivery beside an order box (no stage bar) | Post-demo hardening | Orchestrator | CODE_REVIEW | TASK-032 |
+| TASK-043 | Record the external-service adapters of `3250645` (Goong, Resend/Zalo ZNS, R2/S3, Turnstile, VNPay/PayOS, Ahamove): decision, API contract, env template | Integrations | Orchestrator | DONE | — |
+| TASK-044 | Wire the integrations into the product: online payment choice and return page, Turnstile on sign-in/sign-up, "call a courier" button, customer email/Zalo messages | Integrations | Orchestrator + frontend-developer agent | FIXING | TASK-043, REQ-020 |
+| TASK-045 | Receive VNPay IPN and PayOS webhooks: provider signature checks, checkout sessions, idempotent recording | Integrations | Orchestrator | FIXING | TASK-043, REQ-020 |
 
 ## Details
 
@@ -576,3 +579,41 @@ Every new task must specify:
   - [x] `npm run typecheck` reports 0 errors; `NODE_OPTIONS=--no-experimental-webstorage npx vitest run` → 46 passed; `npm run build` passes (8 pages prerendered); Playwright with Edge → 3 passed (TEST-024 and TEST-026 updated for the add button and the summary).
 - **Test cases:** TEST-024 (unit), TEST-026 (E2E), plus the visual check above.
 
+### TASK-043: Record the external-service adapters of `3250645`
+- **Objective:** commit `3250645` (2026-12-08) added six external-service adapters without a task, decision, contract or test record. Record them so the register matches the code (owner, 2026-12-09: "LÀM HẾT a b c", item c).
+- **Scope:** decision entry, OpenAPI paths and schemas, error codes and endpoint authorization rows, environment template comments. No code.
+- **Dependencies:** none.
+- **Files affected:** `project-management/DECISIONS.md` (`DEC-033`), `docs/api/openapi.yaml`, `docs/api/errors-auth-and-examples.md`, `backend/.env.example`.
+- **Acceptance criteria**
+  - [x] Each adapter, its environment variables and its local fallback are named in `DEC-033` (PROPOSED: the owner still confirms the providers).
+  - [x] The OpenAPI contract has the geocode, media upload/serve, payment, Turnstile and courier endpoints. Evidence: parsed with SnakeYAML 2.7 on 2026-12-09: 45 paths, 63 schemas, 0 unresolved `$ref`.
+- **Verification method:** document check plus the parse above.
+
+### TASK-044: Wire the integrations into the product
+- **Objective:** make the `3250645` adapters usable (owner, 2026-12-09, item a): customers can pay online, bots are checked at sign-in, staff can call a courier, and customers get email/Zalo messages.
+- **Scope:**
+  - Backend: `POST /storefront/orders/online` (DELIVERY + ONLINE_GATEWAY, refused with `409 ONLINE_PAYMENT_UNAVAILABLE` when no gateway is configured; its own idempotent path so the `BUG-011` COD-only restriction of the shared path does not block it); `/storefront/orders/cod` refuses non-COD; Turnstile on customer register/login and staff login (on only when both keys are set; `GET /public/turnstile`); courier booking stored on the delivery row under a row lock, refused for unready or unpaid-online orders, pickup address from the branch, COD amount passed to the courier; email (Resend) and Zalo ZNS template messages after commit on a background thread.
+  - Frontend (frontend-developer agent): payment choice on the checkout, redirect to the gateway, live `/payment-status` page that polls the server by reference, "Thanh toán" on unpaid online orders, Turnstile widget on the four sign-in/sign-up forms, "Gọi shipper (Ahamove)" in the delivery desk.
+- **Dependencies:** TASK-043, `REQ-020`.
+- **Files affected:** `backend/src/main/java/com/flowerchain/{order/web,order/application,order/api,shared/api,shared/security,shared/web,customer/web,identity/web,delivery/**,notification/**}`, `backend/src/main/resources/application.yml`, `backend/.env.example`, `frontend/packages/shared/src/**`, `frontend/storefront/src/**`, `frontend/admin/src/**`, tests under `backend/src/test/java/**` and `frontend/tests/**`.
+- **Acceptance criteria**
+  - [ ] REQ-020 AC1, AC2, AC4 and AC5 (online choice only with a gateway; pending online order; return page shows paid only from the server; no courier for unpaid online orders).
+  - [ ] Turnstile: a sign-in without a token is refused only when both keys are set; the widget shows only then.
+  - [ ] A courier is booked at most once per order.
+  - [ ] Backend `./mvnw test`, frontend typecheck, unit tests and build pass; PostgreSQL integration tests pass in CI. Local part done 2026-12-09: `sh ./mvnw -o -B test` 85 run, 0 failures; `npm run typecheck` and `npm run build` exit 0; `NODE_OPTIONS=--no-experimental-webstorage npm test` 72 passed. CI not run (nothing pushed).
+  - [ ] security-reviewer verdict recorded. First review 2026-12-09: **REQUEST CHANGES** (1 critical, 2 high). Fixed on this branch: #1 test webhook route closed by default (`flowerchain.payment.sandbox-webhook-enabled`, 404) and gateway events refused for non-online orders; #3 late captures kept as `NEEDS_REFUND` with audit and staff notification, at most 5 checkout sessions per order; #5 generic order endpoint refuses `ONLINE_GATEWAY`; #6 staff can only cancel an unpaid online order; #8 no VNPay sandbox URL default; #10 PayOS reference bounded; #12 half-set Turnstile refuses to start; #14 bounded message sender; INFO items (VNPay terminal code, signed PayOS `data.code`, PayOS currency). #2 is fixed by merging `BUG-012`. Logged for later: `BUG-037` to `BUG-043`. **Re-review 2026-12-09: APPROVE WITH FINDINGS for merging** (only while gateway keys and the sandbox webhook flag stay unset, `BLK-004`); go-live still needs changes. Its findings were fixed the same day: only `PENDING_PAYMENT` + `UNPAID` can be paid, anything else becomes `NEEDS_REFUND` (finding 1, conflicts with the BUG-036 fix on the BUG-012 branch: keep `NEEDS_REFUND` when merging); session count under the order lock (2); sandbox gate also in `PaymentService` (3); payment notifications scoped to the branch (`BUG-044`, 4); `.env.example` Turnstile comment (5); VNPay fails closed with no terminal code (6); PayOS PostgreSQL test `TEST-070` (#9). The criterion stays open until CI runs the PostgreSQL cases.
+- **Test cases:** `TEST-059`, `TEST-060`, `TEST-061`, `TEST-066`, `TEST-067` (backend), `TEST-069` (frontend).
+
+### TASK-045: Receive VNPay IPN and PayOS webhooks
+- **Objective:** an online payment is recorded only from the gateway's own signed notification (owner, 2026-12-09, item b; `REQ-009`, `REQ-010`, `REQ-020`).
+- **Scope:** `payment_checkout_sessions` (migration `V202612090100`) with a random 15-digit reference per redirect; `GET /webhooks/payments/vnpay/ipn` (HMAC-SHA512, `RspCode` answers) and `POST /webhooks/payments/payos/notify` (HMAC-SHA256 over sorted `data`); both resolve the order from the session and record through the existing idempotent pipeline (`PaymentService`); public `GET /storefront/payments/status?reference=`; generic shared-secret route limited to `sandbox-hmac`; configurable VNPay pay URL and PayOS base URL.
+- **Dependencies:** TASK-043, `REQ-020`. Before live keys: merge `fix/BUG-012-013-026-review-follow-ups` (customer cancel vs payment webhook) and `fix/BUG-022-webhook-secret`.
+- **Files affected:** `backend/src/main/java/com/flowerchain/payment/**`, `backend/src/main/resources/db/migration/V202612090100__create_payment_checkout_sessions.sql`, `backend/src/main/java/com/flowerchain/shared/security/SecurityConfig.java`, `docs/api/openapi.yaml`, tests under `backend/src/test/java/com/flowerchain/payment/application/`.
+- **Acceptance criteria**
+  - [x] REQ-020 AC3 at unit level: forged, tampered or unsigned notifications record nothing; a valid one records once; repeats are acknowledged. Evidence: `TEST-050` to `TEST-055`, signature vectors computed independently with Python; `sh ./mvnw -o -B test` 2026-12-09: 77 run, 0 failures.
+  - [x] Checkout only for the customer's own unpaid online order; status lookup only by exact reference. Evidence: `TEST-056` to `TEST-058` (same run).
+  - [ ] The migration applies and the entity validates against PostgreSQL 16 (Backend CI, Testcontainers): not run yet, nothing pushed. `TEST-068` (VNPay IPN end to end on PostgreSQL) is written and compiles.
+  - [ ] security-reviewer verdict recorded: see TASK-044 (same review and fixes; `TEST-062` to `TEST-065`).
+  - [ ] One real sandbox payment with VNPay and with PayOS (needs the owner's merchant accounts and a public URL for the notifications).
+  - [ ] Go-live gate: `fix/BUG-011-cod-only-checkout`, `fix/BUG-012-013-026-review-follow-ups` and `fix/BUG-022-webhook-secret` merged first; `FLOWERCHAIN_PAYMENT_SANDBOX_WEBHOOK_ENABLED` and `FLOWERCHAIN_PAYMENT_SANDBOX_CHECKOUT_ENABLED` false in production.
+- **Test cases:** `TEST-050` to `TEST-058`, `TEST-062` to `TEST-065`, `TEST-068`, `TEST-070`, `TEST-071`.

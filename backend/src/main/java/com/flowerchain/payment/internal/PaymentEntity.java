@@ -126,4 +126,14 @@ public class PaymentEntity {
         this.status = "REFUNDED";
         this.updatedAt = now;
     }
+
+    /**
+     * Money was captured on this transaction after the order was already paid or cancelled. The capture is kept
+     * so that staff can refund it (B25); it never pays the order.
+     */
+    public void markNeedsRefund(Instant now) {
+        this.status = "NEEDS_REFUND";
+        this.capturedAt = now;
+        this.updatedAt = now;
+    }
 }

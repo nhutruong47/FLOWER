@@ -25,13 +25,19 @@ import com.flowerchain.inventory.application.InventoryService.StockTransferLineI
 import com.flowerchain.order.api.OrderApi.OrderDetailDto;
 import com.flowerchain.order.application.OrderService;
 import com.flowerchain.order.application.OrderService.OrderItemInputDto;
+import com.flowerchain.payment.application.PaymentCheckoutGatewayService;
+import com.flowerchain.payment.application.PaymentCheckoutGatewayService.CheckoutSessionDto;
 import com.flowerchain.payment.application.PaymentService;
 import com.flowerchain.shared.api.FlowerChainException;
 import java.math.BigDecimal;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -40,6 +46,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -55,10 +63,20 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-@SpringBootTest
+@SpringBootTest(properties = {
+    "flowerchain.payment.sandbox-webhook-enabled=true",
+    "flowerchain.payment.vnpay-tmn-code=" + FlowerChainPostgreSqlIT.VNPAY_TMN,
+    "flowerchain.payment.vnpay-hash-secret=" + FlowerChainPostgreSqlIT.VNPAY_SECRET,
+    "flowerchain.payment.vnpay-pay-url=https://sandbox.vnpayment.vn/paymentv2/vpcpay.html",
+    "flowerchain.payment.payos-checksum-key=" + FlowerChainPostgreSqlIT.PAYOS_CHECKSUM_KEY
+})
 @AutoConfigureMockMvc
 @Testcontainers(disabledWithoutDocker = true)
 class FlowerChainPostgreSqlIT {
+
+    static final String VNPAY_TMN = "ITTMN001";
+    static final String VNPAY_SECRET = "it-only-vnpay-hash-secret";
+    static final String PAYOS_CHECKSUM_KEY = "it-only-payos-checksum-key";
 
     @Container
     @ServiceConnection
@@ -90,6 +108,9 @@ class FlowerChainPostgreSqlIT {
 
     @Autowired
     private PaymentService paymentService;
+
+    @Autowired
+    private PaymentCheckoutGatewayService checkoutGatewayService;
 
     private BranchDto branchA;
     private BranchDto branchB;
@@ -497,7 +518,7 @@ class FlowerChainPostgreSqlIT {
     }
 
     @Test
-    void test012_bug007_twoConcurrentDifferentCapturesForOneOrderRecordOnlyOnePayment() throws Exception {
+    void test012_bug007_twoConcurrentDifferentCapturesPayTheOrderOnceAndKeepTheOtherForRefund() throws Exception {
         receive(branchA.id(), 2);
         OrderDetailDto order = placePickupOrder(customerAAuth, branchA.id(), "ONLINE_GATEWAY", 2, "1000000.00");
         String payloadA = webhookPayload("evt_bug007_a_" + order.id(), "txn_bug007_a_" + order.id(), order.id());
@@ -526,12 +547,17 @@ class FlowerChainPostgreSqlIT {
             List<String> outcomes = List.of(fA.get(30, TimeUnit.SECONDS), fB.get(30, TimeUnit.SECONDS));
             assertThat(outcomes).allMatch(o -> o.startsWith("200 "));
             assertThat(outcomes).filteredOn(o -> o.contains("\"PROCESSED\"")).hasSize(1);
-            assertThat(outcomes).filteredOn(o -> o.contains("\"IGNORED_STALE\"")).hasSize(1);
+            // Security review of TASK-044, finding #3: the losing capture is money taken, kept for a refund.
+            assertThat(outcomes).filteredOn(o -> o.contains("\"NEEDS_REFUND\"")).hasSize(1);
         } finally {
             pool.shutdownNow();
         }
 
-        assertThat(countFor("payments", order.id())).isEqualTo(1);
+        assertThat(countFor("payments", order.id())).isEqualTo(2);
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM payments WHERE order_id = ? AND status = 'NEEDS_REFUND'",
+                        Long.class, order.id()))
+                .isEqualTo(1);
         assertThat(countFor("payment_webhook_events", order.id())).isEqualTo(2);
         assertPaidExactlyOnce(order.id());
     }
@@ -1109,5 +1135,180 @@ class FlowerChainPostgreSqlIT {
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    // ------------------------------------------------------------------------------- TEST-068 (TASK-045)
+
+    @Test
+    void test068_vnpayIpnPaysTheSessionOrderOnceAndALateSecondCaptureIsKeptForRefund() throws Exception {
+        receive(branchA.id(), 3);
+        OrderDetailDto order = placePickupOrder(customerAAuth, branchA.id(), "ONLINE_GATEWAY", 2, "1000000.00");
+        UUID customerId = customerAAuth.customer().id();
+        CheckoutSessionDto first = checkoutGatewayService.createCheckoutSession(customerId, order.id(), "vnpay", "127.0.0.1");
+        CheckoutSessionDto second = checkoutGatewayService.createCheckoutSession(customerId, order.id(), "vnpay", "127.0.0.1");
+        assertThat(countFor("payment_checkout_sessions", order.id())).isEqualTo(2);
+
+        // A forged notification changes nothing.
+        Map<String, String> forged = vnpayIpnFields(first.reference(), "10000001", "100000000");
+        forged.put("vnp_SecureHash", "00".repeat(64));
+        postVnPayIpn(forged).andExpect(status().isOk()).andExpect(jsonPath("$.RspCode").value("97"));
+        assertThat(countFor("payment_webhook_events", order.id())).isZero();
+
+        // The signed notification for the first session pays the order once; a retry is acknowledged as done.
+        Map<String, String> paid = signedVnPayIpn(vnpayIpnFields(first.reference(), "10000001", "100000000"));
+        postVnPayIpn(paid).andExpect(status().isOk()).andExpect(jsonPath("$.RspCode").value("00"));
+        postVnPayIpn(paid).andExpect(status().isOk()).andExpect(jsonPath("$.RspCode").value("02"));
+        assertPaidExactlyOnce(order.id());
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT status FROM payment_checkout_sessions WHERE provider_reference = ?",
+                        String.class, first.reference()))
+                .isEqualTo("PAID");
+
+        // The customer also paid in the second tab: the money is kept as NEEDS_REFUND and the branch is told.
+        Map<String, String> late = signedVnPayIpn(vnpayIpnFields(second.reference(), "10000002", "100000000"));
+        postVnPayIpn(late).andExpect(status().isOk()).andExpect(jsonPath("$.RspCode").value("02"));
+        assertThat(countFor("payments", order.id())).isEqualTo(2);
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM payments WHERE order_id = ? AND status = 'NEEDS_REFUND'",
+                        Long.class, order.id()))
+                .isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM notifications WHERE order_id = ? AND event_type = 'PAYMENT_NEEDS_REFUND'",
+                        Long.class, order.id()))
+                .isEqualTo(1);
+        assertPaidExactlyOnce(order.id());
+
+        // The shared-secret test route cannot pay a cash-on-delivery order, even with a valid signature.
+        OrderDetailDto cod = placePickupOrder(customerAAuth, branchA.id(), "PAY_AT_PICKUP", 1, "500000.00");
+        String codPayload = webhookPayload("evt_cod_" + cod.id(), "txn_cod_" + cod.id(), cod.id())
+                .replace("1000000.00", "500000.00");
+        postWebhook(paymentService.computeHmacSignature(codPayload), codPayload)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("ORDER_NOT_ONLINE_PAYMENT"));
+        assertThat(countFor("payments", cod.id())).isZero();
+    }
+
+    private static Map<String, String> vnpayIpnFields(String txnRef, String transactionNo, String amountTimes100) {
+        Map<String, String> fields = new TreeMap<>();
+        fields.put("vnp_Amount", amountTimes100);
+        fields.put("vnp_BankCode", "NCB");
+        fields.put("vnp_OrderInfo", "Thanh toan don hoa");
+        fields.put("vnp_PayDate", "20261209103000");
+        fields.put("vnp_ResponseCode", "00");
+        fields.put("vnp_TmnCode", VNPAY_TMN);
+        fields.put("vnp_TransactionNo", transactionNo);
+        fields.put("vnp_TransactionStatus", "00");
+        fields.put("vnp_TxnRef", txnRef);
+        return fields;
+    }
+
+    /** Signs independently of the code under test: HMAC-SHA512 over the sorted, form-encoded fields (VNPay 2.1.0). */
+    private static Map<String, String> signedVnPayIpn(Map<String, String> fields) throws Exception {
+        StringBuilder hashData = new StringBuilder();
+        for (Map.Entry<String, String> e : new TreeMap<>(fields).entrySet()) {
+            if (hashData.length() > 0) {
+                hashData.append('&');
+            }
+            hashData.append(e.getKey()).append('=').append(URLEncoder.encode(e.getValue(), StandardCharsets.US_ASCII));
+        }
+        Mac mac = Mac.getInstance("HmacSHA512");
+        mac.init(new SecretKeySpec(VNPAY_SECRET.getBytes(StandardCharsets.UTF_8), "HmacSHA512"));
+        Map<String, String> signed = new TreeMap<>(fields);
+        signed.put("vnp_SecureHash",
+                HexFormat.of().formatHex(mac.doFinal(hashData.toString().getBytes(StandardCharsets.UTF_8))));
+        signed.put("vnp_SecureHashType", "HmacSHA512");
+        return signed;
+    }
+
+    private ResultActions postVnPayIpn(Map<String, String> params) throws Exception {
+        var request = get("/api/v1/webhooks/payments/vnpay/ipn");
+        for (Map.Entry<String, String> e : params.entrySet()) {
+            request = request.param(e.getKey(), e.getValue());
+        }
+        return mockMvc.perform(request);
+    }
+
+    // ------------------------------------------------------------------------------- TEST-070 (TASK-045)
+
+    @Test
+    void test070_payosWebhookPaysTheSessionOrderOnceAndForgeriesChangeNothing() throws Exception {
+        receive(branchA.id(), 2);
+        OrderDetailDto order = placePickupOrder(customerAAuth, branchA.id(), "ONLINE_GATEWAY", 2, "1000000.00");
+        // PayOS links are created by an HTTP call to PayOS, so the session row is written directly here.
+        String reference = String.valueOf(300_000_000_000_000L + (System.nanoTime() % 99_999_999_999_999L));
+        jdbcTemplate.update("""
+                INSERT INTO payment_checkout_sessions
+                    (id, order_id, provider, provider_reference, amount, currency_code, status, expires_at)
+                VALUES (?, ?, 'payos', ?, 1000000.00, 'VND', 'OPEN', now() + interval '15 minutes')
+                """, UUID.randomUUID(), order.id(), reference);
+
+        Map<String, String> data = payosData(reference, "1000000", "FT26120900" + reference.substring(10));
+
+        // Signed over different data (the amount changed after signing): refused before anything is stored.
+        Map<String, String> tampered = new TreeMap<>(data);
+        tampered.put("amount", "1000");
+        postPayOs(payosBody(tampered, payosSignature(data)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.errorCode").value("WEBHOOK_SIGNATURE_INVALID"));
+        assertThat(countFor("payment_webhook_events", order.id())).isZero();
+
+        String body = payosBody(data, payosSignature(data));
+        postPayOs(body).andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.outcome").value("PROCESSED"));
+        postPayOs(body).andExpect(status().isOk())
+                .andExpect(jsonPath("$.outcome").value("ALREADY_PROCESSED_IDEMPOTENT"));
+
+        assertPaidExactlyOnce(order.id());
+        assertThat(countFor("payments", order.id())).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT provider || ':' || provider_transaction_id || ':' || status FROM payments WHERE order_id = ?",
+                        String.class, order.id()))
+                .isEqualTo("payos:" + data.get("reference") + ":CAPTURED");
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT status FROM payment_checkout_sessions WHERE provider_reference = ?",
+                        String.class, reference))
+                .isEqualTo("PAID");
+    }
+
+    private static Map<String, String> payosData(String orderCode, String amount, String bankReference) {
+        Map<String, String> data = new TreeMap<>();
+        data.put("orderCode", orderCode);
+        data.put("amount", amount);
+        data.put("description", "FC" + orderCode.substring(8));
+        data.put("accountNumber", "12345678");
+        data.put("reference", bankReference);
+        data.put("transactionDateTime", "2026-12-09 10:30:00");
+        data.put("currency", "VND");
+        data.put("paymentLinkId", "it" + orderCode);
+        data.put("code", "00");
+        data.put("desc", "success");
+        return data;
+    }
+
+    /** Signs independently of the code under test: HMAC-SHA256 over the sorted key=value pairs of data (PayOS). */
+    private static String payosSignature(Map<String, String> data) throws Exception {
+        String signData = new TreeMap<>(data).entrySet().stream()
+                .map(e -> e.getKey() + "=" + e.getValue())
+                .collect(java.util.stream.Collectors.joining("&"));
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(PAYOS_CHECKSUM_KEY.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+        return HexFormat.of().formatHex(mac.doFinal(signData.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    private static String payosBody(Map<String, String> data, String signature) {
+        // orderCode and amount are JSON numbers, as PayOS sends them; the other fields are strings.
+        String dataJson = data.entrySet().stream()
+                .map(e -> "\"" + e.getKey() + "\":" + (Set.of("orderCode", "amount").contains(e.getKey())
+                        ? e.getValue() : "\"" + e.getValue() + "\""))
+                .collect(java.util.stream.Collectors.joining(",", "{", "}"));
+        return "{\"code\":\"00\",\"desc\":\"success\",\"success\":true,\"data\":" + dataJson
+                + ",\"signature\":\"" + signature + "\"}";
+    }
+
+    private ResultActions postPayOs(String body) throws Exception {
+        return mockMvc.perform(post("/api/v1/webhooks/payments/payos/notify")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
     }
 }

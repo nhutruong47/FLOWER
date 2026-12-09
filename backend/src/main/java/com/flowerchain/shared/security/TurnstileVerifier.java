@@ -16,8 +16,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
- * Cloudflare Turnstile anti-bot verifier for customer registration and COD checkout.
- * Enforced automatically when FLOWERCHAIN_TURNSTILE_SECRET_KEY is configured in production.
+ * Cloudflare Turnstile anti-bot verifier for customer registration, customer login and staff login (TASK-044).
+ * Enforced only when both FLOWERCHAIN_TURNSTILE_SECRET_KEY and FLOWERCHAIN_TURNSTILE_SITE_KEY are set, so the
+ * server never demands a token that the shop pages cannot produce; the site key is served to the pages by
+ * {@code GET /api/v1/public/turnstile}.
  */
 @Service
 public class TurnstileVerifier {
@@ -26,18 +28,33 @@ public class TurnstileVerifier {
 
     private final ObjectMapper objectMapper;
     private final String secretKey;
+    private final String siteKey;
     private final HttpClient httpClient;
 
     public TurnstileVerifier(
             ObjectMapper objectMapper,
-            @Value("${flowerchain.security.turnstile-secret-key:}") String secretKey) {
+            @Value("${flowerchain.security.turnstile-secret-key:}") String secretKey,
+            @Value("${flowerchain.security.turnstile-site-key:}") String siteKey) {
         this.objectMapper = objectMapper;
         this.secretKey = secretKey == null ? "" : secretKey.trim();
+        this.siteKey = siteKey == null ? "" : siteKey.trim();
         this.httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+        // Security review of TASK-044, finding #12: a half-set configuration would silently leave bot protection
+        // off. Refuse to start instead, so the mistake is seen at deployment.
+        if (this.secretKey.isBlank() != this.siteKey.isBlank()) {
+            throw new IllegalStateException(
+                    "Turnstile is half configured: set both FLOWERCHAIN_TURNSTILE_SECRET_KEY and "
+                            + "FLOWERCHAIN_TURNSTILE_SITE_KEY, or neither.");
+        }
     }
 
     public boolean isEnabled() {
-        return !secretKey.isBlank();
+        return !secretKey.isBlank() && !siteKey.isBlank();
+    }
+
+    /** The public site key the pages render the widget with; null when verification is off. */
+    public String siteKeyOrNull() {
+        return isEnabled() ? siteKey : null;
     }
 
     public void verifyOrThrow(String token, String remoteIp) {

@@ -4,7 +4,10 @@ import {
   Button,
   createApiClient,
   formatVnd,
+  TurnstileWidget,
+  useTurnstile,
   type AdminBranchResponse,
+  type CourierDispatchResponse,
   type OrderDetailResponse,
   type OrderStatus,
   type PageResponse,
@@ -110,6 +113,7 @@ export function LiveDeliveryDesk() {
   const [signingIn, setSigningIn] = useState(false);
   const signInPending = useRef(false);
   const mounted = useRef(true);
+  const turnstile = useTurnstile();
   const authenticatedApi = useMemo(
     () => createApiClient({ getAccessToken: () => session?.accessToken ?? null }),
     [session]
@@ -129,16 +133,28 @@ export function LiveDeliveryDesk() {
     setMessage("");
     const form = event.currentTarget;
     const fields = new FormData(form);
+    // Bot protection (TASK-044): when Turnstile is on, nothing is sent until the challenge is solved.
+    const verification = await turnstile.prepare();
+    if (!verification.ok) {
+      signInPending.current = false;
+      if (mounted.current) {
+        setMessage(verification.message);
+        setSigningIn(false);
+      }
+      return;
+    }
     try {
       const result = await publicApi.post<StaffAuthResponse>("/admin/auth/login", {
         email: String(fields.get("email") ?? "").trim(),
         password: String(fields.get("password") ?? ""),
-      });
+      }, undefined, verification.headers);
       if (mounted.current) setSession(result);
     } catch (error) {
       if (mounted.current) setMessage(problemMessage(error, "Không kết nối được dịch vụ đăng nhập nhân viên. Hãy thử lại."));
     } finally {
       form.reset();
+      // A Turnstile token is single-use, so every attempt that was sent needs a new one.
+      turnstile.reset();
       signInPending.current = false;
       if (mounted.current) setSigningIn(false);
     }
@@ -169,6 +185,7 @@ export function LiveDeliveryDesk() {
         <form className="live-delivery-form" onSubmit={signIn}>
           <label>Email<input className="fc-input" name="email" type="email" autoComplete="username" required /></label>
           <label>Mật khẩu<input className="fc-input" name="password" type="password" autoComplete="current-password" required minLength={8} maxLength={128} /></label>
+          <TurnstileWidget turnstile={turnstile} />
           {message && <p className="live-delivery-error" role="alert">{message}</p>}
           <Button type="submit" disabled={signingIn}>{signingIn ? "Đang đăng nhập…" : "Đăng nhập"}</Button>
         </form>
@@ -376,12 +393,18 @@ function DeliveryDetails({
 }) {
   const [state, setState] = useState<RecordState>({ loading: true });
   const [revision, setRevision] = useState(0);
+  // Counts finished reads of the delivery record. The carrier form is keyed by it, so a reload (for example after an
+  // Ahamove booking) shows the server's courier and tracking even when the loading and loaded renders are batched.
+  // Saving the form does not count, so its "saved" message stays.
+  const [recordLoads, setRecordLoads] = useState(0);
   const [transitionBusy, setTransitionBusy] = useState(false);
   const [transitionError, setTransitionError] = useState("");
   const statusPending = useRef(false);
   const mounted = useRef(true);
   const path = `/admin/orders/${encodeURIComponent(order.id)}/delivery`;
   const canEdit = order.status === "READY_FOR_DELIVERY" || order.status === "OUT_FOR_DELIVERY";
+  // The server decides whether a courier may be booked (ORDER_NOT_DISPATCHABLE); this only hides a button that cannot help.
+  const canDispatch = order.fulfilmentType === "DELIVERY" && order.status !== "CANCELLED" && order.status !== "COMPLETED";
 
   useEffect(() => {
     mounted.current = true;
@@ -393,7 +416,9 @@ function DeliveryDetails({
     setState({ loading: true });
     void api.get<DeliveryRecord>(path)
       .then((record) => {
-        if (current) setState({ loading: false, record });
+        if (!current) return;
+        setState({ loading: false, record });
+        setRecordLoads((value) => value + 1);
       })
       .catch((error: unknown) => {
         if (!current) return;
@@ -401,6 +426,7 @@ function DeliveryDetails({
           onExpire();
         } else if (error instanceof ApiProblemError && error.problem.status === 404) {
           setState({ loading: false });
+          setRecordLoads((value) => value + 1);
         } else {
           setState({ loading: false, error: problemMessage(error, "Không tải được thông tin vận chuyển.") });
         }
@@ -483,6 +509,15 @@ function DeliveryDetails({
       )}
       <div className="live-delivery-handoff">
         <h3>Thông tin bàn giao vận chuyển</h3>
+        {canDispatch && (
+          <CourierDispatch
+            api={api}
+            orderId={order.id}
+            savedCourier={storedRecord?.trackingReference?.trim() ? storedRecord.courierName : null}
+            onBooked={() => setRevision((value) => value + 1)}
+            onExpire={onExpire}
+          />
+        )}
         {state.loading ? (
           <p className="live-delivery-empty" role="status">Đang tải thông tin vận chuyển…</p>
         ) : state.error ? (
@@ -492,6 +527,7 @@ function DeliveryDetails({
           </>
         ) : (
           <CarrierRecordForm
+            key={recordLoads}
             api={api}
             path={path}
             record={state.record}
@@ -502,6 +538,96 @@ function DeliveryDetails({
         )}
       </div>
     </section>
+  );
+}
+
+type DispatchFeedback = { tone: "success" | "notice" | "error"; text: string };
+
+function dispatchFeedback(result: CourierDispatchResponse | null | undefined): DispatchFeedback {
+  const reference = result?.trackingReference?.trim();
+  const tracking = reference ? ` Mã vận đơn: ${reference}.` : "";
+  switch (result?.status) {
+    case "DISPATCHED":
+      return { tone: "success", text: `Đã gọi shipper Ahamove.${tracking}` };
+    case "ALREADY_DISPATCHED":
+      return { tone: "success", text: `Đơn này đã được đặt shipper Ahamove trước đó.${tracking}` };
+    case "MANUAL_BOOKING_REQUIRED":
+      return { tone: "notice", text: "Chưa cấu hình Ahamove: hãy đặt shipper thủ công và nhập mã vận đơn." };
+    default:
+      return { tone: "error", text: "Không đọc được kết quả gọi shipper. Hãy tải lại thông tin vận chuyển trước khi gọi lại." };
+  }
+}
+
+/**
+ * Books an Ahamove courier for a delivery order (TASK-044). One request at a time, so a double click cannot book
+ * twice; the server also answers ALREADY_DISPATCHED for an order booked earlier. After a booking the parent reloads
+ * the delivery record, which then shows the courier and the tracking reference.
+ */
+function CourierDispatch({
+  api,
+  orderId,
+  savedCourier,
+  onBooked,
+  onExpire,
+}: {
+  api: ApiClient;
+  orderId: string;
+  /** The courier already saved with a tracking reference, if any. */
+  savedCourier: string | null | undefined;
+  onBooked: () => void;
+  onExpire: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState<DispatchFeedback | null>(null);
+  const pending = useRef(false);
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
+  async function dispatch() {
+    if (pending.current) return;
+    // A courier booked by hand already has a waybill; booking Ahamove as well would send two drivers.
+    if (savedCourier && !/ahamove/i.test(savedCourier)
+      && !window.confirm(`Đơn này đã có mã vận đơn của ${savedCourier}. Vẫn gọi thêm shipper Ahamove?`)) return;
+
+    pending.current = true;
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const result = await api.post<CourierDispatchResponse>(
+        `/admin/orders/${encodeURIComponent(orderId)}/delivery/dispatch-courier`
+      );
+      if (!mounted.current) return;
+      setFeedback(dispatchFeedback(result));
+      if (result?.status === "DISPATCHED" || result?.status === "ALREADY_DISPATCHED") onBooked();
+    } catch (error) {
+      if (!mounted.current) return;
+      if (isSessionExpired(error)) onExpire();
+      else setFeedback({ tone: "error", text: problemMessage(error, "Không gọi được shipper Ahamove. Hãy thử lại hoặc đặt shipper thủ công.") });
+    } finally {
+      pending.current = false;
+      if (mounted.current) setBusy(false);
+    }
+  }
+
+  return (
+    <div className="live-delivery-dispatch">
+      <Button variant="secondary" onClick={dispatch} disabled={busy}>
+        {busy ? "Đang gọi shipper…" : "Gọi shipper (Ahamove)"}
+      </Button>
+      {feedback && (
+        <p
+          className={feedback.tone === "error" ? "live-delivery-error" : feedback.tone === "notice" ? "live-delivery-notice" : "live-delivery-success"}
+          role={feedback.tone === "error" ? "alert" : "status"}
+          data-testid="courier-dispatch-feedback"
+        >
+          {feedback.text}
+        </p>
+      )}
+    </div>
   );
 }
 

@@ -45,6 +45,12 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/storefront/auth/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/admin/auth/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/webhooks/payments/*").permitAll()
+                        // Gateway notifications: authenticity is checked by signature in the handler (REQ-009).
+                        .requestMatchers(HttpMethod.GET, "/api/v1/webhooks/payments/vnpay/ipn").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/webhooks/payments/payos/notify").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/storefront/payments/providers").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/storefront/payments/status").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/public/turnstile").permitAll()
                         .requestMatchers("/api/v1/storefront/**").authenticated()
                         .requestMatchers("/api/v1/admin/**").authenticated()
                         .anyRequest().denyAll())

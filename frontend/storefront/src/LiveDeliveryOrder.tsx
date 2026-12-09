@@ -1,11 +1,16 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
-  ApiProblemError, Button, createApiClient, formatVnd, FormField, orderStatusLabel, paymentMethodLabel, StateFeedbackBlock,
+  ApiProblemError, Button, createApiClient, formatVnd, FormField, isBotVerificationProblem, orderStatusLabel,
+  paymentMethodLabel, paymentStatusLabel, problemText, StateFeedbackBlock, TurnstileWidget, useTurnstile,
   type CustomerAuthResponse, type OrderDetailResponse, type OrderItemInput,
-  type OrderQuoteRequest, type OrderQuoteResponse, type PageResponse, type PlaceOrderRequest,
+  type OrderQuoteRequest, type OrderQuoteResponse, type PageResponse, type PaymentProviderId, type PlaceOrderRequest,
   type PublicBranchResponse, type StorefrontProductResponse,
 } from "@flowerchain/shared";
 import type { LiveCartController } from "./liveCartAndAuth";
+import {
+  checkoutProblem, openCheckoutSession, PaymentChoiceFieldset, useBackFromGateway, useOnlinePaymentProviders,
+  type PaymentChoice,
+} from "./livePayments";
 import "./live-delivery-order.css";
 
 const storefront = "/storefront";
@@ -27,7 +32,9 @@ type DeliveryAddress = Record<(typeof deliveryFields)[number]["name"], string> &
 };
 
 type Review = { quote: OrderQuoteResponse; address: DeliveryAddress; items: OrderItemInput[] };
-type Attempt = { customerId: string; body: PlaceOrderRequest; key: string };
+// The path follows from body.paymentMethod (cod or online), so a retried identical body goes to the same endpoint.
+type Attempt = { customerId: string; body: PlaceOrderRequest; path: string; key: string };
+type Checkout = { provider: PaymentProviderId; state: "redirecting" | "failed"; message?: string; code?: string };
 type Catalog<T> = { data: T; error?: string } | null;
 
 async function getBranchProducts(branchId: string): Promise<StorefrontProductResponse[]> {
@@ -58,7 +65,7 @@ function readDeliveryAddress(form: HTMLFormElement): DeliveryAddress | null {
   return { ...textFields, deliveryLatitude, deliveryLongitude };
 }
 
-type OrderProblem = { message: string; action: "sign-in" | "requote" | "retry" | "edit" | "blocked" };
+type OrderProblem = { message: string; action: "sign-in" | "requote" | "retry" | "edit" | "blocked" | "payment" };
 
 // The messages are specific to this page, so they are written here rather than taken from problemText; the
 // error code is shown beside them for support (problemReference).
@@ -66,6 +73,12 @@ function orderProblem(error: unknown): OrderProblem {
   if (error instanceof ApiProblemError) {
     const { errorCode, status } = error.problem;
     if (status === 401 || status === 403) return { message: "Vui lòng đăng nhập lại để tiếp tục đặt đơn này.", action: "sign-in" };
+    if (errorCode === "ONLINE_PAYMENT_UNAVAILABLE") {
+      return {
+        message: "Thanh toán trực tuyến hiện tạm ngưng nên đơn chưa được tạo. Vui lòng xác nhận lại để đặt hàng và thanh toán khi nhận hàng (COD).",
+        action: "payment",
+      };
+    }
     if (errorCode === "ORDER_PRICE_MISMATCH" || errorCode === "ORDER_BRANCH_MISMATCH") {
       return { message: "Giá hoặc chi nhánh xử lý đã thay đổi. Vui lòng lấy báo giá mới và xác nhận trước khi đặt hàng.", action: "requote" };
     }
@@ -133,7 +146,19 @@ export function LiveDeliveryOrder({
     onSessionChange?.(next);
   };
   const [register, setRegister] = useState(false);
-  const [busy, setBusy] = useState<"auth" | "quote" | "order" | null>(null);
+  const [busy, setBusy] = useState<"auth" | "quote" | "order" | "payment" | null>(null);
+  const turnstile = useTurnstile();
+  // Online gateways the server offers (TASK-044). None (or ONLINE_PAYMENT_UNAVAILABLE) leaves cash on delivery only.
+  const offeredProviders = useOnlinePaymentProviders();
+  const [onlineRefused, setOnlineRefused] = useState(false);
+  const onlineProviders = onlineRefused ? [] : offeredProviders;
+  const [payment, setPayment] = useState<PaymentChoice>("COD");
+  const chosenProvider = payment === "COD" ? undefined : onlineProviders.find(({ id }) => id === payment);
+  const [checkout, setCheckout] = useState<Checkout | null>(null);
+  // Back from the gateway without paying: offer "Thanh toán lại" instead of the "going to the gateway" note.
+  useBackFromGateway(useCallback(() => {
+    setCheckout((current) => (current?.state === "redirecting" ? null : current));
+  }, []));
   const [authMessage, setAuthMessage] = useState("");
   const [message, setMessage] = useState("");
   const [messageCode, setMessageCode] = useState("");
@@ -245,12 +270,21 @@ export function LiveDeliveryOrder({
       return;
     }
     inFlight.current = true;
+    // Bot protection (TASK-044): when Turnstile is on, nothing is sent until the challenge is solved.
+    const verification = await turnstile.prepare();
+    if (!verification.ok) {
+      inFlight.current = false;
+      setAuthMessage(verification.message);
+      return;
+    }
     setBusy("auth");
     setAuthMessage("");
     try {
       const result = await publicApi.post<CustomerAuthResponse>(
         `${storefront}/auth/${register ? "register" : "login"}`,
         register ? { email, password, fullName, phone } : { email, password },
+        undefined,
+        verification.headers,
       );
       if (!result?.accessToken || !result.customer?.id) throw new Error("Invalid session response");
       setSession(result);
@@ -258,13 +292,17 @@ export function LiveDeliveryOrder({
         setAuthMessage("Vui lòng đăng nhập đúng tài khoản đã bắt đầu đặt đơn này để thử lại.");
       }
     } catch (error) {
-      const status = error instanceof ApiProblemError ? error.problem.status : undefined;
-      setAuthMessage(status === 401 ? "Email hoặc mật khẩu chưa đúng." : status === 409 && register
-        ? "Email này đã được đăng ký. Vui lòng đăng nhập."
-        : "Chưa thể hoàn tất yêu cầu. Vui lòng kiểm tra thông tin tài khoản và thử lại.");
+      const problem = error instanceof ApiProblemError ? error.problem : null;
+      const status = problem?.status;
+      setAuthMessage(isBotVerificationProblem(problem) && problem ? problemText(problem).message
+        : status === 401 ? "Email hoặc mật khẩu chưa đúng." : status === 409 && register
+          ? "Email này đã được đăng ký. Vui lòng đăng nhập."
+          : "Chưa thể hoàn tất yêu cầu. Vui lòng kiểm tra thông tin tài khoản và thử lại.");
     } finally {
       const passwordInput = form.elements.namedItem("password");
       if (passwordInput instanceof HTMLInputElement) passwordInput.value = "";
+      // A Turnstile token is single-use, so every attempt that was sent needs a new one.
+      turnstile.reset();
       inFlight.current = false;
       setBusy(null);
     }
@@ -310,8 +348,9 @@ export function LiveDeliveryOrder({
 
   async function placeOrder() {
     if (inFlight.current || !session || !review || !confirmed || retry === "blocked") return;
+    const provider = chosenProvider?.id;
     const body: PlaceOrderRequest = {
-      fulfilmentType: "DELIVERY", paymentMethod: "COD",
+      fulfilmentType: "DELIVERY", paymentMethod: provider ? "ONLINE_GATEWAY" : "COD",
       ...review.address,
       confirmedProcessingBranchId: review.quote.processingBranchId,
       confirmedTotalAmount: review.quote.totalAmount,
@@ -323,16 +362,23 @@ export function LiveDeliveryOrder({
     setBusy("order");
     setMessage("");
     setMessageCode("");
+    let placed: OrderDetailResponse | null = null;
     try {
       const sameAttempt = previous?.customerId === session.customer.id && JSON.stringify(previous.body) === JSON.stringify(body);
       // Never persist the address, token or key. Freeze uncertain attempts until safely replayed.
-      const attempt = sameAttempt ? previous : { body, customerId: session.customer.id, key: crypto.randomUUID() };
+      const attempt = sameAttempt ? previous : {
+        body, customerId: session.customer.id, key: crypto.randomUUID(),
+        path: `${storefront}/orders/${body.paymentMethod === "ONLINE_GATEWAY" ? "online" : "cod"}`,
+      };
       latestAttempt.current = attempt;
       const api = createApiClient({ sameOriginOnly: true, getAccessToken: () => session.accessToken });
-      const order = await api.post<OrderDetailResponse>(`${storefront}/orders/cod`, attempt.body, attempt.key);
+      const order = await api.post<OrderDetailResponse>(attempt.path, attempt.body, attempt.key);
       if (!order?.id || !order.orderNumber || order.customerId !== session.customer.id || order.fulfilmentType !== "DELIVERY"
-        || (order.paymentMethod != null && order.paymentMethod !== "COD") || !order.processingBranchId || !order.status
-        || !order.currencyCode || !isAmount(order.totalAmount) || !Array.isArray(order.lines)) throw new Error("Invalid order response");
+        || (order.paymentMethod != null && order.paymentMethod !== attempt.body.paymentMethod) || !order.processingBranchId
+        || !order.status || !order.currencyCode || !isAmount(order.totalAmount) || !Array.isArray(order.lines)) {
+        throw new Error("Invalid order response");
+      }
+      placed = order;
       setReceipt(order);
       setRetry(null);
       setDrafts({});
@@ -351,6 +397,12 @@ export function LiveDeliveryOrder({
         setRetry("available");
       } else if (problem.action === "retry" || problem.action === "blocked") {
         setRetry(problem.action === "blocked" ? "blocked" : "available");
+      } else if (problem.action === "payment") {
+        // No order was created. Offer cash on delivery only; the next attempt is a new order with a new key.
+        setRetry(null);
+        setOnlineRefused(true);
+        setPayment("COD");
+        setConfirmed(false);
       } else {
         setRetry(null);
         setReview(null);
@@ -360,33 +412,78 @@ export function LiveDeliveryOrder({
       inFlight.current = false;
       setBusy(null);
     }
+    // The order exists and waits for payment: go to the gateway at once (TASK-044).
+    if (placed && provider && placed.paymentMethod !== "COD") await payOnline(placed, provider);
+  }
+
+  /** Opens a checkout session and leaves for the gateway. If that fails the order stays and can be paid again. */
+  async function payOnline(order: OrderDetailResponse, provider: PaymentProviderId) {
+    if (inFlight.current || !session) return;
+    inFlight.current = true;
+    setBusy("payment");
+    setCheckout({ provider, state: "redirecting" });
+    try {
+      await openCheckoutSession(session.accessToken, order.id, provider);
+    } catch (error) {
+      setCheckout({ provider, state: "failed", ...checkoutProblem(error) });
+    } finally {
+      inFlight.current = false;
+      setBusy(null);
+    }
   }
 
   if (receipt) {
     const branch = shops?.data.find(({ id }) => id === receipt.processingBranchId)?.name
       ?? (review?.quote.processingBranchId === receipt.processingBranchId ? review.quote.processingBranchName : receipt.processingBranchId);
+    const paidOnline = receipt.paymentMethod === "ONLINE_GATEWAY";
+    const awaitingPayment = paidOnline && receipt.status === "PENDING_PAYMENT" && receipt.paymentStatus === "UNPAID";
+    const retryProvider = chosenProvider?.id ?? checkout?.provider ?? onlineProviders[0]?.id;
     return (
       <div className="live-delivery">
-        <h1 tabIndex={-1} ref={receiptHeading}>Đã nhận đơn</h1>
+        <h1 tabIndex={-1} ref={receiptHeading}>{awaitingPayment ? "Đơn hàng chờ thanh toán" : "Đã nhận đơn"}</h1>
         <section className="live-delivery-panel" aria-label="Biên nhận đơn hàng">
           <h2>Đơn hàng <span>{receipt.orderNumber}</span></h2>
           <p>Chi nhánh xử lý: {branch}</p>
-          <p>Trạng thái đơn: {orderStatusLabel(receipt.status)}. Phương thức thanh toán: {paymentMethodLabel("COD")}.</p>
+          <p>Trạng thái đơn: {orderStatusLabel(receipt.status)}. Phương thức thanh toán: {paymentMethodLabel(paidOnline ? "ONLINE_GATEWAY" : "COD")}.</p>
+          {paidOnline && <p>Trạng thái thanh toán: {paymentStatusLabel(receipt.paymentStatus)}.</p>}
           <ul>{receipt.lines.map((line) => <li key={line.productId}>
             {line.quantity} × {line.productNameSnapshot}: {formatVnd(line.lineTotalSnapshot)}
           </li>)}</ul>
           <p>Tổng cộng: <strong>{formatVnd(receipt.totalAmount)}</strong></p>
+          {awaitingPayment && <div className="live-receipt-payment" aria-busy={busy === "payment"}>
+            {checkout?.state === "redirecting" ? <p role="status">Đang chuyển tới cổng thanh toán…</p> : <>
+              {checkout?.state === "failed" && <div className="live-delivery-error" role="alert">
+                <p>{checkout.message}</p>
+                {checkout.code && <p className="live-delivery-error-code">{checkout.code}</p>}
+              </div>}
+              <p className="live-delivery-note">
+                Đơn chỉ được xác nhận khi máy chủ nhận được thông báo thanh toán từ cổng thanh toán. Bạn cũng có thể
+                thanh toán sau ở trang Đơn hàng của tôi.
+              </p>
+              {onlineProviders.length > 1 && <PaymentChoiceFieldset providers={onlineProviders} value={retryProvider ?? "COD"}
+                onChange={setPayment} legend="Cổng thanh toán" disabled={busy !== null} />}
+              {retryProvider && <Button loading={busy === "payment"} onClick={() => void payOnline(receipt, retryProvider)}>
+                Thanh toán lại
+              </Button>}
+            </>}
+          </div>}
         </section>
       </div>
     );
   }
 
+  const onlineOffered = onlineProviders.length > 0;
+
   return (
     <div className="live-delivery">
       <header className="live-delivery-head">
-        <p className="shop-hero-location">Thanh toán khi nhận hàng</p>
+        <p className="shop-hero-location">{onlineOffered ? "Thanh toán khi nhận hàng hoặc trực tuyến" : "Thanh toán khi nhận hàng"}</p>
         <h1>Đặt giao hoa tận nơi</h1>
-        <p>Bạn trả tiền mặt khi nhận hoa. Phí giao hàng và cửa hàng giao hoa được báo trước khi bạn đặt.</p>
+        <p>
+          {onlineOffered
+            ? "Bạn trả tiền mặt khi nhận hoa, hoặc thanh toán trực tuyến sau khi xác nhận báo giá."
+            : "Bạn trả tiền mặt khi nhận hoa."} Phí giao hàng và cửa hàng giao hoa được báo trước khi bạn đặt.
+        </p>
       </header>
 
       <div className="live-delivery-layout">
@@ -508,6 +605,7 @@ export function LiveDeliveryOrder({
               <input id="live-phone" className="fc-input" name="phone" type="tel" autoComplete="tel" minLength={8} maxLength={32} required />
             </FormField>
           </>}
+          <TurnstileWidget turnstile={turnstile} />
           <div className="live-delivery-actions">
             <Button type="submit" loading={busy === "auth"}>{register ? "Đăng ký" : "Đăng nhập"}</Button>
             <Button variant="secondary" disabled={busy !== null || retry !== null} onClick={() => {
@@ -649,14 +747,20 @@ export function LiveDeliveryOrder({
           <p>Chi nhánh xử lý: {review.quote.processingBranchName}</p>
           {review.quote.priceChangedFromBrowsingBranch && <p>Giá ở chi nhánh này khác với chi nhánh bạn đang xem. Vui lòng xem lại tổng tiền mới ở trên.</p>}
           <p>Giao tới: {review.address.deliveryStreetAddress}, {review.address.deliveryDistrict}, {review.address.deliveryCity}.</p>
+          {/* A retry keeps the payment choice of the attempt it repeats, so the radios lock with the rest. */}
+          {onlineOffered && <PaymentChoiceFieldset providers={onlineProviders} includeCod
+            value={chosenProvider?.id ?? "COD"} onChange={setPayment} disabled={locked} />}
           <label className="live-delivery-confirm">
             <input type="checkbox" disabled={locked} checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
             Tôi xác nhận tổng tiền và chi nhánh xử lý ở trên.
           </label>
           <Button className="live-summary-action" loading={busy === "order"} disabled={!confirmed || !session || retry === "blocked"
             || (retry !== null && latestAttempt.current?.customerId !== session?.customer.id)} onClick={placeOrder}>
-            {retry ? "Thử lại đúng đơn này" : "Đặt hàng, thanh toán khi nhận"}
+            {retry ? "Thử lại đúng đơn này" : chosenProvider ? "Đặt hàng và thanh toán trực tuyến" : "Đặt hàng, thanh toán khi nhận"}
           </Button>
+          {chosenProvider && !retry && <p className="live-delivery-note">
+            Sau khi đặt hàng, bạn được chuyển tới trang {chosenProvider.displayName} để thanh toán.
+          </p>}
         </section> : <>
           <Button type="submit" form="live-address-form" className="live-summary-action"
             disabled={locked || !session || !items.length || invalidQuantity} loading={busy === "quote"}>
@@ -669,7 +773,11 @@ export function LiveDeliveryOrder({
           <p>{message}</p>
           {messageCode && <p className="live-delivery-error-code">{messageCode}</p>}
         </div>}
-        <p className="live-delivery-note">Thanh toán bằng tiền mặt khi nhận hoa.</p>
+        <p className="live-delivery-note">
+          {onlineOffered
+            ? "Thanh toán bằng tiền mặt khi nhận hoa, hoặc trực tuyến qua cổng thanh toán. Đơn thanh toán trực tuyến chỉ được xác nhận khi máy chủ nhận được thông báo thanh toán từ cổng."
+            : "Thanh toán bằng tiền mặt khi nhận hoa."}
+        </p>
       </aside>
       </div>
     </div>

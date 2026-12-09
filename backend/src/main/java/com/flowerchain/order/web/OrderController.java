@@ -16,6 +16,7 @@ import com.flowerchain.shared.api.BranchAuthorizationGuard;
 import com.flowerchain.shared.api.FlowerChainException;
 import com.flowerchain.shared.api.FlowerChainPrincipal;
 import com.flowerchain.shared.api.IdempotencyExecutor;
+import com.flowerchain.shared.api.OnlinePaymentAvailability;
 import com.flowerchain.shared.api.PageResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
@@ -58,16 +59,19 @@ public class OrderController {
     private final BranchApi branchApi;
     private final BranchAuthorizationGuard branchGuard;
     private final IdempotencyExecutor idempotencyExecutor;
+    private final OnlinePaymentAvailability onlinePaymentAvailability;
 
     public OrderController(
             OrderService orderService,
             BranchApi branchApi,
             BranchAuthorizationGuard branchGuard,
-            IdempotencyExecutor idempotencyExecutor) {
+            IdempotencyExecutor idempotencyExecutor,
+            OnlinePaymentAvailability onlinePaymentAvailability) {
         this.orderService = orderService;
         this.branchApi = branchApi;
         this.branchGuard = branchGuard;
         this.idempotencyExecutor = idempotencyExecutor;
+        this.onlinePaymentAvailability = onlinePaymentAvailability;
     }
 
     public record OrderItemRequest(@NotNull UUID productId, @Min(1) int quantity) {}
@@ -130,6 +134,10 @@ public class OrderController {
             @RequestHeader(name = "Idempotency-Key") String idempotencyKey,
             @Valid @RequestBody PlaceOrderRequest request) {
         FlowerChainPrincipal customer = branchGuard.requireCustomerPrincipal();
+        if (!"COD".equals(request.paymentMethod()) || !"DELIVERY".equals(request.fulfilmentType())) {
+            throw FlowerChainException.badRequest(
+                    "COD_DELIVERY_REQUIRED", "This checkout accepts DELIVERY orders paid by COD only.");
+        }
         if (request.confirmedProcessingBranchId() == null) {
             throw FlowerChainException.badRequest(
                     "ORDER_BRANCH_CONFIRMATION_REQUIRED", "confirmedProcessingBranchId is required for COD checkout.");
@@ -137,12 +145,75 @@ public class OrderController {
         return placeStorefrontOrder(idempotencyKey, request, customer);
     }
 
+    /**
+     * Delivery order paid online (REQ-020). The order starts PENDING_PAYMENT with stock reserved; the customer is
+     * then sent to a gateway through {@code POST /api/v1/storefront/payments/checkout-session}, and only a
+     * verified gateway notification marks it paid (REQ-009).
+     */
+    @PostMapping("/api/v1/storefront/orders/online")
+    @ResponseStatus(HttpStatus.CREATED)
+    public OrderDetailDto placeOnlineStorefrontOrder(
+            @RequestHeader(name = "Idempotency-Key") String idempotencyKey,
+            @Valid @RequestBody PlaceOrderRequest request) {
+        FlowerChainPrincipal customer = branchGuard.requireCustomerPrincipal();
+        if (!"ONLINE_GATEWAY".equals(request.paymentMethod()) || !"DELIVERY".equals(request.fulfilmentType())) {
+            throw FlowerChainException.badRequest(
+                    "ONLINE_DELIVERY_REQUIRED", "This checkout accepts DELIVERY orders paid by ONLINE_GATEWAY only.");
+        }
+        if (request.confirmedProcessingBranchId() == null) {
+            throw FlowerChainException.badRequest(
+                    "ORDER_BRANCH_CONFIRMATION_REQUIRED",
+                    "confirmedProcessingBranchId is required for online checkout.");
+        }
+        if (!onlinePaymentAvailability.isOnlinePaymentAvailable()) {
+            throw FlowerChainException.conflict(
+                    "ONLINE_PAYMENT_UNAVAILABLE",
+                    "Online payment unavailable",
+                    "No online payment gateway is configured. Please choose cash on delivery.");
+        }
+        // Not through placeStorefrontOrder: that shared path is the COD-only storefront checkout (BUG-011 branch
+        // restricts it to DELIVERY + COD), while this endpoint has already checked DELIVERY + ONLINE_GATEWAY and a
+        // configured gateway. Same idempotency scope and payload fingerprint, so a key cannot be replayed across them.
+        return idempotencyExecutor.executeIdempotentlySerialized(
+                idempotencyKey,
+                "CUSTOMER:" + customer.actorId(),
+                PLACE_ORDER_SCOPE,
+                placeOrderPayloadSignature(request),
+                OrderDetailDto.class,
+                () -> orderService.placeOrder(
+                        customer.actorId(),
+                        request.fulfilmentType(),
+                        request.pickupBranchId(),
+                        request.paymentMethod(),
+                        request.recipientName(),
+                        request.recipientPhone(),
+                        request.deliveryStreetAddress(),
+                        request.deliveryDistrict(),
+                        request.deliveryCity(),
+                        request.deliveryLatitude(),
+                        request.deliveryLongitude(),
+                        request.requestedSlotStart(),
+                        request.requestedSlotEnd(),
+                        request.confirmedTotalAmount(),
+                        request.confirmedProcessingBranchId(),
+                        request.items().stream()
+                                .map(i -> new OrderItemInputDto(i.productId(), i.quantity()))
+                                .toList()));
+    }
+
     @PostMapping("/api/v1/storefront/orders")
     @ResponseStatus(HttpStatus.CREATED)
     public OrderDetailDto placeStorefrontOrder(
             @RequestHeader(name = "Idempotency-Key") String idempotencyKey,
             @Valid @RequestBody PlaceOrderRequest request) {
-        return placeStorefrontOrder(idempotencyKey, request, branchGuard.requireCustomerPrincipal());
+        FlowerChainPrincipal customer = branchGuard.requireCustomerPrincipal();
+        // Security review of TASK-044, finding #5: an online-payment order is placed only through the online
+        // checkout, which checks that a gateway is configured and that the customer confirmed the branch.
+        if ("ONLINE_GATEWAY".equals(request.paymentMethod())) {
+            throw FlowerChainException.badRequest(
+                    "ONLINE_CHECKOUT_REQUIRED", "Online-payment orders are placed at /api/v1/storefront/orders/online.");
+        }
+        return placeStorefrontOrder(idempotencyKey, request, customer);
     }
 
     private OrderDetailDto placeStorefrontOrder(

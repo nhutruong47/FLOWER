@@ -104,7 +104,11 @@ export function getStorefrontSeo(pathname: string): { title: string; description
     return { ...publicPages[publicRoute], path: pagePaths[publicRoute] };
   }
   if (route === "order-delivery" || route === "checkout") {
-    return { title: "Đặt giao hoa tận nơi | FlowerChain", description: "Chọn hoa từ hàng hiện có của chi nhánh và thanh toán khi nhận hàng.", path: null };
+    return { title: "Đặt giao hoa tận nơi | FlowerChain", description: "Chọn hoa từ hàng hiện có của chi nhánh và đặt giao tận nơi.", path: null };
+  }
+  // Private (path null), so the page is a noindex shell like the other order pages (TASK-044).
+  if (route === "payment-status") {
+    return { title: "Trạng thái thanh toán | FlowerChain", description: "Kiểm tra máy chủ đã xác nhận thanh toán trực tuyến cho đơn hàng hay chưa.", path: null };
   }
   if (route === "not-found") {
     return { title: "Không tìm thấy trang | FlowerChain", description: "Xem các mẫu hoa và cửa hàng FlowerChain gần bạn.", path: null };

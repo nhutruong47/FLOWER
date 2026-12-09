@@ -1,6 +1,6 @@
 # Current state
 
-- **Last updated:** 2026-12-04
+- **Last updated:** 2026-12-09
 - **Read this first** at the start of every session, then follow the `project-orchestration` skill.
 
 ## Where we are
@@ -12,6 +12,20 @@
 | Frontend (`frontend/`) | `/checkout` and `/order-delivery` use the live COD API. Locally, `npm run typecheck`, `npm test -- --reporter=dot` (9 passed), `npm run build`, and `npm run test:e2e` with `CI=true` (3 passed against demo or stubbed APIs) succeeded. |
 | Infrastructure & CI/CD | `.github/workflows/backend-ci.yml`, `.github/workflows/frontend-ci.yml`, `infra/Dockerfile.backend`, `infra/Dockerfile.frontend`, `infra/docker-compose.yml`, and `docs/deployment/README.md` complete. |
 | Security & Hooks | `protect-secrets` hook active and verified (`27/27 PASS`); `REQ-001`..`017` baseline business rules enforced in DB constraints, service logic, API controllers, and UI components. |
+
+## Online payment and integrations (2026-12-09, branch `feat/TASK-044-integrations-wiring`, uncommitted)
+
+- `TASK-043` DONE (register of the `3250645` adapters). `TASK-044` (UI wiring: online payment, Turnstile, Ahamove button, email/Zalo) and `TASK-045` (VNPay IPN and PayOS webhooks) are in `FIXING`. First security review: REQUEST CHANGES; re-review: **APPROVE WITH FINDINGS for merging**, go-live still blocked (`BLK-004`). All findings of both reviews that belong to this branch are fixed.
+- Local evidence: backend `sh ./mvnw -o -B test` 85 run, 0 failures; frontend typecheck and build exit 0, 72 unit tests passed. The PostgreSQL tests (`TEST-062`, `TEST-063`, `TEST-068`, `TEST-070`) need CI; nothing is pushed.
+- **Go-live gate for online payment** (all needed before any live gateway key is set):
+  1. Merge `fix/BUG-011-cod-only-checkout`, `fix/BUG-012-013-026-review-follow-ups` (also fixes review finding #2: a staff cancel can overwrite PAID) and `fix/BUG-022-webhook-secret`. Expect conflicts with this branch in `PaymentService` (constructor, webhook validation, settled check, `createRefund`) and in `OrderController`. In the settled check keep this branch's rule: only `PENDING_PAYMENT` + `UNPAID` can be paid, any other capture is `NEEDS_REFUND`; update `TEST-049` accordingly.
+  2. Owner answers `B13` (how long an unpaid online order holds stock, `BUG-038`) and `B25` (refund a late capture automatically or after staff review, `BUG-043`).
+  3. security-reviewer re-review of this branch; CI green including `TEST-068`.
+  4. One real sandbox payment each with VNPay and PayOS (owner's merchant accounts, public notification URL).
+  5. Production keeps `FLOWERCHAIN_PAYMENT_SANDBOX_WEBHOOK_ENABLED` and `FLOWERCHAIN_PAYMENT_SANDBOX_CHECKOUT_ENABLED` false and sets `FLOWERCHAIN_VNPAY_PAY_URL` to the production URL.
+  6. Page copy still says "COD only" and must change when online payment goes live: `HomeLandingSections.tsx` lines 12, 113, 143; `StorefrontApp.tsx` around lines 696, 831, 836, 871; `LiveStorefrontPages.tsx` line 722.
+- New bugs from the reviews, not fixed yet: `BUG-037` (courier double booking, MEDIUM), `BUG-038` (stock held by unpaid online orders, MEDIUM), `BUG-043` (no staff screen for `NEEDS_REFUND`, MEDIUM), `BUG-039` to `BUG-042` (LOW). `BUG-044` (payment notifications visible to every branch, LOW) is fixed on this branch.
+- `BLK-004`: until the gate is met, live VNPay/PayOS keys, the Ahamove key and `FLOWERCHAIN_PAYMENT_SANDBOX_WEBHOOK_ENABLED` stay unset in every shared environment.
 
 ## Open blockers
 

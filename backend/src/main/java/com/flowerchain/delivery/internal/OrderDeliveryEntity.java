@@ -137,6 +137,13 @@ public class OrderDeliveryEntity {
         this.updatedAt = now;
     }
 
+    /** Records a courier booked through a courier API; keeps the assigned staff member and handover note. */
+    public void recordCourierBooking(String courierName, String trackingReference, Instant now) {
+        this.courierName = courierName;
+        this.trackingReference = trackingReference;
+        this.updatedAt = now;
+    }
+
     public void markDispatched(Instant now) {
         if (this.dispatchedAt == null) {
             this.dispatchedAt = now;

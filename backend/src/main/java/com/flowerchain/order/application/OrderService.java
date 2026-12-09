@@ -191,10 +191,12 @@ public class OrderService implements OrderApi {
         customerApi.getCustomerOrThrow(customerId);
         String normalizedFulfilment = fulfilmentType.trim().toUpperCase(Locale.ROOT);
         String normalizedPaymentMethod = paymentMethod.trim().toUpperCase(Locale.ROOT);
+        // Confirmed-branch checkout: delivery paid by cash on delivery (REQ-018) or online (REQ-020).
         if (confirmedProcessingBranchId != null
-                && !("DELIVERY".equals(normalizedFulfilment) && "COD".equals(normalizedPaymentMethod))) {
+                && !("DELIVERY".equals(normalizedFulfilment)
+                        && ("COD".equals(normalizedPaymentMethod) || "ONLINE_GATEWAY".equals(normalizedPaymentMethod)))) {
             throw FlowerChainException.badRequest(
-                    "COD_DELIVERY_REQUIRED", "Confirmed-branch checkout requires DELIVERY and COD.");
+                    "COD_DELIVERY_REQUIRED", "Confirmed-branch checkout requires DELIVERY with COD or ONLINE_GATEWAY.");
         }
         if (!("COD".equals(normalizedPaymentMethod) || "PAY_AT_PICKUP".equals(normalizedPaymentMethod)
                 || "ONLINE_GATEWAY".equals(normalizedPaymentMethod))) {
@@ -500,6 +502,16 @@ public class OrderService implements OrderApi {
         String fromStatus = order.getStatus();
         String toStatus = toStatusRaw.trim().toUpperCase(Locale.ROOT);
         validateStatusTransition(fromStatus, toStatus, order.getFulfilmentType());
+        // Security review of TASK-044, finding #6: an online-payment order waiting for its payment is only paid by a
+        // verified gateway notification. Staff may cancel it, but not move it on as if the money had arrived.
+        if ("ONLINE_GATEWAY".equals(order.getPaymentMethod())
+                && "PENDING_PAYMENT".equals(fromStatus)
+                && !"CANCELLED".equals(toStatus)) {
+            throw FlowerChainException.conflict(
+                    "ORDER_AWAITING_ONLINE_PAYMENT",
+                    "Order is waiting for online payment",
+                    "Order " + order.getOrderNumber() + " can move on only after the gateway confirms the payment.");
+        }
 
         List<OrderLineEntity> lines = orderLineRepository.findByOrderId(orderId);
         Map<UUID, Integer> qtyMap = lines.stream()
@@ -663,7 +675,8 @@ public class OrderService implements OrderApi {
                 order.getStatus(),
                 order.getPaymentStatus(),
                 order.getTotalAmount(),
-                order.getCurrencyCode());
+                order.getCurrencyCode(),
+                order.getPaymentMethod());
     }
 
     @Override

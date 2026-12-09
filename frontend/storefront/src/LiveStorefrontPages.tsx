@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   ApiProblemError,
   Button,
@@ -8,14 +8,27 @@ import {
   OrderSnapshotReceiptTable,
   orderStatusLabel,
   OrderStatusTimeline,
+  paymentMethodLabel,
+  paymentStatusLabel,
   problemText,
   StateFeedbackBlock,
+  TurnstileWidget,
+  useTurnstile,
   type CustomerAuthResponse,
   type OrderDetailResponse,
   type PageResponse,
+  type PaymentProviderId,
   type ProblemDetail,
   type StorefrontProductResponse,
 } from "@flowerchain/shared";
+import {
+  checkoutProblem,
+  isAwaitingOnlinePayment,
+  openCheckoutSession,
+  PaymentChoiceFieldset,
+  useBackFromGateway,
+  useOnlinePaymentProviders,
+} from "./livePayments";
 import {
   fetchCrossBranchOffers,
   storefrontPublicApi,
@@ -1089,9 +1102,11 @@ export function LiveCustomerAuthForm({
   const [isRegister, setIsRegister] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ message: string; code?: string } | null>(null);
+  const turnstile = useTurnstile();
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     const form = new FormData(event.currentTarget);
     const email = String(form.get("email") ?? "").trim();
     const password = String(form.get("password") ?? "");
@@ -1100,6 +1115,13 @@ export function LiveCustomerAuthForm({
 
     setBusy(true);
     setError(null);
+    // Bot protection (TASK-044): when Turnstile is on, nothing is sent until the challenge is solved.
+    const verification = await turnstile.prepare();
+    if (!verification.ok) {
+      setError({ message: verification.message });
+      setBusy(false);
+      return;
+    }
     try {
       const response = isRegister
         ? await storefrontPublicApi.post<CustomerAuthResponse>("/storefront/auth/register", {
@@ -1107,18 +1129,20 @@ export function LiveCustomerAuthForm({
             password,
             fullName,
             phone: phone || undefined,
-          })
+          }, undefined, verification.headers)
         : await storefrontPublicApi.post<CustomerAuthResponse>("/storefront/auth/login", {
             email,
             password,
-          });
+          }, undefined, verification.headers);
       onAuthenticated(response);
     } catch (err) {
-      // The server's detail is English, so the message comes from the error code (TASK-032).
+      // The server's detail is English, so the message comes from the error code (TASK-032), BOT_VERIFICATION_* included.
       setError(err instanceof ApiProblemError
         ? requestProblem(err.problem)
         : { message: "Chưa kết nối được tới máy chủ. Vui lòng kiểm tra kết nối mạng và thử lại." });
     } finally {
+      // A Turnstile token is single-use, so every attempt that was sent needs a new one.
+      turnstile.reset();
       setBusy(false);
     }
   }
@@ -1148,6 +1172,7 @@ export function LiveCustomerAuthForm({
           </FormField>
         </>
       )}
+      <TurnstileWidget turnstile={turnstile} />
       <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
         <Button type="submit" variant="primary" disabled={busy}>
           {busy ? "Đang xử lý…" : isRegister ? "Tạo tài khoản" : "Đăng nhập"}
@@ -1249,6 +1274,14 @@ export function LiveOrdersPage({
   const [selectedOrder, setSelectedOrder] = useState<OrderDetailResponse | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  // Online payment for orders still waiting for it (TASK-044). The list uses the first gateway; the detail lets
+  // the customer choose when there are several.
+  const providers = useOnlinePaymentProviders();
+  const [payingId, setPayingId] = useState<string | null>(null);
+  const [chosenProvider, setChosenProvider] = useState<PaymentProviderId | null>(null);
+  const detailProvider = providers.find(({ id }) => id === chosenProvider)?.id ?? providers[0]?.id;
+  const clearPaying = useCallback(() => setPayingId(null), []);
+  useBackFromGateway(clearPaying);
 
   useEffect(() => {
     if (!session) {
@@ -1286,6 +1319,26 @@ export function LiveOrdersPage({
     }
   }
 
+  /** Opens the gateway for an online order. On success the whole page leaves, so the button stays busy. */
+  async function handlePay(order: OrderDetailResponse, provider: PaymentProviderId | undefined) {
+    if (!session || !provider || payingId) return;
+    setPayingId(order.id);
+    setError(null);
+    try {
+      await openCheckoutSession(session.accessToken, order.id, provider);
+    } catch (err) {
+      setError(checkoutProblem(err));
+      setPayingId(null);
+    }
+  }
+
+  const errorBlock = error && (
+    <div role="alert" style={{ color: "var(--color-danger, #b42318)" }}>
+      <p style={{ margin: 0 }}>{error.message}</p>
+      {error.code && <p style={{ margin: "0.25rem 0 0", fontSize: "0.8125rem" }}>{error.code}</p>}
+    </div>
+  );
+
   if (!session) {
     return (
       <section style={{ maxWidth: 520, margin: "0 auto" }}>
@@ -1298,6 +1351,7 @@ export function LiveOrdersPage({
 
   if (selectedOrder) {
     const canCancel = selectedOrder.status === "PENDING_PAYMENT" || selectedOrder.status === "CONFIRMED";
+    const canPay = isAwaitingOnlinePayment(selectedOrder) && providers.length > 0;
     return (
       <section data-testid="live-order-detail">
         <Button variant="secondary" onClick={() => setSelectedOrder(null)}>
@@ -1307,6 +1361,28 @@ export function LiveOrdersPage({
         <p>
           Trạng thái: <span className="live-status-pill">{orderStatusLabel(selectedOrder.status)}</span>
         </p>
+        {selectedOrder.paymentMethod && (
+          <p>
+            Phương thức thanh toán: {paymentMethodLabel(selectedOrder.paymentMethod)}. Trạng thái thanh toán:{" "}
+            {paymentStatusLabel(selectedOrder.paymentStatus)}.
+          </p>
+        )}
+        {errorBlock}
+        {canPay && (
+          <div className="live-receipt-payment">
+            <p style={{ margin: 0 }}>
+              Đơn chỉ được xác nhận khi máy chủ nhận được thông báo thanh toán từ cổng thanh toán.
+            </p>
+            {providers.length > 1 && detailProvider && (
+              <PaymentChoiceFieldset providers={providers} value={detailProvider} legend="Cổng thanh toán"
+                disabled={payingId !== null}
+                onChange={(choice) => setChosenProvider(choice === "COD" ? null : choice)} />
+            )}
+            <Button disabled={payingId !== null} onClick={() => void handlePay(selectedOrder, detailProvider)}>
+              {payingId === selectedOrder.id ? "Đang chuyển tới cổng thanh toán…" : "Thanh toán"}
+            </Button>
+          </div>
+        )}
         <OrderStatusTimeline status={selectedOrder.status} fulfilmentType={selectedOrder.fulfilmentType} />
         <div style={{ marginTop: "1.5rem" }}>
           <OrderSnapshotReceiptTable
@@ -1344,12 +1420,7 @@ export function LiveOrdersPage({
         <Button variant="primary" onClick={onGoOrderDelivery}>Đặt giao hoa mới</Button>
       </div>
 
-      {error && (
-        <div role="alert" style={{ color: "var(--color-danger, #b42318)" }}>
-          <p style={{ margin: 0 }}>{error.message}</p>
-          {error.code && <p style={{ margin: "0.25rem 0 0", fontSize: "0.8125rem" }}>{error.code}</p>}
-        </div>
-      )}
+      {errorBlock}
 
       {loading ? (
         <p role="status">Đang tải danh sách đơn hàng…</p>
@@ -1357,7 +1428,7 @@ export function LiveOrdersPage({
         <StateFeedbackBlock
           state="empty"
           title="Bạn chưa có đơn hàng nào"
-          message="Bạn hãy chọn mẫu hoa yêu thích, đặt giao tận nơi và thanh toán khi nhận hàng (COD)."
+          message="Bạn hãy chọn mẫu hoa yêu thích và đặt giao tận nơi."
           actionLabel="Đặt giao hoa ngay"
           onAction={onGoOrderDelivery}
         />
@@ -1374,6 +1445,11 @@ export function LiveOrdersPage({
               <div style={{ display: "flex", alignItems: "center", gap: "1rem", flexWrap: "wrap" }}>
                 <span className="live-status-pill">{orderStatusLabel(order.status)}</span>
                 <strong className="tabular-nums">{formatVnd(order.totalAmount)}</strong>
+                {isAwaitingOnlinePayment(order) && providers[0] && (
+                  <Button disabled={payingId !== null} onClick={() => void handlePay(order, providers[0]?.id)}>
+                    {payingId === order.id ? "Đang chuyển tới cổng thanh toán…" : "Thanh toán"}
+                  </Button>
+                )}
                 <Button variant="secondary" onClick={() => setSelectedOrder(order)}>
                   Xem chi tiết
                 </Button>

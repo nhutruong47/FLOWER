@@ -49,6 +49,8 @@ import com.flowerchain.order.application.OrderService.OrderQuoteDto;
 import com.flowerchain.order.internal.OrderLineRepository;
 import com.flowerchain.order.internal.OrderRepository;
 import com.flowerchain.order.internal.OrderStatusHistoryRepository;
+import com.flowerchain.payment.api.PaymentApi.PaymentNeedsRefundEvent;
+import com.flowerchain.payment.api.PaymentApi.PaymentVerifiedEvent;
 import com.flowerchain.payment.api.PaymentApi.WebhookAckDto;
 import com.flowerchain.payment.application.PaymentService;
 import com.flowerchain.payment.internal.PaymentEntity;
@@ -187,7 +189,8 @@ class FlowerChainBaselineRulesUnitTest {
                 publisher,
                 FIXED_CLOCK,
                 TransactionOperations.withoutTransaction(),
-                "test-webhook-secret-key");
+                "test-webhook-secret-key",
+                true);
 
         String rawPayload = """
                 {
@@ -247,7 +250,8 @@ class FlowerChainBaselineRulesUnitTest {
                 publisher,
                 FIXED_CLOCK,
                 TransactionOperations.withoutTransaction(),
-                "test-webhook-secret-key");
+                "test-webhook-secret-key",
+                true);
 
         UUID orderId = UUID.randomUUID();
         String rawPayload = """
@@ -272,7 +276,8 @@ class FlowerChainBaselineRulesUnitTest {
                         "PENDING_PAYMENT",
                         "UNPAID",
                         new BigDecimal("535000.00"),
-                        "VND"));
+                        "VND",
+                        "ONLINE_GATEWAY"));
 
         // First delivery -> PROCESSED
         when(webhookRepo.findByProviderAndProviderEventId("sandbox-hmac", "evt_2002"))
@@ -315,7 +320,8 @@ class FlowerChainBaselineRulesUnitTest {
                 mock(ApplicationEventPublisher.class),
                 FIXED_CLOCK,
                 TransactionOperations.withoutTransaction(),
-                "test-webhook-secret-key");
+                "test-webhook-secret-key",
+                true);
 
         UUID orderId = UUID.randomUUID();
         when(orderApi.lockOrderForPaymentOrThrow(orderId))
@@ -327,7 +333,8 @@ class FlowerChainBaselineRulesUnitTest {
                         "PENDING_PAYMENT",
                         "UNPAID",
                         new BigDecimal("535000.00"),
-                        "VND"));
+                        "VND",
+                        "ONLINE_GATEWAY"));
         when(webhookRepo.saveAndFlush(any()))
                 .thenThrow(new DataIntegrityViolationException("uq_payment_webhook_provider_event_id"));
 
@@ -360,7 +367,7 @@ class FlowerChainBaselineRulesUnitTest {
     }
 
     @Test
-    void test012_bug007_secondCapturedWebhookForAlreadyPaidOrderIsFlaggedStaleAndNotRecordedAsSecondPayment() {
+    void test012_bug007_secondCaptureForAlreadyPaidOrderIsKeptAsNeedsRefundAndNeverPaysTheOrderAgain() {
         PaymentRepository paymentRepo = mock(PaymentRepository.class);
         PaymentWebhookEventRepository webhookRepo = mock(PaymentWebhookEventRepository.class);
         OrderApi orderApi = mock(OrderApi.class);
@@ -375,7 +382,8 @@ class FlowerChainBaselineRulesUnitTest {
                 publisher,
                 FIXED_CLOCK,
                 TransactionOperations.withoutTransaction(),
-                "test-webhook-secret-key");
+                "test-webhook-secret-key",
+                true);
 
         UUID orderId = UUID.randomUUID();
         when(orderApi.lockOrderForPaymentOrThrow(orderId))
@@ -387,18 +395,25 @@ class FlowerChainBaselineRulesUnitTest {
                         "CONFIRMED",
                         "PAID",
                         new BigDecimal("535000.00"),
-                        "VND"));
+                        "VND",
+                        "ONLINE_GATEWAY"));
 
         String secondCapture = webhookPayload("evt_7007_b", "txn_7007_b", orderId);
         WebhookAckDto ack = paymentService.processWebhook(
                 "sandbox-hmac", paymentService.computeHmacSignature(secondCapture), secondCapture);
 
-        assertThat(ack.outcome()).isEqualTo("IGNORED_STALE");
+        // Security review of TASK-044, finding #3: the second capture is money taken. It never pays the order again,
+        // but it is kept as a NEEDS_REFUND payment and the branch is told, instead of being dropped.
+        assertThat(ack.outcome()).isEqualTo("NEEDS_REFUND");
         verify(orderApi, times(1)).lockOrderForPaymentOrThrow(orderId);
         verify(webhookRepo, times(1)).saveAndFlush(any(PaymentWebhookEventEntity.class));
-        verify(paymentRepo, never()).saveAndFlush(any());
+        org.mockito.ArgumentCaptor<PaymentEntity> kept = org.mockito.ArgumentCaptor.forClass(PaymentEntity.class);
+        verify(paymentRepo, times(1)).saveAndFlush(kept.capture());
+        assertThat(kept.getValue().getStatus()).isEqualTo("NEEDS_REFUND");
+        assertThat(kept.getValue().getProviderTransactionId()).isEqualTo("txn_7007_b");
         verify(orderApi, never()).markOrderPaidByVerifiedWebhook(any(), any(), any());
-        verify(publisher, never()).publishEvent(any(Object.class));
+        verify(publisher, never()).publishEvent(any(PaymentVerifiedEvent.class));
+        verify(publisher, times(1)).publishEvent(any(PaymentNeedsRefundEvent.class));
     }
 
     @Test
@@ -417,7 +432,8 @@ class FlowerChainBaselineRulesUnitTest {
                 publisher,
                 FIXED_CLOCK,
                 TransactionOperations.withoutTransaction(),
-                "test-webhook-secret-key");
+                "test-webhook-secret-key",
+                true);
 
         UUID orderId = UUID.randomUUID();
         UUID existingPaymentId = UUID.randomUUID();
@@ -446,7 +462,8 @@ class FlowerChainBaselineRulesUnitTest {
                         "PENDING_PAYMENT",
                         "UNPAID",
                         new BigDecimal("535000.00"),
-                        "VND"));
+                        "VND",
+                        "ONLINE_GATEWAY"));
 
         String capturedPayload = webhookPayload("evt_8008_captured", "txn_8008", orderId);
         WebhookAckDto ack = paymentService.processWebhook(

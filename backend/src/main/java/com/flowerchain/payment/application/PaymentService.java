@@ -37,7 +37,12 @@ import org.springframework.transaction.support.TransactionOperations;
 @Service
 public class PaymentService implements PaymentApi {
 
-    private static final Set<String> SUPPORTED_PROVIDERS = Set.of("sandbox-hmac", "vnpay", "momo");
+    /**
+     * Providers accepted on the generic shared-secret HMAC route. Real gateways (VNPay, PayOS) are not accepted
+     * here: their notifications must be verified with the provider's own documented method (REQ-009), which
+     * {@link GatewayNotificationService} does before handing them to {@link #processVerifiedGatewayEvent}.
+     */
+    private static final Set<String> SUPPORTED_PROVIDERS = Set.of("sandbox-hmac");
 
     private final PaymentRepository paymentRepository;
     private final PaymentWebhookEventRepository webhookEventRepository;
@@ -49,6 +54,7 @@ public class PaymentService implements PaymentApi {
     private final Clock clock;
     private final TransactionOperations transactionOperations;
     private final String webhookSecret;
+    private final boolean sandboxWebhookEnabled;
 
     public PaymentService(
             PaymentRepository paymentRepository,
@@ -60,7 +66,8 @@ public class PaymentService implements PaymentApi {
             ApplicationEventPublisher eventPublisher,
             Clock clock,
             TransactionOperations transactionOperations,
-            @Value("${flowerchain.payment.webhook-secret}") String webhookSecret) {
+            @Value("${flowerchain.payment.webhook-secret}") String webhookSecret,
+            @Value("${flowerchain.payment.sandbox-webhook-enabled:false}") boolean sandboxWebhookEnabled) {
         this.paymentRepository = paymentRepository;
         this.webhookEventRepository = webhookEventRepository;
         this.refundRepository = refundRepository;
@@ -71,6 +78,7 @@ public class PaymentService implements PaymentApi {
         this.clock = clock;
         this.transactionOperations = transactionOperations;
         this.webhookSecret = webhookSecret;
+        this.sandboxWebhookEnabled = sandboxWebhookEnabled;
     }
 
     public record WebhookPayloadJson(
@@ -91,6 +99,11 @@ public class PaymentService implements PaymentApi {
      */
     @Override
     public WebhookAckDto processWebhook(String providerRaw, String signatureHeader, String rawBody) {
+        // Security re-review of TASK-044, finding 3: the shared-secret route is closed here too, not only in the
+        // controller, so no other caller of this module API can use it while it is off.
+        if (!sandboxWebhookEnabled) {
+            throw FlowerChainException.notFound("No payment webhook route for provider " + providerRaw + ".");
+        }
         String provider = providerRaw == null ? "" : providerRaw.trim().toLowerCase(Locale.ROOT);
         if (!SUPPORTED_PROVIDERS.contains(provider)) {
             throw FlowerChainException.badRequest(
@@ -118,9 +131,37 @@ public class PaymentService implements PaymentApi {
                     "Payment webhook requires eventId, transactionId, orderId, status, and amount.");
         }
 
-        String eventId = payload.eventId().trim();
-        String transactionId = payload.transactionId().trim();
+        return recordIdempotently(provider, payload.eventId().trim(), payload.transactionId().trim(), payload);
+    }
 
+    /**
+     * A gateway notification whose authenticity the caller has already verified with the provider's documented
+     * method (REQ-009), and whose order was resolved from a server-side checkout session, never from the payload.
+     */
+    record VerifiedGatewayEvent(
+            String provider,
+            String eventId,
+            String transactionId,
+            UUID orderId,
+            String status,
+            String amount,
+            String currencyCode) {}
+
+    /** Package-private: only the signature-verifying adapters in this package may call it. */
+    WebhookAckDto processVerifiedGatewayEvent(VerifiedGatewayEvent event) {
+        WebhookPayloadJson payload = new WebhookPayloadJson(
+                event.eventId(),
+                event.transactionId(),
+                event.orderId(),
+                event.status(),
+                event.amount(),
+                event.currencyCode(),
+                null);
+        return recordIdempotently(event.provider(), event.eventId(), event.transactionId(), payload);
+    }
+
+    private WebhookAckDto recordIdempotently(
+            String provider, String eventId, String transactionId, WebhookPayloadJson payload) {
         try {
             return transactionOperations.execute(
                     status -> recordVerifiedWebhook(provider, eventId, transactionId, payload));
@@ -161,6 +202,14 @@ public class PaymentService implements PaymentApi {
 
         // BUG-007: Serialize concurrent payment webhooks for the same order with a row lock before checking PAID.
         OrderForPaymentDto order = orderApi.lockOrderForPaymentOrThrow(payload.orderId());
+        // Security review of TASK-044, finding #1: a gateway event can only pay an order the customer placed for
+        // online payment. A COD or bank-transfer order is never marked paid here, whatever a verified event says.
+        if (!"ONLINE_GATEWAY".equals(order.paymentMethod())) {
+            throw FlowerChainException.conflict(
+                    "ORDER_NOT_ONLINE_PAYMENT",
+                    "Order does not take online payment",
+                    "Order " + order.orderNumber() + " was not placed for online payment.");
+        }
         if (order.totalAmount().setScale(2, RoundingMode.HALF_UP).compareTo(webhookAmount) != 0) {
             throw FlowerChainException.badRequest(
                     "WEBHOOK_AMOUNT_MISMATCH",
@@ -188,12 +237,28 @@ public class PaymentService implements PaymentApi {
         }
 
         Instant now = Instant.now(clock);
-        boolean orderAlreadySettled = "PAID".equals(order.paymentStatus()) || "CANCELLED".equals(order.status());
+        // Security re-review of TASK-044, finding 1 (also BUG-036): only an order still waiting for its payment can be
+        // paid. Paid, partly or fully refunded, cancelled or otherwise moved-on orders are settled, so a new capture
+        // for them is kept as NEEDS_REFUND below and never marks them paid again.
+        boolean orderAwaitingPayment =
+                "PENDING_PAYMENT".equals(order.status()) && "UNPAID".equals(order.paymentStatus());
+        boolean orderAlreadySettled = !orderAwaitingPayment;
         boolean txAllowsTransition = existingTx
                 .map(tx -> "FAILED".equals(tx.getStatus()) && "CAPTURED".equals(status))
                 .orElse(true);
 
-        String outcome = (orderAlreadySettled || !txAllowsTransition) ? "IGNORED_STALE" : "PROCESSED";
+        // Security review of TASK-044, finding #3 (B25): new money captured for a settled order (paid, refunded or
+        // cancelled) is kept as a NEEDS_REFUND payment, never dropped, so staff can refund it.
+        boolean capturesNewMoney = "CAPTURED".equals(status)
+                && existingTx.map(tx -> "FAILED".equals(tx.getStatus())).orElse(true);
+        String outcome;
+        if (orderAlreadySettled && capturesNewMoney) {
+            outcome = "NEEDS_REFUND";
+        } else if (orderAlreadySettled || !txAllowsTransition) {
+            outcome = "IGNORED_STALE";
+        } else {
+            outcome = "PROCESSED";
+        }
 
         // Always record the verified webhook event (even when IGNORED_STALE so duplicate captures / stale events are auditable).
         webhookEventRepository.saveAndFlush(new PaymentWebhookEventEntity(
@@ -208,6 +273,10 @@ public class PaymentService implements PaymentApi {
 
         if ("IGNORED_STALE".equals(outcome)) {
             return new WebhookAckDto(eventId, "IGNORED_STALE");
+        }
+        if ("NEEDS_REFUND".equals(outcome)) {
+            recordCaptureNeedingRefund(provider, transactionId, order, existingTx, webhookAmount, currency, now);
+            return new WebhookAckDto(eventId, "NEEDS_REFUND");
         }
 
         UUID paymentId;
@@ -242,10 +311,60 @@ public class PaymentService implements PaymentApi {
                     provider,
                     transactionId,
                     webhookAmount.toPlainString(),
-                    currency));
+                    currency,
+                    order.processingBranchId()));
         }
 
         return new WebhookAckDto(eventId, "PROCESSED");
+    }
+
+    private void recordCaptureNeedingRefund(
+            String provider,
+            String transactionId,
+            OrderForPaymentDto order,
+            Optional<PaymentEntity> existingTx,
+            BigDecimal amount,
+            String currency,
+            Instant now) {
+        PaymentEntity payment;
+        if (existingTx.isPresent()) {
+            payment = existingTx.get();
+            payment.markNeedsRefund(now);
+        } else {
+            payment = new PaymentEntity(
+                    UUID.randomUUID(),
+                    order.orderId(),
+                    provider,
+                    "ONLINE_GATEWAY",
+                    transactionId,
+                    "NEEDS_REFUND",
+                    amount,
+                    currency,
+                    now,
+                    now);
+        }
+        paymentRepository.saveAndFlush(payment);
+
+        auditApi.record(new AuditEntryCommand(
+                "REFUND",
+                "PAYMENT_NEEDS_REFUND",
+                order.processingBranchId(),
+                "PAYMENT",
+                payment.getId(),
+                null,
+                "WEBHOOK",
+                "{\"orderStatus\":\"" + order.status() + "\",\"paymentStatus\":\"" + order.paymentStatus() + "\"}",
+                "{\"paymentStatus\":\"NEEDS_REFUND\",\"amount\":\"" + amount.toPlainString()
+                        + "\",\"orderId\":\"" + order.orderId() + "\"}"));
+
+        eventPublisher.publishEvent(new PaymentNeedsRefundEvent(
+                payment.getId(),
+                order.orderId(),
+                order.processingBranchId(),
+                order.orderNumber(),
+                provider,
+                amount.toPlainString(),
+                currency));
     }
 
     @Override
@@ -272,12 +391,17 @@ public class PaymentService implements PaymentApi {
                             + " belonging to branch " + order.processingBranchId() + ".");
         }
 
-        if (!"CAPTURED".equals(payment.getStatus()) && !"REFUNDED".equals(payment.getStatus())) {
+        if (!"CAPTURED".equals(payment.getStatus())
+                && !"REFUNDED".equals(payment.getStatus())
+                && !"NEEDS_REFUND".equals(payment.getStatus())) {
             throw FlowerChainException.conflict(
                     "PAYMENT_NOT_REFUNDABLE",
                     "Payment is not refundable",
-                    "Only CAPTURED payments can be refunded (current status: " + payment.getStatus() + ").");
+                    "Only CAPTURED or NEEDS_REFUND payments can be refunded (current status: "
+                            + payment.getStatus() + ").");
         }
+        // A NEEDS_REFUND payment never paid the order, so refunding it leaves the order's payment status alone.
+        boolean refundsUnappliedCapture = "NEEDS_REFUND".equals(payment.getStatus());
 
         String trimmedRefund = refundAmountRaw == null ? "" : refundAmountRaw.trim();
         if (!trimmedRefund.matches("\\d{1,17}(\\.\\d{1,2})?")) {
@@ -322,7 +446,9 @@ public class PaymentService implements PaymentApi {
             paymentRepository.save(payment);
         }
 
-        orderApi.recordOrderRefunded(order.orderId(), refundAmount, fullRefund, staffActorId, reason.trim());
+        if (!refundsUnappliedCapture) {
+            orderApi.recordOrderRefunded(order.orderId(), refundAmount, fullRefund, staffActorId, reason.trim());
+        }
 
         auditApi.record(new AuditEntryCommand(
                 "REFUND",

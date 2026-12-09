@@ -6,6 +6,8 @@ import {
   formatVnd,
   FormField,
   StateFeedbackBlock,
+  TurnstileWidget,
+  useTurnstile,
   type AdminBranchResponse,
   type AuditLogResponse,
   type BranchInventoryItemResponse,
@@ -34,6 +36,7 @@ export function LiveAdminOperations() {
   const [session, setSession] = useState<StaffAuthResponse | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState("");
+  const turnstile = useTurnstile();
   const [tab, setTab] = useState<OpsTab>("inventory");
 
   const [branches, setBranches] = useState<AdminBranchResponse[]>([]);
@@ -148,14 +151,25 @@ export function LiveAdminOperations() {
     const form = new FormData(event.currentTarget);
     const email = String(form.get("email") ?? "").trim();
     const password = String(form.get("password") ?? "");
+    if (authBusy) return;
     setAuthBusy(true);
     setAuthError("");
+    // Bot protection (TASK-044): when Turnstile is on, nothing is sent until the challenge is solved.
+    const verification = await turnstile.prepare();
+    if (!verification.ok) {
+      setAuthError(verification.message);
+      setAuthBusy(false);
+      return;
+    }
     try {
-      const res = await publicApi.post<StaffAuthResponse>("/admin/auth/login", { email, password });
+      const res = await publicApi.post<StaffAuthResponse>("/admin/auth/login", { email, password }, undefined, verification.headers);
       setSession(res);
     } catch (err) {
-      setAuthError(err instanceof ApiProblemError ? problemMessage(err.problem, "Đăng nhập thất bại.") : "Đăng nhập thất bại.");
+      // problemMessage needs the error itself to read its code (BOT_VERIFICATION_*, AUTH_UNAUTHORIZED, …).
+      setAuthError(problemMessage(err, "Đăng nhập thất bại."));
     } finally {
+      // A Turnstile token is single-use, so every attempt that was sent needs a new one.
+      turnstile.reset();
       setAuthBusy(false);
     }
   }
@@ -252,6 +266,7 @@ export function LiveAdminOperations() {
           <FormField id="live-ops-password" label="Mật khẩu">
             <input id="live-ops-password" name="password" type="password" required className="fc-input" />
           </FormField>
+          <TurnstileWidget turnstile={turnstile} />
           <Button type="submit" loading={authBusy}>Đăng nhập</Button>
         </form>
       </section>

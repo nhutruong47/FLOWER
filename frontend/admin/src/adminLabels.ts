@@ -120,6 +120,11 @@ const problemMessages: Record<string, string> = {
   ORDER_CANNOT_BE_CANCELLED: "Không thể hủy đơn ở trạng thái hiện tại.",
   PICKUP_COURIER_NOT_ALLOWED: "Đơn nhận tại cửa hàng không dùng đơn vị vận chuyển. Chỉ ghi chú bàn giao.",
   INVENTORY_INSUFFICIENT_STOCK: "Chi nhánh không đủ hàng có sẵn.",
+  // TASK-044: staff sign-in bot protection and courier dispatch.
+  BOT_VERIFICATION_REQUIRED: "Hoàn tất bước xác minh chống bot rồi đăng nhập lại.",
+  BOT_VERIFICATION_FAILED: "Xác minh chống bot chưa thành công hoặc đã hết hạn. Xác minh lại rồi đăng nhập.",
+  NOT_DELIVERY_ORDER: "Đơn này không phải đơn giao tận nơi nên không gọi được shipper.",
+  ORDER_NOT_DISPATCHABLE: "Chưa gọi được shipper: đơn đã hủy, đã hoàn thành, hoặc là đơn thanh toán trực tuyến chưa được thanh toán.",
 };
 
 const unknownProblemMessage = "Hệ thống không thực hiện được yêu cầu.";

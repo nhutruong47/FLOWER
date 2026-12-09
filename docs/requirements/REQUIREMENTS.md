@@ -1,7 +1,7 @@
 # Requirements register
 
 - **Status:** DRAFT except where an individual requirement is explicitly approved.
-- **Last updated:** 2026-12-02
+- **Last updated:** 2026-12-09
 - **Statuses:** `DRAFT` (captured, not yet approved) · `NEEDS_CONFIRMATION` (unclear or conditional, needs an owner decision) · `APPROVED` (signed off in Phase 3, may be built) · `REJECTED` · `SUPERSEDED` (link the replacement)
 - **Detailed P04 Requirement Specifications in this folder:**
   - [functional-requirements.md](functional-requirements.md): Detailed Functional Requirements (`FR-001` to `FR-038`) with priority, source, preconditions, main/alternative/exception flows, testable acceptance criteria, dependencies, and linked business rules.
@@ -36,12 +36,21 @@
 | REQ-016 | There is no central warehouse: all stock is held by branches. | Business rule | Owner answer, 2026-11-23 (B2): "an additional central warehouse" was offered and not chosen | DRAFT | CONFIRMED by the owner's choice between alternatives. Refines REQ-002 |
 | REQ-017 | The storefront shows product prices of the branch the customer chose. | Feature | Owner answer, 2026-11-23 (B9) | NEEDS_CONFIRMATION | Conflicts with B3b and REQ-014: the system, not the customer, picks the branch. Resolve through B11. Depends on REQ-004 |
 | REQ-018 | The first live storefront checkout accepts cash on delivery only for home-delivery orders. | Feature | Owner approval, 2026-12-02, B4 | APPROVED | Use existing catalog, pricing, allocation, stock reservation, and branch-scoped delivery contracts. No online payment, pickup checkout, or COD collection reconciliation in this slice. |
+| REQ-020 | A home-delivery order can also be paid online through VNPay or PayOS; cash on delivery stays available. The order counts as paid only after the server has verified the gateway's own notification. | Feature | Owner instruction, 2026-12-09 ("LÀM HẾT a b c": add the online payment button and receive VNPay/PayOS notifications) | APPROVED | Extends REQ-018 (DEC-032). Pickup checkout stays out of scope. An unpaid online order keeps its reserved stock until the customer or staff cancels it: automatic expiry is still open question B13. Live keys only after the BUG-012 fix is merged (see CURRENT_STATE). |
 
 ### REQ-018 acceptance criteria
 
 - Given a signed-in customer with live products and a deliverable address, when they approve the server quote and place a COD order, the backend persists one order with its processing branch and snapshots; the storefront displays the returned order number and cash due at delivery.
 - Given an order with a stale total, unavailable stock, or out-of-coverage address, the storefront does not show a success receipt for the rejected request. A retry of an unchanged order after a lost response must not create a second order.
 - Given a persisted delivery order, the Live Delivery workbench displays it to staff with a delivery role in the order's branch scope. The backend enforces branch scope on the order queue and both role and branch scope on carrier tracking. Placing the order does not mark it paid.
+
+### REQ-020 acceptance criteria
+
+- AC1: Given at least one gateway is configured, when a signed-in customer confirms a delivery quote, then they can choose cash on delivery or online payment. Given no gateway is configured, the online option is not shown and the server refuses an online order (`409 ONLINE_PAYMENT_UNAVAILABLE`).
+- AC2: Given an online order is placed, then it is `PENDING_PAYMENT` / `UNPAID` with its stock reserved, and the customer is sent to the gateway for exactly the order total.
+- AC3: Given a gateway notification whose signature does not verify with the provider's documented method, then nothing is recorded (REQ-009). Given one that verifies, then the order is marked `PAID` once, however many times the gateway repeats it (REQ-010), and the order is found from the shop's own checkout reference, never from an order id in the notification.
+- AC4: Given the customer comes back to the shop from the gateway, then the return page shows the order as paid only after the server has verified the notification; the redirect alone never marks or shows it paid.
+- AC5: Given an online order that is not paid yet, then staff cannot book a courier for it.
 
 ## Draft acceptance criteria
 

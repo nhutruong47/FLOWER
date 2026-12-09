@@ -257,6 +257,55 @@ const PROBLEM_TEXTS: Record<string, ProblemText> = {
     title: "Vai trò không hợp lệ",
     message: "Vai trò này không có trong hệ thống.",
   },
+  // TASK-044: bot protection, online payment and courier dispatch.
+  BOT_VERIFICATION_REQUIRED: {
+    title: "Cần xác minh chống bot",
+    message: "Vui lòng hoàn tất bước xác minh chống bot rồi thử lại.",
+  },
+  BOT_VERIFICATION_FAILED: {
+    title: "Xác minh chống bot chưa thành công",
+    message: "Bước xác minh chống bot chưa thành công hoặc đã hết hạn. Vui lòng xác minh lại rồi thử lại.",
+  },
+  ONLINE_PAYMENT_UNAVAILABLE: {
+    title: "Thanh toán trực tuyến đang tạm ngưng",
+    message: "Hiện chưa thể thanh toán trực tuyến. Vui lòng chọn thanh toán khi nhận hàng (COD) hoặc thử lại sau.",
+  },
+  ORDER_NOT_PAYABLE: {
+    title: "Đơn không còn chờ thanh toán",
+    message: "Đơn này đã được thanh toán, đã hủy hoặc không phải đơn thanh toán trực tuyến. Vui lòng tải lại đơn hàng.",
+  },
+  PAYMENT_PROVIDER_UNAVAILABLE: {
+    title: "Cổng thanh toán chưa sẵn sàng",
+    message: "Cổng thanh toán này hiện không dùng được. Vui lòng chọn cổng khác hoặc thử lại sau.",
+  },
+  PAYMENT_GATEWAY_ERROR: {
+    title: "Cổng thanh toán chưa phản hồi",
+    message: "Cổng thanh toán chưa phản hồi. Đơn vẫn ở trạng thái Chờ thanh toán; vui lòng thử lại sau ít phút.",
+  },
+  CHECKOUT_SESSION_LIMIT: {
+    title: "Đã thử thanh toán quá nhiều lần",
+    message: "Đơn này đã mở cổng thanh toán 5 lần. Vui lòng liên hệ cửa hàng để hoàn tất thanh toán.",
+  },
+  ONLINE_CHECKOUT_REQUIRED: {
+    title: "Vui lòng đặt lại đơn",
+    message: "Đơn thanh toán trực tuyến cần đặt qua bước thanh toán trực tuyến. Vui lòng tải lại trang rồi đặt lại.",
+  },
+  ONLINE_DELIVERY_REQUIRED: {
+    title: "Thanh toán trực tuyến chỉ dành cho đơn giao tận nơi",
+    message: "Vui lòng chọn giao tận nơi để thanh toán trực tuyến.",
+  },
+  ORDER_AWAITING_ONLINE_PAYMENT: {
+    title: "Đơn đang chờ khách thanh toán",
+    message: "Đơn thanh toán trực tuyến chỉ chuyển bước khi cổng thanh toán xác nhận đã nhận tiền. Bạn chỉ có thể hủy đơn.",
+  },
+  NOT_DELIVERY_ORDER: {
+    title: "Không phải đơn giao tận nơi",
+    message: "Chỉ gọi được đơn vị vận chuyển cho đơn giao tận nơi.",
+  },
+  ORDER_NOT_DISPATCHABLE: {
+    title: "Chưa thể gọi đơn vị vận chuyển",
+    message: "Đơn đã hủy, đã hoàn thành, hoặc là đơn thanh toán trực tuyến chưa được thanh toán.",
+  },
   INTERNAL_ERROR: {
     title: "Hệ thống đang gặp sự cố",
     message: "Máy chủ gặp lỗi. Vui lòng thử lại sau ít phút. Nếu lỗi vẫn còn, hãy gửi mã tham chiếu bên dưới cho bộ phận hỗ trợ.",
@@ -286,6 +335,11 @@ function problemTextForStatus(status: number): ProblemText {
     title: "Đã có lỗi xảy ra",
     message: "Vui lòng thử lại. Nếu lỗi vẫn còn, hãy gửi mã lỗi bên dưới cho bộ phận hỗ trợ.",
   };
+}
+
+/** True for the 400 a protected sign-in or registration returns when the Turnstile token is missing or rejected. */
+export function isBotVerificationProblem(problem: Pick<ProblemDetail, "errorCode"> | null | undefined): boolean {
+  return problem?.errorCode === "BOT_VERIFICATION_REQUIRED" || problem?.errorCode === "BOT_VERIFICATION_FAILED";
 }
 
 /** The Vietnamese title and message for a Problem: by `errorCode` when known, otherwise by HTTP status. */

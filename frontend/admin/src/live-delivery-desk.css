@@ -203,6 +203,23 @@
   color: var(--color-success-ink);
 }
 
+/* Ahamove courier booking (TASK-044): the button, then the server's answer below it. */
+.live-delivery-dispatch {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-xs);
+  margin: var(--space-sm) 0 var(--space-md);
+}
+
+.live-delivery-notice {
+  margin: 0;
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-control);
+  background: var(--color-warning-bg);
+  color: var(--color-warning-ink);
+  font-size: var(--text-sm);
+}
+
 .live-delivery-provider {
   display: flex;
   flex-wrap: wrap;

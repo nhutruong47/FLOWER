@@ -1,7 +1,7 @@
 # API Error Catalog, Authorization Matrix, Webhooks, and Examples
 
 - **Status:** PROPOSED (awaiting owner approval at Phase 5 gate before P07)
-- **Last updated:** 2026-11-24
+- **Last updated:** 2026-12-09
 - **Owner:** solution-architect & backend-developer · **Task:** TASK-012 (Phase 5 — P06 Database and API Design)
 - **Sources:** `CLAUDE.md` §7, §8, [openapi.yaml](openapi.yaml), P04 `roles-and-permissions.md`, P05 `cross-cutting-and-security.md`.
 
@@ -54,6 +54,18 @@ Every error response uses `Content-Type: application/problem+json` and never exp
 | `409` | `DUPLICATE_RESOURCE` | `/problems/duplicate-resource` | Duplicate branch code, duplicate product SKU, duplicate staff/customer email, or refund exceeding paid amount. | `FR-004`, `FR-007`, `FR-010`, `FR-027` |
 | `409` | `IDEMPOTENCY_KEY_PAYLOAD_MISMATCH` | `/problems/idempotency-key-mismatch` | Same `Idempotency-Key` reused with a different request payload hash. | `NFR-004` |
 | `422` | `DELIVERY_OUT_OF_RANGE` | `/problems/delivery-out-of-range` | Delivery coordinates fall outside the `max_delivery_radius_km` of all active branches. | `REQ-014`, `FR-008`, `FR-021` |
+| `400` | `BOT_VERIFICATION_REQUIRED` / `BOT_VERIFICATION_FAILED` | `/problems/invalid-request` | Turnstile is on (`GET /api/v1/public/turnstile` → `enabled`) and the `X-Turnstile-Token` header is missing or Cloudflare refuses it, on customer register/login or staff login (`TASK-044`). | `DEC-033` |
+| `400` | `ONLINE_DELIVERY_REQUIRED` | `/problems/invalid-request` | `POST /storefront/orders/online` with anything but `DELIVERY` + `ONLINE_GATEWAY`. | `REQ-020` |
+| `400` | `ONLINE_CHECKOUT_REQUIRED` | `/problems/invalid-request` | `POST /storefront/orders` with `ONLINE_GATEWAY`: online orders go through `POST /storefront/orders/online` (security review of `TASK-044`, finding #5). | `REQ-020` |
+| `400` | `PAYMENT_PROVIDER_UNAVAILABLE` | `/problems/invalid-request` | Checkout session for a gateway that is not configured. | `REQ-020` |
+| `400` | `NOT_DELIVERY_ORDER` | `/problems/invalid-request` | Courier booking for a pickup order. | `TASK-044` |
+| `409` | `ONLINE_PAYMENT_UNAVAILABLE` | `/problems/conflict` | Online order placed while no gateway is configured. | `REQ-020` |
+| `409` | `ORDER_NOT_PAYABLE` | `/problems/conflict` | Checkout session for an order that is not the customer's own unpaid `ONLINE_GATEWAY` order in `PENDING_PAYMENT`. | `REQ-020` |
+| `409` | `CHECKOUT_SESSION_LIMIT` | `/problems/conflict` | The order already has 5 checkout sessions. | `REQ-020` |
+| `409` | `ORDER_AWAITING_ONLINE_PAYMENT` | `/problems/conflict` | Staff tried to move an unpaid `ONLINE_GATEWAY` order out of `PENDING_PAYMENT` other than by cancelling it. | `REQ-020` |
+| `409` | `ORDER_NOT_ONLINE_PAYMENT` | `/problems/conflict` | A verified payment event names an order that was not placed for online payment; nothing is recorded. | `REQ-009`, `REQ-020` |
+| `409` | `ORDER_NOT_DISPATCHABLE` | `/problems/conflict` | Courier booking for a cancelled/completed order, or an online order not yet paid. | `REQ-020`, `TASK-044` |
+| `502` | `PAYMENT_GATEWAY_ERROR` | `/problems/bad-gateway` | The gateway (PayOS) did not create a payment link. | `REQ-020` |
 | `500` | `INTERNAL_ERROR` | `/problems/internal-error` | Unexpected server error. Returns only a safe message and `requestId` (never stack traces). | `NFR-008`, `NFR-015` |
 
 ---
@@ -70,7 +82,12 @@ Every error response uses `Content-Type: application/problem+json` and never exp
 | `POST /api/v1/storefront/orders/quote` & `POST /orders` | `CUSTOMER` | Ignores any client `branchId` on `DELIVERY` orders (`REQ-012`, `REQ-014`); allocates nearest active branch with stock. |
 | `GET /api/v1/storefront/orders` & `GET /orders/{orderId}` | `CUSTOMER` | Filters by `customer_id = authenticatedCustomerId`; returns `404` if `orderId` belongs to another customer (`BRULE-027`). |
 | `POST /api/v1/storefront/orders/{orderId}/cancel` | `CUSTOMER` | Verifies `order.customerId == authenticatedCustomerId` and `order.status IN ('PENDING_PAYMENT', 'CONFIRMED')` (`FR-024`). |
-| `POST /api/v1/webhooks/payments/{provider}` | Webhook HMAC Signature | Verifies `X-Payment-Signature` HMAC-SHA256 over raw body (`REQ-009`) and deduplicates `(provider, eventId)` (`REQ-010`). |
+| `POST /api/v1/webhooks/payments/{provider}` | Webhook HMAC Signature | Dev `sandbox-hmac` provider only, and only when `FLOWERCHAIN_PAYMENT_SANDBOX_WEBHOOK_ENABLED=true` (404 otherwise). Verifies `X-Payment-Signature` HMAC-SHA256 over raw body (`REQ-009`) and deduplicates `(provider, eventId)` (`REQ-010`). |
+| `GET /api/v1/webhooks/payments/vnpay/ipn` | VNPay signature | HMAC-SHA512 over the sorted `vnp_*` parameters with the merchant hash secret, before anything else; order resolved only from the checkout session reference (`REQ-009`, `REQ-010`, `REQ-020`). |
+| `POST /api/v1/webhooks/payments/payos/notify` | PayOS signature | HMAC-SHA256 over the sorted `data` fields with the checksum key, before anything else (`REQ-009`, `REQ-010`, `REQ-020`). |
+| `GET /api/v1/storefront/payments/providers`, `GET /api/v1/storefront/payments/status?reference=`, `GET /api/v1/public/turnstile`, `GET /api/v1/storefront/geocode` | Public | The status lookup needs the random 15-digit reference held only by the paying browser and returns no personal data. |
+| `POST /api/v1/storefront/orders/online`, `POST /api/v1/storefront/payments/checkout-session` | `CUSTOMER` | Checkout session only for the caller's own order (`404` otherwise). |
+| `POST /api/v1/admin/orders/{orderId}/delivery/dispatch-courier` | `SYSTEM_OWNER`, `HEAD_OFFICE_ADMIN`, `BRANCH_MANAGER`, `SALES_STAFF`, `DELIVERY_STAFF` | Order's processing branch must be in the caller's scope (`REQ-011`); row lock on the delivery record, one booking per order. |
 | `POST /api/v1/admin/auth/login` & `/logout` | Public / Any Staff | Resolves staff user's roles and `authorizedBranchIds` from DB (`FR-001`). |
 | `GET /api/v1/admin/branches` | Any Staff | Global roles see all branches; branch roles see assigned branches (`FR-007`). |
 | `POST /api/v1/admin/branches` & `PUT /branches/{branchId}` | `SYSTEM_OWNER`, `HEAD_OFFICE_ADMIN` | Global Head Office scope required (`FR-007`, `FR-008`). |

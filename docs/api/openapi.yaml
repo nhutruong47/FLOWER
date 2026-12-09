@@ -98,6 +98,8 @@ paths:
       summary: Register a customer account (FR-002, FR-003)
       operationId: registerCustomer
       security: []
+      parameters:
+        - $ref: "#/components/parameters/TurnstileTokenHeader"
       requestBody:
         required: true
         content:
@@ -122,6 +124,8 @@ paths:
       summary: Authenticate a customer (FR-002)
       operationId: loginCustomer
       security: []
+      parameters:
+        - $ref: "#/components/parameters/TurnstileTokenHeader"
       requestBody:
         required: true
         content:
@@ -186,6 +190,9 @@ paths:
     post:
       tags: [Storefront - Orders & Checkout]
       summary: Place an online delivery or pickup order with automatic branch allocation, stock reservation, and price snapshots (FR-021, REQ-005..008, REQ-012..014)
+      description: |
+        Does not take `paymentMethod: ONLINE_GATEWAY`: those orders go through `POST /storefront/orders/online`
+        (400 `ONLINE_CHECKOUT_REQUIRED`).
       operationId: placeStorefrontOrder
       security:
         - bearerAuth: []
@@ -263,6 +270,154 @@ paths:
         "422":
           $ref: "#/components/responses/ProblemUnprocessableEntity"
 
+  /storefront/orders/online:
+    post:
+      tags: [Storefront - Orders & Checkout]
+      summary: Place a live home-delivery order paid online through VNPay or PayOS (REQ-020, TASK-044)
+      description: |
+        Same body, idempotency scope and quote confirmation as `/storefront/orders/cod`, with `paymentMethod: ONLINE_GATEWAY`.
+        The order starts `PENDING_PAYMENT` / `UNPAID` with stock reserved. The client then calls
+        `POST /storefront/payments/checkout-session`. Only a verified gateway notification marks it paid (REQ-009).
+        `409 ONLINE_PAYMENT_UNAVAILABLE` when no gateway is configured.
+      operationId: placeStorefrontOnlineOrder
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKeyHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlaceCodOrderRequest"
+      responses:
+        "201":
+          description: Persisted PENDING_PAYMENT order with ONLINE_GATEWAY method and UNPAID payment status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetailResponse"
+        "400":
+          $ref: "#/components/responses/ProblemBadRequest"
+        "401":
+          $ref: "#/components/responses/ProblemUnauthorized"
+        "409":
+          $ref: "#/components/responses/ProblemConflict"
+        "422":
+          $ref: "#/components/responses/ProblemUnprocessableEntity"
+
+  /storefront/geocode:
+    get:
+      tags: [Storefront - Orders & Checkout]
+      summary: Turn a delivery address into coordinates (Goong Maps; built-in district list when no key is set)
+      operationId: geocodeAddress
+      security: []
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, minLength: 3 }
+      responses:
+        "200":
+          description: Best match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GeocodeResult"
+        "400":
+          $ref: "#/components/responses/ProblemBadRequest"
+        "404":
+          $ref: "#/components/responses/ProblemNotFound"
+
+  /storefront/payments/providers:
+    get:
+      tags: [Storefront - Orders & Checkout]
+      summary: Online payment gateways the shop can offer now (empty when none is configured)
+      operationId: listPaymentProviders
+      security: []
+      responses:
+        "200":
+          description: Available gateways
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentProvidersResponse"
+
+  /storefront/payments/checkout-session:
+    post:
+      tags: [Storefront - Orders & Checkout]
+      summary: Start paying the customer's own PENDING_PAYMENT online order at a gateway (REQ-020)
+      description: |
+        Records a checkout session with a random 15-digit reference and returns the gateway URL to navigate to.
+        An order gets at most 5 sessions (409 `CHECKOUT_SESSION_LIMIT`); 409 `ORDER_NOT_PAYABLE` when the order is
+        not an online order awaiting payment.
+      operationId: createPaymentCheckoutSession
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckoutSessionRequest"
+      responses:
+        "200":
+          description: Gateway URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckoutSessionResponse"
+        "400":
+          $ref: "#/components/responses/ProblemBadRequest"
+        "401":
+          $ref: "#/components/responses/ProblemUnauthorized"
+        "404":
+          $ref: "#/components/responses/ProblemNotFound"
+        "409":
+          $ref: "#/components/responses/ProblemConflict"
+        "502":
+          description: "`PAYMENT_GATEWAY_ERROR`: the gateway did not create a payment link"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+
+  /storefront/payments/status:
+    get:
+      tags: [Storefront - Orders & Checkout]
+      summary: Server-verified payment state for the shop's return page, by checkout reference
+      description: Public. The unguessable reference is held only by the browser that started the payment. A browser redirect is never proof of payment (REQ-009); `paymentStatus` is.
+      operationId: getPaymentStatusByReference
+      security: []
+      parameters:
+        - name: reference
+          in: query
+          required: true
+          schema: { type: string, pattern: "^[0-9]{15}$" }
+      responses:
+        "200":
+          description: Current state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentStatusResponse"
+        "404":
+          $ref: "#/components/responses/ProblemNotFound"
+
+  /public/turnstile:
+    get:
+      tags: [Storefront - Auth & Customer Profile]
+      summary: Whether login and registration require a Cloudflare Turnstile token, and the public site key
+      operationId: getTurnstileConfig
+      security: []
+      responses:
+        "200":
+          description: Turnstile settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TurnstileConfigResponse"
+
   /storefront/orders/{orderId}:
     get:
       tags: [Storefront - Orders & Checkout]
@@ -326,7 +481,10 @@ paths:
           required: true
           schema:
             type: string
-            enum: [sandbox-hmac, vnpay, momo]
+            enum: [sandbox-hmac]
+          description: |
+            Only the development sandbox, and only when `FLOWERCHAIN_PAYMENT_SANDBOX_WEBHOOK_ENABLED=true`; otherwise
+            the route answers 404. Real gateways use their own endpoints and signature methods below.
         - name: X-Payment-Signature
           in: header
           required: true
@@ -355,6 +513,66 @@ paths:
           $ref: "#/components/responses/ProblemBadRequest"
         "401":
           $ref: "#/components/responses/ProblemUnauthorized"
+        "404":
+          $ref: "#/components/responses/ProblemNotFound"
+
+  /webhooks/payments/vnpay/ipn:
+    get:
+      tags: [Webhooks - Payments]
+      summary: VNPay IPN (server-to-server), verified with HMAC-SHA512 over the sorted vnp_* parameters (REQ-009, REQ-010)
+      description: |
+        Always HTTP 200. `RspCode`: `00` recorded, `02` already recorded (also a capture for an order already paid or
+        cancelled, which is kept as a NEEDS_REFUND payment), `01` unknown reference, `04` amount mismatch,
+        `97` invalid signature, `99` other error (including a terminal code other than `FLOWERCHAIN_VNPAY_TMN_CODE`, or
+        no terminal code configured).
+        The order comes from the checkout session matching `vnp_TxnRef`.
+      operationId: receiveVnPayIpn
+      security: []
+      parameters:
+        - name: vnp_TxnRef
+          in: query
+          required: true
+          schema: { type: string }
+        - name: vnp_SecureHash
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: VNPay acknowledgement
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VnPayIpnAck"
+
+  /webhooks/payments/payos/notify:
+    post:
+      tags: [Webhooks - Payments]
+      summary: PayOS webhook (server-to-server), verified with HMAC-SHA256 over the sorted data fields (REQ-009, REQ-010)
+      operationId: receivePayOsWebhook
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, data, signature]
+              properties:
+                code: { type: string }
+                desc: { type: string }
+                success: { type: boolean }
+                data: { type: object, additionalProperties: true }
+                signature: { type: string }
+      responses:
+        "200":
+          description: Acknowledged (including PayOS's test notification for an unknown reference)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayOsWebhookAck"
+        "401":
+          $ref: "#/components/responses/ProblemUnauthorized"
 
   # ============================================================================
   # ADMIN ROUTE GROUP (/api/v1/admin/**)
@@ -365,6 +583,8 @@ paths:
       summary: Staff login returning access token and server-resolved role & branch scope (FR-001, REQ-011)
       operationId: loginStaff
       security: []
+      parameters:
+        - $ref: "#/components/parameters/TurnstileTokenHeader"
       requestBody:
         required: true
         content:
@@ -886,6 +1106,9 @@ paths:
     post:
       tags: [Admin - Orders & Fulfilment]
       summary: Transition order fulfilment status at the processing branch and record audit entry (FR-022, FR-028, FR-029, REQ-011, BRULE-023)
+      description: |
+        An ONLINE_GATEWAY order in PENDING_PAYMENT can only be cancelled by staff (409 `ORDER_AWAITING_ONLINE_PAYMENT`);
+        only a verified gateway notification moves it on.
       operationId: transitionOrderStatus
       security:
         - bearerAuth: []
@@ -936,10 +1159,97 @@ paths:
         "409":
           $ref: "#/components/responses/ProblemConflict"
 
+  /admin/orders/{orderId}/delivery/dispatch-courier:
+    post:
+      tags: [Admin - Orders & Fulfilment]
+      summary: Book an instant courier (Ahamove) for a delivery order in the caller's branch scope (TASK-044)
+      description: |
+        Allowed for CONFIRMED, PREPARING and READY_FOR_DELIVERY delivery orders; online orders must be PAID.
+        A booking is stored on the order's delivery record under a row lock, so repeated calls return
+        `ALREADY_DISPATCHED`. Without an Ahamove key the answer is `MANUAL_BOOKING_REQUIRED`.
+      operationId: dispatchCourier
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: serviceCode
+          in: query
+          required: false
+          schema: { type: string, default: SGN-BIKE }
+      responses:
+        "200":
+          description: Booking result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourierDispatchResult"
+        "400":
+          $ref: "#/components/responses/ProblemBadRequest"
+        "403":
+          $ref: "#/components/responses/ProblemForbidden"
+        "404":
+          $ref: "#/components/responses/ProblemNotFound"
+        "409":
+          $ref: "#/components/responses/ProblemConflict"
+
+  /admin/media/upload:
+    post:
+      tags: [Admin - Catalog & Branch Prices]
+      summary: Upload a product image (Cloudflare R2 / S3 when configured, local disk in development)
+      operationId: uploadMedia
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        "200":
+          description: Stored image
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadedMedia"
+        "400":
+          $ref: "#/components/responses/ProblemBadRequest"
+        "403":
+          $ref: "#/components/responses/ProblemForbidden"
+
+  /media/{fileName}:
+    get:
+      tags: [Admin - Catalog & Branch Prices]
+      summary: Serve an image stored on local disk (development storage only)
+      operationId: getLocalMedia
+      security: []
+      parameters:
+        - name: fileName
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Image bytes
+          content:
+            image/*:
+              schema: { type: string, format: binary }
+        "404":
+          $ref: "#/components/responses/ProblemNotFound"
+
   /admin/payments/{paymentId}/refunds:
     post:
       tags: [Admin - Payments & Refunds]
       summary: Record/process an authorized payment refund and write refund audit entry (FR-027, BRULE-025)
+      description: |
+        Refunds a CAPTURED payment, or a NEEDS_REFUND payment (a capture that arrived after the order was already paid
+        or cancelled). Refunding a NEEDS_REFUND payment does not change the order's payment status.
       operationId: createPaymentRefund
       security:
         - bearerAuth: []
@@ -1072,6 +1382,13 @@ components:
       schema:
         type: string
         format: uuid
+    TurnstileTokenHeader:
+      name: X-Turnstile-Token
+      in: header
+      required: false
+      description: Cloudflare Turnstile token. Required only when `GET /public/turnstile` reports `enabled`; otherwise 400 `BOT_VERIFICATION_REQUIRED` / `BOT_VERIFICATION_FAILED`.
+      schema:
+        type: string
     IdempotencyKeyHeader:
       name: Idempotency-Key
       in: header
@@ -1840,7 +2157,10 @@ components:
       required: [eventId, outcome]
       properties:
         eventId: { type: string }
-        outcome: { type: string, enum: [PROCESSED, ALREADY_PROCESSED_IDEMPOTENT, IGNORED_STALE] }
+        outcome:
+          type: string
+          enum: [PROCESSED, ALREADY_PROCESSED_IDEMPOTENT, IGNORED_STALE, NEEDS_REFUND]
+          description: NEEDS_REFUND means money was captured for an order already paid or cancelled; it is kept for a refund.
 
     CreateRefundRequest:
       type: object
@@ -1920,3 +2240,100 @@ components:
         size: { type: integer }
         totalElements: { type: integer }
         totalPages: { type: integer }
+
+    PaymentProviderOption:
+      type: object
+      required: [id, displayName, sandbox]
+      properties:
+        id: { type: string, enum: [vnpay, payos, sandbox] }
+        displayName: { type: string }
+        sandbox: { type: boolean, description: "True for a test gateway that takes no real money" }
+    PaymentProvidersResponse:
+      type: object
+      required: [providers]
+      properties:
+        providers:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentProviderOption"
+    CheckoutSessionRequest:
+      type: object
+      required: [orderId, provider]
+      properties:
+        orderId: { type: string, format: uuid }
+        provider: { type: string, enum: [vnpay, payos, sandbox] }
+    CheckoutSessionResponse:
+      type: object
+      required: [orderId, orderNumber, provider, reference, checkoutUrl, amount, currencyCode, expiresAt]
+      properties:
+        orderId: { type: string, format: uuid }
+        orderNumber: { type: string }
+        provider: { type: string }
+        reference: { type: string, pattern: "^[0-9]{15}$" }
+        checkoutUrl: { type: string, format: uri }
+        amount: { type: string, example: "485000.00" }
+        currencyCode: { type: string, example: VND }
+        expiresAt: { type: string, format: date-time }
+    PaymentStatusResponse:
+      type: object
+      required: [reference, provider, orderNumber, orderStatus, paymentStatus, amount, currencyCode, sessionStatus]
+      properties:
+        reference: { type: string }
+        provider: { type: string }
+        orderNumber: { type: string }
+        orderStatus: { type: string }
+        paymentStatus: { type: string, description: "PAID only after a verified gateway notification" }
+        amount: { type: string }
+        currencyCode: { type: string }
+        sessionStatus: { type: string, enum: [OPEN, PAID, FAILED] }
+    VnPayIpnAck:
+      type: object
+      required: [RspCode, Message]
+      properties:
+        RspCode: { type: string, enum: ["00", "01", "02", "04", "97", "99"] }
+        Message: { type: string }
+    PayOsWebhookAck:
+      type: object
+      required: [success, outcome]
+      properties:
+        success: { type: boolean }
+        outcome:
+          type: string
+          description: |
+            PROCESSED, ALREADY_PROCESSED_IDEMPOTENT, IGNORED_STALE, NEEDS_REFUND, IGNORED_UNKNOWN_REFERENCE, or
+            REJECTED_* (REJECTED_INVALID_AMOUNT, REJECTED_AMOUNT_MISMATCH, REJECTED_CURRENCY_MISMATCH,
+            REJECTED_INVALID_REFERENCE, REJECTED_<errorCode>) with success=false.
+    TurnstileConfigResponse:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+        siteKey: { type: [string, "null"] }
+    GeocodeResult:
+      type: object
+      required: [formattedAddress, latitude, longitude, provider]
+      properties:
+        formattedAddress: { type: string }
+        district: { type: [string, "null"] }
+        city: { type: [string, "null"] }
+        latitude: { type: number }
+        longitude: { type: number }
+        provider: { type: string, enum: [goong-maps, vietnam-local-fallback] }
+    UploadedMedia:
+      type: object
+      required: [fileName, url, contentType, sizeBytes, storage]
+      properties:
+        fileName: { type: string }
+        url: { type: string }
+        contentType: { type: string }
+        sizeBytes: { type: integer }
+        storage: { type: string, enum: [s3-r2, local-dev] }
+    CourierDispatchResult:
+      type: object
+      required: [orderId, courierProvider, trackingReference, status, liveApiDispatched]
+      properties:
+        orderId: { type: string, format: uuid }
+        courierProvider: { type: string }
+        trackingReference: { type: string }
+        status: { type: string, enum: [DISPATCHED, ALREADY_DISPATCHED, MANUAL_BOOKING_REQUIRED] }
+        liveApiDispatched: { type: boolean }

@@ -91,12 +91,15 @@ export function createApiClient(config: ApiClientConfig = {}) {
     // An optional signal lets a caller cancel a read whose answer is no longer wanted.
     get: <T>(path: string, options: { signal?: AbortSignal } = {}) =>
       request<T>(path, { method: "GET", signal: options.signal }),
-    post: <T>(path: string, body?: unknown, idempotencyKey?: string) =>
+    // Extra headers (for example X-Turnstile-Token, TASK-044) are optional; the client still sets
+    // Content-Type, Authorization and Idempotency-Key itself.
+    post: <T>(path: string, body?: unknown, idempotencyKey?: string, headers?: Record<string, string>) =>
       request<T>(
         path,
         {
           method: "POST",
           body: body !== undefined ? JSON.stringify(body) : undefined,
+          headers,
         },
         idempotencyKey
       ),

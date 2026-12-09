@@ -30,6 +30,7 @@ import { ClosingSection, DeliveryStepsSection, FlowerShopsSection, OrderQuestion
 import { useLiveBranches } from "./liveStorefront";
 import { useCustomerSession, useLiveCart } from "./liveCartAndAuth";
 import { LiveDeliveryOrder } from "./LiveDeliveryOrder";
+import { LivePaymentStatus } from "./LivePaymentStatus";
 import {
   LiveAccountPage,
   LiveCartDrawer,
@@ -85,7 +86,8 @@ const demoStorefrontLinks = [
   ["account", "Tài khoản"],
 ] as const satisfies readonly (readonly [StorefrontRoute, string])[];
 
-const demoOnlyRoutes: ReadonlySet<StorefrontRoute> = new Set(["payment-status", "order-detail"]);
+// The payment status page has a live version (TASK-044); the demo order detail does not, so live visitors go to order-delivery.
+const demoOnlyRoutes: ReadonlySet<StorefrontRoute> = new Set(["order-detail"]);
 
 // Order of pages along a visit, used only to choose the direction of the 3D page transition (TASK-030):
 // moving to a later page swings in from the right, an earlier one from the left.
@@ -1600,8 +1602,11 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
           </div>
         )}
 
-        {/* 7. PAYMENT WEBHOOK VERIFICATION SCREEN (REQ-009, UI-AC-06) */}
-        {route === "payment-status" && (
+        {/* 7. PAYMENT WEBHOOK VERIFICATION SCREEN (REQ-009, UI-AC-06). Live: the gateway return page (TASK-044). */}
+        {route === "payment-status" && !demoMode && (
+          <LivePaymentStatus onOpenOrders={() => setRoute("orders")} onContinueShopping={() => setRoute("catalog")} />
+        )}
+        {route === "payment-status" && demoMode && (
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-lg)" }}>
             <div
               data-testid="payment-webhook-verification-box"

@@ -6,6 +6,8 @@ import com.flowerchain.identity.application.IdentityService.StaffAuthResult;
 import com.flowerchain.shared.api.BranchAuthorizationGuard;
 import com.flowerchain.shared.api.FlowerChainPrincipal;
 import com.flowerchain.shared.api.PageResponse;
+import com.flowerchain.shared.security.TurnstileVerifier;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -22,6 +24,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -33,11 +36,15 @@ public class AdminIdentityController {
 
     private final IdentityService identityService;
     private final BranchAuthorizationGuard branchGuard;
+    private final TurnstileVerifier turnstileVerifier;
 
     public AdminIdentityController(
-            IdentityService identityService, BranchAuthorizationGuard branchGuard) {
+            IdentityService identityService,
+            BranchAuthorizationGuard branchGuard,
+            TurnstileVerifier turnstileVerifier) {
         this.identityService = identityService;
         this.branchGuard = branchGuard;
+        this.turnstileVerifier = turnstileVerifier;
     }
 
     public record StaffLoginRequest(
@@ -58,7 +65,11 @@ public class AdminIdentityController {
             @NotNull Set<UUID> authorizedBranchIds) {}
 
     @PostMapping("/auth/login")
-    public StaffAuthResult login(@Valid @RequestBody StaffLoginRequest request) {
+    public StaffAuthResult login(
+            @Valid @RequestBody StaffLoginRequest request,
+            @RequestHeader(name = "X-Turnstile-Token", required = false) String turnstileToken,
+            HttpServletRequest httpRequest) {
+        turnstileVerifier.verifyOrThrow(turnstileToken, httpRequest.getRemoteAddr());
         return identityService.login(request.email(), request.password());
     }
 

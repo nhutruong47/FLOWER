@@ -5,6 +5,7 @@ import com.flowerchain.notification.internal.NotificationEntity;
 import com.flowerchain.notification.internal.NotificationRepository;
 import com.flowerchain.order.api.OrderApi.OrderPlacedEvent;
 import com.flowerchain.order.api.OrderApi.OrderStatusChangedEvent;
+import com.flowerchain.payment.api.PaymentApi.PaymentNeedsRefundEvent;
 import com.flowerchain.payment.api.PaymentApi.PaymentVerifiedEvent;
 import com.flowerchain.shared.api.PageResponse;
 import java.time.Clock;
@@ -74,15 +75,34 @@ public class NotificationService implements NotificationApi {
     @Transactional
     public void onPaymentVerified(PaymentVerifiedEvent event) {
         Instant now = Instant.now(clock);
+        // BUG-044: scoped to the processing branch; a notification without a branch is shown to every branch.
         notificationRepository.save(new NotificationEntity(
                 UUID.randomUUID(),
                 "BRANCH_STAFF",
-                null,
+                event.processingBranchId(),
                 null,
                 event.orderId(),
                 "PAYMENT_VERIFIED",
                 "Payment Verified for Order",
                 "Verified payment transaction " + event.providerTransactionId() + " (" + event.amount() + " " + event.currencyCode() + ").",
+                now));
+    }
+
+    /** Tells the processing branch that a capture must be refunded (security review of TASK-044, finding #3). */
+    @EventListener
+    @Transactional
+    public void onPaymentNeedsRefund(PaymentNeedsRefundEvent event) {
+        Instant now = Instant.now(clock);
+        notificationRepository.save(new NotificationEntity(
+                UUID.randomUUID(),
+                "BRANCH_STAFF",
+                event.processingBranchId(),
+                null,
+                event.orderId(),
+                "PAYMENT_NEEDS_REFUND",
+                "Refund needed for order " + event.orderNumber(),
+                "A payment of " + event.amount() + " " + event.currencyCode() + " via " + event.provider()
+                        + " arrived after the order was already paid or cancelled. Refund it to the customer.",
                 now));
     }
 

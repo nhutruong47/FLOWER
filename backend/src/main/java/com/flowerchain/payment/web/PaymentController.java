@@ -5,6 +5,7 @@ import com.flowerchain.payment.api.PaymentApi.RefundDto;
 import com.flowerchain.payment.api.PaymentApi.WebhookAckDto;
 import com.flowerchain.payment.application.PaymentService;
 import com.flowerchain.shared.api.BranchAuthorizationGuard;
+import com.flowerchain.shared.api.FlowerChainException;
 import com.flowerchain.shared.api.FlowerChainPrincipal;
 import com.flowerchain.shared.api.IdempotencyExecutor;
 import jakarta.validation.Valid;
@@ -13,6 +14,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -29,14 +31,17 @@ public class PaymentController {
     private final PaymentService paymentService;
     private final BranchAuthorizationGuard branchGuard;
     private final IdempotencyExecutor idempotencyExecutor;
+    private final boolean sandboxWebhookEnabled;
 
     public PaymentController(
             PaymentService paymentService,
             BranchAuthorizationGuard branchGuard,
-            IdempotencyExecutor idempotencyExecutor) {
+            IdempotencyExecutor idempotencyExecutor,
+            @Value("${flowerchain.payment.sandbox-webhook-enabled:false}") boolean sandboxWebhookEnabled) {
         this.paymentService = paymentService;
         this.branchGuard = branchGuard;
         this.idempotencyExecutor = idempotencyExecutor;
+        this.sandboxWebhookEnabled = sandboxWebhookEnabled;
     }
 
     public record CreateRefundRequest(
@@ -49,6 +54,11 @@ public class PaymentController {
             @PathVariable String provider,
             @RequestHeader(name = "X-Payment-Signature", required = false) String signatureHeader,
             @RequestBody(required = false) String rawBody) {
+        // Security review of TASK-044, finding #1: the shared-secret test route is off unless a test or development
+        // environment turns it on. Real gateways use their own routes and their own documented verification.
+        if (!sandboxWebhookEnabled) {
+            throw FlowerChainException.notFound("No payment webhook route for provider " + provider + ".");
+        }
         return paymentService.processWebhook(provider, signatureHeader, rawBody);
     }
 

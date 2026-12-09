@@ -1,6 +1,6 @@
 # Bugs
 
-- **Last updated:** 2026-12-04
+- **Last updated:** 2026-12-09
 - **Statuses:** `OPEN` → `FIXING` → `VERIFYING` → `CLOSED` (or `WONT_FIX` with the owner's approval)
 - **Severity:** `CRITICAL` (data loss, security, payments, negative stock) · `HIGH` · `MEDIUM` · `LOW`
 - **Rules:** every bug has steps to reproduce, the expected and actual results, and the TEST ID that proves the fix. Critical and high bugs block a release. Log every defect, including one found and fixed inside the same task ([test-strategy.md](../docs/testing/test-strategy.md), P4).
@@ -43,6 +43,15 @@
 | BUG-034 | A signed webhook refused for a mismatch leaves no record, so the provider retries it and nobody sees it | LOW | security-reviewer, review of `20b30c6` (2026-12-04) | `REQ-009`, `REQ-010`, `FR-026` | OPEN |
 | BUG-035 | Two reassigns in opposite directions for the same product can deadlock | LOW | security-reviewer, review of `20b30c6` (2026-12-04) | `REQ-007`, `NFR-008` | OPEN |
 | BUG-036 | A new capture for a refunded order marks it paid again over its refund | LOW | security-reviewer, review of `95e986b` (2026-12-04) | `REQ-010`, `FR-026`, `FR-027` | VERIFYING |
+| BUG-037 | Booking a courier holds the delivery row lock during the Ahamove call, and a timeout can book twice | MEDIUM | security-reviewer, review of TASK-044/045 (2026-12-09) | `REQ-011`, `REQ-020`, TASK-044 | OPEN |
+| BUG-038 | An unpaid online order holds its stock with no expiry and no quantity cap | MEDIUM | security-reviewer, review of TASK-044/045 (2026-12-09) | `REQ-007`, `REQ-020`, `B13`, TASK-044 | OPEN |
+| BUG-039 | A checkout session is marked paid outside the payment transaction | LOW | security-reviewer, review of TASK-044/045 (2026-12-09) | `REQ-010`, `REQ-020`, TASK-045 | OPEN |
+| BUG-040 | Turnstile answers are not checked for hostname or action | LOW | security-reviewer, review of TASK-044/045 (2026-12-09) | `DEC-033`, TASK-044 | OPEN |
+| BUG-041 | The payment status reference can leak in Referer headers and the lookup has no rate limit | LOW | security-reviewer, review of TASK-044/045 (2026-12-09) | `REQ-020`, `NFR-007`, TASK-045 | OPEN |
+| BUG-042 | Order emails and Zalo messages go to contact details nobody verified | LOW | security-reviewer, review of TASK-044/045 (2026-12-09) | `REQ-020`, `DEC-033`, TASK-044 | OPEN |
+| BUG-043 | Staff have no screen for NEEDS_REFUND payments or their notifications | MEDIUM | security-reviewer, review of TASK-044/045 (2026-12-09) | `REQ-020`, `FR-027`, `B25`, TASK-045 | OPEN |
+| BUG-044 | Every branch sees the "payment verified" notification of every other branch | LOW | security-reviewer, re-review of TASK-044/045 (2026-12-09) | `REQ-011`, `REQ-020` | VERIFYING |
+| BUG-045 | Zalo ZNS messages stop once the fixed OA access token expires | MEDIUM | Claude, env setup review of TASK-044 (2026-12-09) | `REQ-020`, `DEC-033`, TASK-044 | OPEN |
 
 Entries BUG-001 to BUG-003 were logged on 2026-12-02 (TASK-020) from the TASK-018 records in TASKS.md and PROGRESS.md. Their steps are reconstructed from those records, and their severities were assigned by QA and have not been reviewed yet.
 
@@ -200,6 +209,7 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
   - Open (INFO): `placeOrder` is still public and accepts every method; only tests call it, and an architecture rule could keep web code on the checkout method. `POST /storefront/orders` takes cash on delivery without a confirmed processing branch, unlike `/orders/cod`, and its documented values still list pickup and online payment; under `DEC-026` it could be retired. Online-paid or pickup orders placed before the fix stay `PENDING_PAYMENT` with their stock reserved, so any database that ran `main` should be checked for them before release.
 
 ### BUG-012: A customer cancel and a payment webhook can overwrite each other's order update
+- 2026-12-09 (re-review of TASK-044/045): the same applies to staff. `transitionOrderStatusByStaff` reads the order without a lock and `OrderEntity` has no `@Version`, so a staff cancel that commits after a VNPay/PayOS notification writes back `UNPAID` over `PAID`: a captured payment on a cancelled, unpaid order with no `NEEDS_REFUND`. The fix branch locks every order-changing path; it must be merged before online payment goes live (`BLK-004`).
 - Severity: HIGH. CONFIRMED by reading the code; not reproduced yet.
 - Found: 2026-12-02, security-reviewer, review of `2bdefa5`.
 - Related: `REQ-010`, `REQ-005`, `FR-026`
@@ -556,6 +566,7 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
 - Fix: not started. Lock all inventory rows of a reassign in one sorted order (branch ID, then product ID), with a PostgreSQL test.
 
 ### BUG-036: A new capture for a refunded order marks it paid again over its refund
+- 2026-12-09 (re-review of TASK-044/045, finding 1): on `feat/TASK-044-integrations-wiring` only an order in `PENDING_PAYMENT` with `UNPAID` can be paid, and a new capture for any other order is kept as a `NEEDS_REFUND` payment (`TEST-063`). The fix branch below makes it `IGNORED_STALE`, which would drop the money silently. **When the two branches meet, keep the `NEEDS_REFUND` behaviour and update `TEST-049` to expect it.**
 - Severity: LOW. CONFIRMED by reading the code and by `TEST-049`. The capture must be correctly signed, so this is about a provider sending a late or repeated capture.
 - Found: 2026-12-04, security-reviewer, review of `95e986b`; the code dates from `2bdefa5`.
 - Related: `REQ-010`, `FR-026`, `FR-027`
@@ -564,6 +575,96 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
 - Actual (before the fix): only `PAID` counted as settled, so the order turned back to `PAID` and the audit entry said its old payment status was `UNPAID`.
 - Fix: branch `fix/BUG-012-013-026-review-follow-ups` (`95e986b`, review follow-ups `eec9ea7`), from `main` at `e26cec5`, not merged. Any payment status other than `UNPAID` (or a cancelled order) makes the webhook `IGNORED_STALE`; the paid audit entry records the real previous payment status.
 - Fix verified by: `TEST-049` (REFUNDED and PARTIALLY_REFUNDED fail with the old check, PAID passes both ways). Backend CI `47308190391` and Frontend CI `47308190346` passed on `95e986b`; Backend CI `47311446729` and Frontend CI `47311446725` passed on `eec9ea7` (74 unit and 27 PostgreSQL integration tests, 0 skipped).
+
+### BUG-037: Booking a courier holds the delivery row lock during the Ahamove call, and a timeout can book twice
+- Severity: MEDIUM. INFERRED from the code by the security review of TASK-044; not run.
+- Found: 2026-12-09, security-reviewer, branch `feat/TASK-044-integrations-wiring` (uncommitted).
+- Related: `REQ-011`, `REQ-020`, TASK-044
+- Steps to reproduce: 1. Configure Ahamove. 2. Press "Gọi shipper (Ahamove)" while Ahamove answers slowly (over the HTTP timeout) but still creates the booking. 3. Press it again.
+- Expected: one booking per order; a slow courier API does not block other work on that delivery.
+- Actual (inferred): `CourierDispatchService` keeps the `PESSIMISTIC_WRITE` lock on the delivery row for the whole HTTP call; after a timeout nothing is saved, so the second press books a second courier. A later staff tracking update (`upsertDeliveryTracking`) can also overwrite the stored booking.
+- Fix: not started. Record a `BOOKING_REQUESTED` state with an idempotency key before the call and commit it, call Ahamove outside the lock with that key, then record the result; keep `upsertDeliveryTracking` from overwriting an Ahamove booking.
+- Fix verified by: a new TEST (not written yet).
+
+### BUG-038: An unpaid online order holds its stock with no expiry and no quantity cap
+- Severity: MEDIUM. CONFIRMED by reading the code; open question `B13`.
+- Found: 2026-12-09, security-reviewer, branch `feat/TASK-044-integrations-wiring`.
+- Related: `REQ-007`, `REQ-020`, `B13`, TASK-044
+- Steps to reproduce: place online orders for large quantities and never pay.
+- Expected: unpaid online orders release their stock after a time limit, and one order cannot reserve an unreasonable quantity.
+- Actual: `reservation_expires_at` is set but nothing releases expired reservations, and no per-order quantity cap exists. A customer can hold a branch's stock indefinitely.
+- Fix: not started. Needs the owner's answer to `B13` (how long an unpaid online order holds stock), then a scheduled release with an audit entry, and a quantity cap.
+- Fix verified by: a new TEST (not written yet).
+
+### BUG-039: A checkout session is marked paid outside the payment transaction
+- Severity: LOW. INFERRED from the code.
+- Found: 2026-12-09, security-reviewer, branch `feat/TASK-044-integrations-wiring`.
+- Related: `REQ-010`, `REQ-020`, TASK-045
+- Steps to reproduce: make the session update fail (for example a database error) right after the payment pipeline committed.
+- Expected: the order, the payment and the session agree.
+- Actual (inferred): `GatewayNotificationService` updates the session after `processVerifiedGatewayEvent` committed, in a separate write. If it fails, the order is paid but the session stays `OPEN`; the status page reads the order, so customers still see the right result.
+- Fix: not started. Update the session inside the same transaction as the payment.
+- Fix verified by: a new TEST (not written yet).
+
+### BUG-040: Turnstile answers are not checked for hostname or action
+- Severity: LOW. CONFIRMED by reading the code.
+- Found: 2026-12-09, security-reviewer, branch `feat/TASK-044-integrations-wiring`.
+- Related: `DEC-033`, TASK-044
+- Steps to reproduce: solve a Turnstile challenge on another site that uses the same site key, or for another action, and send that token to sign-in.
+- Expected: tokens from other hostnames or actions are refused.
+- Actual: `TurnstileVerifier` checks only `success`. (The half-configured case from the same finding is fixed: the application now refuses to start, `ExternalIntegrationsTest`.)
+- Fix: not started. Add an allowed-hostnames setting and per-endpoint action names, and compare them with Cloudflare's answer.
+- Fix verified by: a new TEST (not written yet).
+
+### BUG-041: The payment status reference can leak in Referer headers and the lookup has no rate limit
+- Severity: LOW. INFERRED from the code.
+- Found: 2026-12-09, security-reviewer, branch `feat/TASK-044-integrations-wiring`.
+- Related: `REQ-020`, `NFR-007`, TASK-045
+- Steps to reproduce: open `/payment-status?reference=…` and follow any third-party resource or link from it.
+- Expected: the reference does not leave the site, and the public lookup cannot be called without limit.
+- Actual: no `Referrer-Policy` is set for that page, and `GET /storefront/payments/status` has no rate limit. A 15-digit random reference makes guessing impractical, and the answer shows only the order number and statuses.
+- Fix: not started. Set `Referrer-Policy: no-referrer` (or `same-origin`) and add a rate limit when the hosting target is chosen (`T6`).
+- Fix verified by: a new TEST (not written yet).
+
+### BUG-042: Order emails and Zalo messages go to contact details nobody verified
+- Severity: LOW. CONFIRMED by reading the code.
+- Found: 2026-12-09, security-reviewer, branch `feat/TASK-044-integrations-wiring`.
+- Related: `REQ-020`, `DEC-033`, TASK-044
+- Steps to reproduce: register with someone else's email or phone number and place orders.
+- Expected: messages go only to contact details the customer proved they own, or the owner accepts the risk.
+- Actual: `CustomerMessageDispatcher` sends to the registered email and phone without verification, so a stranger can be sent order messages in the shop's name. (The unbounded thread pool from the same finding is fixed: two sender threads and a queue of 500.)
+- Fix: not started. Needs an owner decision: verify email/phone at registration, or accept the risk.
+- Fix verified by: a new TEST (not written yet).
+
+### BUG-043: Staff have no screen for NEEDS_REFUND payments or their notifications
+- Severity: MEDIUM. CONFIRMED: the admin app has no payments or notifications view.
+- Found: 2026-12-09, Claude, while fixing security review finding #3 (`B25`).
+- Related: `REQ-020`, `FR-027`, `B25`, TASK-045
+- Steps to reproduce: pay one online order twice (two tabs). The second capture is stored as `NEEDS_REFUND` with a `PAYMENT_NEEDS_REFUND` notification for the branch.
+- Expected: branch staff see the payment that needs a refund and can refund it from the admin app.
+- Actual: the data is only reachable through `GET /api/v1/admin/payments?orderId=…`, `GET /api/v1/admin/notifications` and `POST /api/v1/admin/payments/{paymentId}/refunds`; no admin screen shows them.
+- Fix: not started. Needs the owner's answer to `B25` (refund automatically, or staff review), then an admin view.
+- Fix verified by: a new TEST (not written yet).
+
+### BUG-044: Every branch sees the "payment verified" notification of every other branch
+- Severity: LOW. CONFIRMED by reading the code; older than TASK-044.
+- Found: 2026-12-09, security-reviewer, re-review of branch `feat/TASK-044-integrations-wiring`.
+- Related: `REQ-011`, `REQ-020`
+- Steps to reproduce: pay an online order of branch B; sign in as branch A staff and open the notifications.
+- Expected: only staff of branch B (and head office) see it.
+- Actual (before the fix): `NotificationService#onPaymentVerified` saved the notification with no branch, and notifications without a branch are shown to every branch, so branch A saw branch B's order id, transaction id and amount.
+- Fix: branch `feat/TASK-044-integrations-wiring` (uncommitted): `PaymentVerifiedEvent` carries `processingBranchId` and the notification is saved with it.
+- Fix verified by: `TEST-071` (unit: both payment notifications are saved with the processing branch), `sh ./mvnw -o -B test` 2026-12-09, 85 run, 0 failures. No PostgreSQL check yet.
+
+### BUG-045: Zalo ZNS messages stop once the fixed OA access token expires
+- Severity: MEDIUM. The code part is CONFIRMED by reading it. The expiry is INFERRED from Zalo's OA API v4 documentation (access token valid about 25 hours, refresh token about 3 months) and NEEDS CONFIRMATION against the OA the shop uses.
+- Found: 2026-12-09, Claude, while listing the environment variables for TASK-044.
+- Related: `REQ-020`, `DEC-033`, TASK-044
+- Steps to reproduce: set `FLOWERCHAIN_ZALO_ZNS_TOKEN` to an OA access token, wait until it expires, then place an order.
+- Expected: Zalo messages keep going out, because the backend renews the access token with the refresh token (or a scheduled job does).
+- Actual: `ExternalNotificationGateway` sends the fixed token from `FLOWERCHAIN_ZALO_ZNS_TOKEN` in the `access_token` header and never renews it, so every message fails after expiry. Email still goes out.
+- Fix: not started. Store the refresh token as a secret and renew the access token before it expires, or confirm the OA uses a long-lived token.
+- Fix verified by: a new TEST (not written yet).
 
 ## Template
 

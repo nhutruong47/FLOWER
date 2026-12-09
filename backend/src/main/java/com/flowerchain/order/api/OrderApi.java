@@ -39,6 +39,7 @@ public interface OrderApi {
             Instant createdAt,
             Instant updatedAt) {}
 
+    /** {@code paymentMethod} is the method the customer declared at checkout; null for historical orders. */
     record OrderForPaymentDto(
             UUID orderId,
             String orderNumber,
@@ -47,7 +48,22 @@ public interface OrderApi {
             String status,
             String paymentStatus,
             BigDecimal totalAmount,
-            String currencyCode) {}
+            String currencyCode,
+            String paymentMethod) {
+
+        public OrderForPaymentDto(
+                UUID orderId,
+                String orderNumber,
+                UUID customerId,
+                UUID processingBranchId,
+                String status,
+                String paymentStatus,
+                BigDecimal totalAmount,
+                String currencyCode) {
+            this(orderId, orderNumber, customerId, processingBranchId, status, paymentStatus, totalAmount,
+                    currencyCode, null);
+        }
+    }
 
     record OrderPlacedEvent(
             UUID orderId,

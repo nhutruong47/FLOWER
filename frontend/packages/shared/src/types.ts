@@ -154,6 +154,73 @@ export interface OrderDetailResponse {
   updatedAt: string;
 }
 
+/* Online payment, courier dispatch and bot protection (TASK-044). */
+
+export type PaymentProviderId = "vnpay" | "payos" | "sandbox";
+
+export interface PaymentProviderResponse {
+  id: PaymentProviderId;
+  displayName: string;
+  /** A test gateway that moves no real money. */
+  sandbox: boolean;
+}
+
+/** GET /storefront/payments/providers. An empty list means online payment is not offered. */
+export interface PaymentProvidersResponse {
+  providers: PaymentProviderResponse[];
+}
+
+/** POST /storefront/payments/checkout-session */
+export interface CheckoutSessionRequest {
+  orderId: string;
+  provider: PaymentProviderId;
+}
+
+export interface CheckoutSessionResponse {
+  orderId: string;
+  orderNumber: string;
+  provider: PaymentProviderId;
+  reference: string;
+  /** The gateway page; the browser navigates the whole page there. */
+  checkoutUrl: string;
+  amount: string;
+  currencyCode: string;
+  expiresAt: string;
+}
+
+/**
+ * GET /storefront/payments/status?reference=… Only `paymentStatus === "PAID"` proves payment (REQ-009);
+ * the browser coming back from the gateway proves nothing.
+ */
+export interface PaymentStatusResponse {
+  reference: string;
+  provider: PaymentProviderId;
+  orderNumber: string;
+  orderStatus: OrderStatus;
+  paymentStatus: PaymentStatus;
+  amount: string;
+  currencyCode: string;
+  /** The checkout session's own state (OPEN, PAID or FAILED in the current schema). */
+  sessionStatus: string;
+}
+
+/** GET /public/turnstile */
+export interface TurnstileConfigResponse {
+  enabled: boolean;
+  siteKey: string | null;
+}
+
+export type CourierDispatchStatus = "DISPATCHED" | "ALREADY_DISPATCHED" | "MANUAL_BOOKING_REQUIRED";
+
+/** POST /admin/orders/{orderId}/delivery/dispatch-courier */
+export interface CourierDispatchResponse {
+  orderId: string;
+  courierProvider: string | null;
+  trackingReference: string | null;
+  status: CourierDispatchStatus;
+  liveApiDispatched: boolean;
+}
+
 export type StaffRole =
   | "SYSTEM_OWNER"
   | "HEAD_OFFICE_ADMIN"

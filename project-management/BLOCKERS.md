@@ -1,6 +1,6 @@
 # Blockers
 
-- **Last updated:** 2026-12-01
+- **Last updated:** 2026-12-09
 - **Statuses:** `OPEN` · `RESOLVED` (record how and when)
 - **Rules:** a blocked task keeps its current status and lists the BLK ID in its notes. Every blocker has an owner who can unblock it.
 
@@ -8,6 +8,7 @@
 |---|---|---|---|---|---|
 | BLK-001 | The JDK 21 install (winget) is waiting for Windows admin (UAC) approval. The Node.js LTS install is queued behind it. | TASK-003; Phases 7–9 locally | Project owner | 2026-11-23 11:39 | RESOLVED 2026-11-23 |
 | BLK-002 | Phase 2 needs owner answers: B1, B4–B8, B10, and the follow-up questions raised by the first answers (see [open-questions.md](../docs/requirements/open-questions.md)). | TASK-006 completion; Phase 3 gate | Project owner | 2026-11-23 | RESOLVED 2026-12-01 (Owner instructed end-to-end completion using proposed ADR/BA defaults) |
+| BLK-004 | Online payment is off only by configuration, not by code. Live VNPay/PayOS keys, the Ahamove key and `FLOWERCHAIN_PAYMENT_SANDBOX_WEBHOOK_ENABLED` must stay unset in every shared environment until the go-live gate in `CURRENT_STATE.md` is met: `fix/BUG-022-webhook-secret` and `fix/BUG-012-013-026-review-follow-ups` merged (the BUG-036 conflict resolved as `NEEDS_REFUND`), `B13` and `B25` answered, `BUG-037`, `BUG-038` and `BUG-043` fixed, CI green. | Going live with online payment (`TASK-044`, `TASK-045`) | Project owner (merges, answers, keys) | 2026-12-09 | OPEN |
 | BLK-003 | Confirm the first live checkout payment method (`B4`). | Live storefront-to-backend checkout | Project owner | 2026-12-01 | RESOLVED 2026-12-02: COD only. Online payment expiry (`B13`) and broader fulfilment lifecycle decisions (`B17`) remain out of scope. |
 
 ## BLK-001: resolution (2026-11-23)

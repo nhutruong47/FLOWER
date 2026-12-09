@@ -29,11 +29,27 @@ public interface PaymentApi {
             UUID approvedByStaffId,
             Instant refundedAt) {}
 
+    /** {@code processingBranchId} scopes the staff notification to that branch (BUG-044, REQ-011). */
     record PaymentVerifiedEvent(
             UUID paymentId,
             UUID orderId,
             String provider,
             String providerTransactionId,
+            String amount,
+            String currencyCode,
+            UUID processingBranchId) {}
+
+    /**
+     * A verified capture arrived for an order that was already paid or cancelled. The money is recorded as a
+     * NEEDS_REFUND payment and staff of the processing branch are told to refund it (B25, security review of
+     * TASK-044 finding #3).
+     */
+    record PaymentNeedsRefundEvent(
+            UUID paymentId,
+            UUID orderId,
+            UUID processingBranchId,
+            String orderNumber,
+            String provider,
             String amount,
             String currencyCode) {}
 
