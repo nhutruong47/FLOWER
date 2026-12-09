@@ -147,6 +147,42 @@ public class OrderService implements OrderApi {
                 lineSnapshots);
     }
 
+    /**
+     * The live storefront checkout (BUG-011, REQ-018, DEC-026): whichever storefront endpoint is called, only a home
+     * delivery paid by cash on delivery is accepted. Online payment and in-store pickup stay closed until the owner
+     * approves them, so no unpaid online order can be created that no provider will ever pay. {@link #placeOrder}
+     * keeps every method for internal callers and for the payment tests.
+     */
+    @Transactional
+    public OrderDetailDto placeStorefrontCheckoutOrder(
+            UUID customerId,
+            String fulfilmentType,
+            UUID pickupBranchId,
+            String paymentMethod,
+            String recipientName,
+            String recipientPhone,
+            String deliveryStreetAddress,
+            String deliveryDistrict,
+            String deliveryCity,
+            Double deliveryLatitude,
+            Double deliveryLongitude,
+            Instant requestedSlotStart,
+            Instant requestedSlotEnd,
+            String confirmedTotalAmount,
+            UUID confirmedProcessingBranchId,
+            List<OrderItemInputDto> items) {
+        boolean delivery = fulfilmentType != null && "DELIVERY".equals(fulfilmentType.trim().toUpperCase(Locale.ROOT));
+        boolean cod = paymentMethod != null && "COD".equals(paymentMethod.trim().toUpperCase(Locale.ROOT));
+        if (!delivery || !cod) {
+            throw FlowerChainException.badRequest(
+                    "COD_DELIVERY_REQUIRED", "The storefront checkout accepts DELIVERY orders paid by COD only.");
+        }
+        return placeOrder(
+                customerId, fulfilmentType, pickupBranchId, paymentMethod, recipientName, recipientPhone,
+                deliveryStreetAddress, deliveryDistrict, deliveryCity, deliveryLatitude, deliveryLongitude,
+                requestedSlotStart, requestedSlotEnd, confirmedTotalAmount, confirmedProcessingBranchId, items);
+    }
+
     @Transactional
     public OrderDetailDto placeOrder(
             UUID customerId,

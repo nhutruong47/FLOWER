@@ -191,8 +191,10 @@ paths:
       tags: [Storefront - Orders & Checkout]
       summary: Place an online delivery or pickup order with automatic branch allocation, stock reservation, and price snapshots (FR-021, REQ-005..008, REQ-012..014)
       description: |
-        Does not take `paymentMethod: ONLINE_GATEWAY`: those orders go through `POST /storefront/orders/online`
-        (400 `ONLINE_CHECKOUT_REQUIRED`).
+        Accepts only `fulfilmentType: DELIVERY` with `paymentMethod: COD` (REQ-018, DEC-026, BUG-011); the storefront
+        uses `POST /storefront/orders/cod`. `paymentMethod: ONLINE_GATEWAY` gets 400 `ONLINE_CHECKOUT_REQUIRED`
+        (those orders go through `POST /storefront/orders/online`); every other combination (`PAY_AT_PICKUP`,
+        `PICKUP`) gets 400 `COD_DELIVERY_REQUIRED` before any stock or order is touched.
       operationId: placeStorefrontOrder
       security:
         - bearerAuth: []

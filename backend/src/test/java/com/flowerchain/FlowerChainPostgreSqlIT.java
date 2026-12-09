@@ -1048,6 +1048,69 @@ class FlowerChainPostgreSqlIT {
                 .andExpect(jsonPath("$.errorCode").value("AUTH_FORBIDDEN_ROLE"));
     }
 
+    @Test
+    void test040_bug011_storefrontOrderEndpointRefusesOnlinePaymentAndPickup() throws Exception {
+        receive(branchA.id(), 2);
+        String token = "Bearer " + customerAAuth.accessToken();
+        UUID customerId = customerAAuth.customer().id();
+        Long ordersBefore = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM orders WHERE customer_id = ?", Long.class, customerId);
+        int stockBefore = inventoryService.getAvailableStock(branchA.id(), product.id());
+        String pickupBody = """
+                {
+                  "fulfilmentType": "PICKUP",
+                  "pickupBranchId": "%s",
+                  "paymentMethod": "%s",
+                  "recipientName": "Fixture Recipient",
+                  "recipientPhone": "0900000000",
+                  "confirmedTotalAmount": "1000000.00",
+                  "items": [{"productId": "%s", "quantity": 2}]
+                }
+                """;
+        // The exact BUG-011 request: online payment for a home delivery, with no confirmed processing branch, so
+        // that only the COD rule can refuse it (an older check refuses a confirmed branch with the same code).
+        String onlineDeliveryBody = """
+                {
+                  "fulfilmentType": "DELIVERY",
+                  "paymentMethod": "ONLINE_GATEWAY",
+                  "recipientName": "Fixture Recipient",
+                  "recipientPhone": "0900000000",
+                  "deliveryStreetAddress": "10 Fixture Street",
+                  "deliveryDistrict": "Fixture District",
+                  "deliveryCity": "Fixture City",
+                  "deliveryLatitude": 10.775,
+                  "deliveryLongitude": 106.7,
+                  "confirmedTotalAmount": "535000.00",
+                  "items": [{"productId": "%s", "quantity": 1}]
+                }
+                """.formatted(product.id());
+        // Since TASK-044 an online-payment order is sent to POST /storefront/orders/online first
+        // (ONLINE_CHECKOUT_REQUIRED); pickup and any other payment method still get COD_DELIVERY_REQUIRED.
+        List<List<String>> bodiesAndCodes = List.of(
+                List.of(pickupBody.formatted(branchA.id(), "ONLINE_GATEWAY", product.id()), "ONLINE_CHECKOUT_REQUIRED"),
+                List.of(pickupBody.formatted(branchA.id(), "PAY_AT_PICKUP", product.id()), "COD_DELIVERY_REQUIRED"),
+                List.of(pickupBody.formatted(branchA.id(), "COD", product.id()), "COD_DELIVERY_REQUIRED"),
+                List.of(onlineDeliveryBody, "ONLINE_CHECKOUT_REQUIRED"));
+        for (List<String> bodyAndCode : bodiesAndCodes) {
+            mockMvc.perform(post("/api/v1/storefront/orders")
+                            .header("Authorization", token)
+                            .header("Idempotency-Key", "test-040-" + UUID.randomUUID())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(bodyAndCode.get(0)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errorCode").value(bodyAndCode.get(1)));
+        }
+
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM orders WHERE customer_id = ?", Long.class, customerId))
+                .isEqualTo(ordersBefore);
+        assertThat(inventoryService.getAvailableStock(branchA.id(), product.id())).isEqualTo(stockBefore);
+        // Refused before the idempotency record is written, so a retry with the same key is checked again.
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT count(*) FROM idempotency_records WHERE idempotency_key LIKE 'test-040-%'", Long.class))
+                .isZero();
+    }
+
     private void assertCodDeliveryQuote(String token, UUID branchId) throws Exception {
         mockMvc.perform(post("/api/v1/storefront/orders/quote")
                         .header("Authorization", token)

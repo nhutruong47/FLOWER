@@ -228,7 +228,7 @@ public class OrderController {
                     List<OrderItemInputDto> items = request.items().stream()
                             .map(i -> new OrderItemInputDto(i.productId(), i.quantity()))
                             .toList();
-                    return orderService.placeOrder(
+                    return orderService.placeStorefrontCheckoutOrder(
                             customer.actorId(),
                             request.fulfilmentType(),
                             request.pickupBranchId(),
