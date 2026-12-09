@@ -1,0 +1,573 @@
+/* FlowerChain Intelligence Lab — Editorial Luxury + Precision Telemetry UI */
+
+.tech-lab-section {
+  padding-block: clamp(3.25rem, 6vw, 5.5rem);
+  background:
+    radial-gradient(ellipse 80% 50% at 15% 0%, rgba(104, 39, 53, 0.06), transparent 60%),
+    linear-gradient(180deg, #faf8f4 0%, #f3f0e9 100%);
+  border-bottom: 1px solid rgba(21, 21, 21, 0.1);
+}
+
+.tech-lab-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+}
+
+.tech-lab-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #682735;
+  margin-bottom: 0.55rem;
+}
+
+.tech-lab-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #682735;
+  box-shadow: 0 0 0 4px rgba(104, 39, 53, 0.16);
+}
+
+.tech-lab-header h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 3.6vw, 2.95rem);
+  line-height: 1.08;
+  color: #171514;
+}
+
+.tech-lab-header h2 em {
+  font-style: italic;
+  color: #682735;
+}
+
+.tech-lab-subtitle {
+  margin: 0.65rem 0 0;
+  max-width: 60ch;
+  color: rgba(23, 21, 20, 0.72);
+  font-size: 0.96rem;
+}
+
+.tech-lab-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  padding: 0.35rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(23, 21, 20, 0.12);
+  backdrop-filter: blur(10px);
+}
+
+.tech-lab-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.58rem 1.05rem;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #2b2725;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+}
+
+.tech-lab-tab:hover {
+  background: rgba(104, 39, 53, 0.08);
+}
+
+.tech-lab-tab[aria-selected="true"] {
+  background: #171514;
+  color: #fbf9f5;
+  box-shadow: 0 6px 18px rgba(23, 21, 20, 0.18);
+}
+
+.tech-tab-index {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.72rem;
+  opacity: 0.75;
+}
+
+.tech-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.4rem;
+  align-items: stretch;
+}
+
+.tech-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+  padding: 1.5rem;
+  border-radius: 10px;
+  border: 1px solid rgba(23, 21, 20, 0.12);
+  background: rgba(255, 254, 251, 0.92);
+  box-shadow: 0 14px 36px rgba(23, 21, 20, 0.05);
+}
+
+.tech-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid rgba(23, 21, 20, 0.1);
+}
+
+.tech-card-head h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  color: #171514;
+}
+
+.tech-mono-badge {
+  padding: 0.25rem 0.6rem;
+  border-radius: 4px;
+  background: #f1ede5;
+  border: 1px solid rgba(23, 21, 20, 0.14);
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  color: #3b3532;
+}
+
+.tech-score-pill {
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  background: #682735;
+  color: #fffaf5;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.tech-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.tech-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: rgba(23, 21, 20, 0.65);
+}
+
+.tech-chip-row,
+.tech-toggle-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.tech-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid rgba(23, 21, 20, 0.16);
+  background: #ffffff;
+  color: #201d1b;
+  font-size: 0.84rem;
+  cursor: pointer;
+  transition: all 160ms ease;
+}
+
+.tech-chip:hover {
+  border-color: #682735;
+}
+
+.tech-chip[aria-pressed="true"] {
+  background: #682735;
+  border-color: #682735;
+  color: #fffcf8;
+}
+
+.tech-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+}
+
+.tech-slider-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.tech-mono-val {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 1rem;
+  color: #682735;
+}
+
+.tech-range {
+  width: 100%;
+  accent-color: #682735;
+  cursor: pointer;
+}
+
+.tech-wish-box {
+  margin-top: auto;
+  padding: 1rem;
+  border-radius: 8px;
+  background: #f6f2eb;
+  border: 1px dashed rgba(104, 39, 53, 0.35);
+}
+
+.tech-wish-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #682735;
+  margin-bottom: 0.45rem;
+}
+
+.tech-wish-box p {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: #2b2623;
+  font-style: italic;
+}
+
+.tech-inline-btn {
+  border: 1px solid rgba(104, 39, 53, 0.3);
+  background: #ffffff;
+  color: #682735;
+  border-radius: 4px;
+  padding: 0.2rem 0.55rem;
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+
+.tech-top-pick {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 1rem;
+  align-items: center;
+}
+
+.tech-top-img {
+  width: 140px;
+  height: 165px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid rgba(23, 21, 20, 0.12);
+}
+
+.tech-top-meta h4 {
+  margin: 0.2rem 0 0.3rem;
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  color: #171514;
+}
+
+.tech-sku {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.72rem;
+  color: rgba(23, 21, 20, 0.55);
+}
+
+.tech-price {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #682735;
+  margin-bottom: 0.4rem;
+}
+
+.tech-top-meta p {
+  margin: 0 0 0.85rem;
+  font-size: 0.88rem;
+  color: rgba(23, 21, 20, 0.76);
+}
+
+.tech-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.tech-axes-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem 1rem;
+}
+
+.tech-axis-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  margin-bottom: 0.25rem;
+}
+
+.tech-axis-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(23, 21, 20, 0.1);
+  overflow: hidden;
+}
+
+.tech-axis-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #8e3b50 0%, #682735 100%);
+  transition: width 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.tech-alt-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.tech-alt-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.tech-alt-card {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.55rem;
+  border-radius: 8px;
+  border: 1px solid rgba(23, 21, 20, 0.12);
+  background: #faf8f4;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tech-alt-card img {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.tech-alt-card strong {
+  display: block;
+  font-size: 0.82rem;
+  color: #171514;
+}
+
+.tech-alt-card span {
+  font-size: 0.74rem;
+  color: #682735;
+}
+
+/* Radar SVG */
+.tech-hint {
+  margin: 0;
+  font-size: 0.84rem;
+  color: rgba(23, 21, 20, 0.68);
+}
+
+.tech-radar-svg,
+.tech-curve-svg {
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  border: 1px solid rgba(23, 21, 20, 0.12);
+  background: #f6f3ec;
+}
+
+.tech-radar-svg {
+  cursor: crosshair;
+}
+
+.radar-grid-line,
+.curve-grid {
+  stroke: rgba(23, 21, 20, 0.1);
+  stroke-width: 1;
+}
+
+.radar-ring {
+  stroke: rgba(23, 21, 20, 0.22);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+
+.radar-ring--active {
+  stroke: #682735;
+  stroke-width: 1.5;
+  stroke-dasharray: none;
+}
+
+.radar-node {
+  fill: #3c3633;
+}
+
+.radar-node--active {
+  fill: #682735;
+}
+
+.radar-label {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 10px;
+  fill: #24201e;
+}
+
+.radar-arc {
+  fill: none;
+  stroke: #682735;
+  stroke-width: 2.2;
+  stroke-dasharray: 6 4;
+}
+
+.radar-pin {
+  fill: #171514;
+  stroke: #ffffff;
+  stroke-width: 2;
+}
+
+.radar-pin-pulse {
+  fill: rgba(104, 39, 53, 0.22);
+}
+
+.tech-pin-banner {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 6px;
+  background: #f6f2eb;
+  font-size: 0.86rem;
+}
+
+.tech-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.tech-kpi {
+  padding: 0.7rem 0.85rem;
+  border-radius: 6px;
+  border: 1px solid rgba(23, 21, 20, 0.1);
+  background: #faf8f4;
+}
+
+.tech-kpi span {
+  display: block;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: rgba(23, 21, 20, 0.58);
+}
+
+.tech-kpi strong {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 1rem;
+  color: #171514;
+}
+
+.tech-route-table {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.tech-route-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.6rem 0.75rem;
+  border-radius: 6px;
+  border: 1px solid rgba(23, 21, 20, 0.1);
+  background: #ffffff;
+}
+
+.tech-route-row--best {
+  border-color: #682735;
+  background: rgba(104, 39, 53, 0.05);
+}
+
+.tech-route-row strong {
+  display: block;
+  font-size: 0.88rem;
+}
+
+.tech-route-row small {
+  font-size: 0.75rem;
+  color: rgba(23, 21, 20, 0.6);
+}
+
+.tech-route-metrics {
+  text-align: right;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+
+.tech-route-metrics span {
+  display: block;
+  font-weight: 700;
+  color: #682735;
+}
+
+/* Freshness SVG */
+.curve-threshold {
+  stroke: #682735;
+  stroke-width: 1.2;
+  stroke-dasharray: 5 4;
+  opacity: 0.7;
+}
+
+.curve-line {
+  fill: none;
+  stroke: #682735;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.curve-dot {
+  fill: #ffffff;
+  stroke: #682735;
+  stroke-width: 2;
+}
+
+.curve-axis-text {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 10px;
+  fill: rgba(23, 21, 20, 0.65);
+}
+
+@media (max-width: 920px) {
+  .tech-grid-2 {
+    grid-template-columns: 1fr;
+  }
+  .tech-top-pick {
+    grid-template-columns: 1fr;
+  }
+  .tech-top-img {
+    width: 100%;
+    height: 200px;
+  }
+  .tech-alt-grid {
+    grid-template-columns: 1fr;
+  }
+}

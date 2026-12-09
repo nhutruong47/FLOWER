@@ -71,8 +71,24 @@ test.describe("Verify newly built FlowerChain features in Chromium", () => {
     await expect(teardown.getByText("85%")).toBeVisible();
     await teardown.getByRole("button", { name: "X-Ray" }).click();
     await expect(teardown.getByRole("button", { name: "X-Ray" })).toHaveAttribute("aria-pressed", "true");
+    await teardown.getByRole("button", { name: "CAD" }).click();
+    await expect(teardown.getByRole("button", { name: "CAD" })).toHaveAttribute("aria-pressed", "true");
+    await teardown.getByRole("button", { name: "Mặt cắt" }).click();
+    await expect(teardown.getByRole("button", { name: "Mặt cắt" })).toHaveAttribute("aria-pressed", "true");
+    await teardown.getByRole("button", { name: "Dạ tiệc" }).click();
+    await expect(teardown.getByRole("button", { name: "Dạ tiệc" })).toHaveAttribute("aria-pressed", "true");
     await teardown.getByRole("button", { name: /L-01/ }).click();
     await expect(teardown.getByRole("button", { name: /L-01/ })).toHaveAttribute("aria-pressed", "true");
+
+    // 1b. Intelligence Lab: AI Sommelier + Haversine Routing Radar + Botanical Freshness Simulator
+    const techHub = page.getByTestId("atelier-tech-hub");
+    await expect(techHub).toBeVisible();
+    await expect(techHub.getByTestId("sommelier-match-score")).toBeVisible();
+    await techHub.getByRole("button", { name: "Khai trương" }).click();
+    await techHub.getByRole("tab", { name: /Radar Định tuyến/ }).click();
+    await expect(techHub.getByTestId("tech-panel-routing")).toBeVisible();
+    await techHub.getByRole("tab", { name: /Mô phỏng Độ tươi/ }).click();
+    await expect(techHub.getByTestId("freshness-expected-days")).toBeVisible();
 
     // 2. Catalog: Wishlist heart + open Product Detail
     await page.goto("/bouquets");

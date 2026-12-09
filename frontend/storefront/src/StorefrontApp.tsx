@@ -25,6 +25,7 @@ import {
 } from "@flowerchain/shared";
 import { FloralHeroArtwork } from "./FloralHeroArtwork";
 import { BouquetTeardown3D } from "./teardown/BouquetTeardown3D";
+import { AtelierTechHub } from "./tech/AtelierTechHub";
 import { LiveCollectionSection, type OrderLinkRenderer } from "./HomeCollection";
 import { ClosingSection, DeliveryStepsSection, FlowerShopsSection, OrderQuestionsSection } from "./HomeLandingSections";
 import { useLiveBranches } from "./liveStorefront";
@@ -906,6 +907,13 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                 <BouquetTeardown3D sku={studioSku} />
               </div>
             </section>
+
+            <AtelierTechHub
+              branches={demoMode ? DEMO_BRANCHES : (homeShops.state.status === "ready" ? homeShops.state.data : undefined)}
+              onInspect3D={(code) => setStudioSku(code)}
+              onOpenProduct={(code) => setRoute("product-detail", code)}
+              onOrderDelivery={() => setRoute("order-delivery")}
+            />
 
             {demoMode ? (
               <section className="shop-wrap shop-collection" aria-labelledby="shop-collection-title">

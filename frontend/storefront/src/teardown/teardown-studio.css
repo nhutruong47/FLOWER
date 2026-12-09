@@ -324,3 +324,56 @@
     min-height: 400px;
   }
 }
+
+/* Lighting mood stage variants & ambient controls */
+.td-stage--sunset {
+  background: radial-gradient(ellipse 75% 65% at 50% 42%, #fdf1e4 0%, #edd3bc 70%, #d8b59a 100%);
+}
+
+.td-stage--gala {
+  background: radial-gradient(ellipse 75% 65% at 50% 42%, #24212e 0%, #17151f 75%, #0f0e15 100%);
+}
+
+.td-stage--gala .td-hud-bottom {
+  background: rgba(20, 18, 28, 0.92);
+  border-top-color: rgba(255, 255, 255, 0.14);
+}
+
+.td-stage--gala .td-slider-group label {
+  color: #f4efe8;
+}
+
+.td-cam-bar {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.td-mood-strip {
+  position: absolute;
+  left: 0.95rem;
+  bottom: 4.15rem;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.td-mood-chip {
+  padding: 0.24rem 0.58rem;
+  border-radius: 999px;
+  border: 1px solid rgba(21, 21, 21, 0.18);
+  background: rgba(251, 250, 247, 0.88);
+  backdrop-filter: blur(8px);
+  color: #151515;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+.td-mood-chip[aria-pressed="true"] {
+  background: #151515;
+  border-color: #151515;
+  color: #fbfaf7;
+}

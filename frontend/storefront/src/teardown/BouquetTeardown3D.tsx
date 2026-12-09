@@ -21,11 +21,26 @@ const CAMERA_PRESETS: Record<CameraPreset, { label: string; theta: number; phi: 
   DETAIL: { label: "Cận cảnh", theta: 0.5, phi: 0.92, radius: 4.9, targetY: 1.15 },
 };
 
+type LightingMood = "STUDIO" | "SUNSET" | "GALA";
+
+const LIGHTING_MOODS: Record<
+  LightingMood,
+  { label: string; hemiSky: number; hemiGround: number; hemiInt: number; keyColor: number; keyInt: number; rimColor: number; rimInt: number; exposure: number; bgClass: string }
+> = {
+  STUDIO: { label: "Studio", hemiSky: 0xfffdf8, hemiGround: 0xd8d1c7, hemiInt: 1.15, keyColor: 0xfff7ea, keyInt: 1.35, rimColor: 0xeef3fa, rimInt: 0.65, exposure: 1.05, bgClass: "" },
+  SUNSET: { label: "Hoàng hôn", hemiSky: 0xffd7b0, hemiGround: 0x7c5848, hemiInt: 1.05, keyColor: 0xffa65c, keyInt: 1.55, rimColor: 0xffd1a9, rimInt: 0.85, exposure: 1.08, bgClass: "td-stage--sunset" },
+  GALA: { label: "Dạ tiệc", hemiSky: 0xbec8e8, hemiGround: 0x262130, hemiInt: 0.9, keyColor: 0xffe4c4, keyInt: 1.45, rimColor: 0x8ea7ff, rimInt: 1.1, exposure: 1.12, bgClass: "td-stage--gala" },
+};
+
 export function BouquetTeardown3D({ sku, title, compact = false }: BouquetTeardown3DProps) {
   const palette = useMemo(() => paletteForSku(sku), [sku]);
   const [explode, setExplode] = useState(0.35);
   const [activeLayer, setActiveLayer] = useState<LayerId>("ALL");
   const [xray, setXray] = useState(false);
+  const [cadWireframe, setCadWireframe] = useState(false);
+  const [crossSection, setCrossSection] = useState(false);
+  const [particlesOn, setParticlesOn] = useState(true);
+  const [lightingMood, setLightingMood] = useState<LightingMood>("STUDIO");
   const [autoTour, setAutoTour] = useState(true);
   const [camPreset, setCamPreset] = useState<CameraPreset>("THREE_QUARTER");
   const [webglReady, setWebglReady] = useState(true);
@@ -35,6 +50,10 @@ export function BouquetTeardown3D({ sku, title, compact = false }: BouquetTeardo
     explode: 0.35,
     activeLayer: "ALL" as LayerId,
     xray: false,
+    cadWireframe: false,
+    crossSection: false,
+    particlesOn: true,
+    lightingMood: "STUDIO" as LightingMood,
     autoTour: true,
     camPreset: "THREE_QUARTER" as CameraPreset,
     theta: CAMERA_PRESETS.THREE_QUARTER.theta,
@@ -50,6 +69,10 @@ export function BouquetTeardown3D({ sku, title, compact = false }: BouquetTeardo
   stateRef.current.explode = explode;
   stateRef.current.activeLayer = activeLayer;
   stateRef.current.xray = xray;
+  stateRef.current.cadWireframe = cadWireframe;
+  stateRef.current.crossSection = crossSection;
+  stateRef.current.particlesOn = particlesOn;
+  stateRef.current.lightingMood = lightingMood;
   stateRef.current.autoTour = autoTour;
 
   const telemetry = useMemo(() => computeBouquetPose(explode, palette), [explode, palette]);
@@ -107,6 +130,9 @@ export function BouquetTeardown3D({ sku, title, compact = false }: BouquetTeardo
         renderer.toneMappingExposure = 1.05;
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.localClippingEnabled = true;
+
+        const clipPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0.06);
 
         const width = Math.max(container.clientWidth, 320);
         const height = Math.max(container.clientHeight, 360);
@@ -141,6 +167,38 @@ export function BouquetTeardown3D({ sku, title, compact = false }: BouquetTeardo
         floor.position.y = -2.45;
         floor.receiveShadow = true;
         scene.add(floor);
+
+        // Architectural polar measurement ring for CAD mode
+        const cadGrid = new THREE.PolarGridHelper(2.65, 12, 5, 48, 0x8b7e74, 0xc7beb4);
+        cadGrid.position.y = -2.44;
+        cadGrid.visible = false;
+        scene.add(cadGrid);
+
+        // Floating ambient botanical pollen / shimmer particles
+        const particleCount = 48;
+        const particlePositions = new Float32Array(particleCount * 3);
+        const particleSeeds: Array<{ angle: number; radius: number; yBase: number; speed: number }> = [];
+        for (let i = 0; i < particleCount; i++) {
+          const angle = (i / particleCount) * Math.PI * 2;
+          const radius = 1.15 + ((i * 37) % 100) * 0.015;
+          const yBase = -1.2 + ((i * 53) % 100) * 0.032;
+          const speed = 0.25 + ((i * 19) % 100) * 0.004;
+          particleSeeds.push({ angle, radius, yBase, speed });
+          particlePositions[i * 3] = Math.cos(angle) * radius;
+          particlePositions[i * 3 + 1] = yBase;
+          particlePositions[i * 3 + 2] = Math.sin(angle) * radius;
+        }
+        const particleGeo = new THREE.BufferGeometry();
+        particleGeo.setAttribute("position", new THREE.BufferAttribute(particlePositions, 3));
+        const particleMat = new THREE.PointsMaterial({
+          color: palette.secondaryHex,
+          size: 0.065,
+          transparent: true,
+          opacity: 0.65,
+          depthWrite: false,
+        });
+        const particleCloud = new THREE.Points(particleGeo, particleMat);
+        scene.add(particleCloud);
 
         // Root bouquet assembly
         const root = new THREE.Group();
@@ -410,7 +468,33 @@ export function BouquetTeardown3D({ sku, title, compact = false }: BouquetTeardo
             groups.BLOOMS.rotation.y = Math.sin(elapsed * 0.7) * 0.04;
           }
 
-          // Subsystem isolation & X-Ray cutaway opacity
+          // Real-time lighting mood model
+          const mood = LIGHTING_MOODS[s.lightingMood];
+          hemi.color.setHex(mood.hemiSky);
+          hemi.groundColor.setHex(mood.hemiGround);
+          hemi.intensity = mood.hemiInt;
+          keyLight.color.setHex(mood.keyColor);
+          keyLight.intensity = mood.keyInt;
+          rimLight.color.setHex(mood.rimColor);
+          rimLight.intensity = mood.rimInt;
+          renderer.toneMappingExposure = mood.exposure;
+
+          // CAD polar reference grid & floating botanical particle aura
+          cadGrid.visible = s.cadWireframe;
+          particleCloud.visible = s.particlesOn;
+          if (s.particlesOn && !reducedMotion) {
+            const posAttr = particleGeo.getAttribute("position") as InstanceType<typeof THREE.BufferAttribute>;
+            for (let i = 0; i < particleCount; i++) {
+              const seed = particleSeeds[i];
+              const a = seed.angle + elapsed * seed.speed;
+              const y = seed.yBase + Math.sin(elapsed * 0.9 + i) * 0.16;
+              posAttr.setXYZ(i, Math.cos(a) * seed.radius, y, Math.sin(a) * seed.radius);
+            }
+            posAttr.needsUpdate = true;
+          }
+
+          // Subsystem isolation, X-Ray cutaway, CAD wireframe & vertical cross-section plane
+          const activeClips = s.crossSection ? [clipPlane] : [];
           (Object.keys(layerMaterials) as LayerKey[]).forEach((key) => {
             const isSelected = s.activeLayer === "ALL" || s.activeLayer === key;
             let targetOpacity = isSelected ? 1.0 : 0.16;
@@ -420,6 +504,8 @@ export function BouquetTeardown3D({ sku, title, compact = false }: BouquetTeardo
             for (const mat of layerMaterials[key]) {
               mat.opacity += (targetOpacity - mat.opacity) * 0.18;
               mat.depthWrite = mat.opacity > 0.7;
+              mat.wireframe = s.cadWireframe;
+              mat.clippingPlanes = activeClips;
             }
           });
 
@@ -448,7 +534,7 @@ export function BouquetTeardown3D({ sku, title, compact = false }: BouquetTeardo
       style={{ "--td-accent": palette.accentHex } as CSSProperties}
       data-testid="bouquet-teardown-3d"
     >
-      <div className="td-stage-card">
+      <div className={`td-stage-card ${LIGHTING_MOODS[lightingMood].bgClass}`}>
         <div className="td-hud-top">
           <div className="td-badge-row">
             <span className="td-kicker">
@@ -482,12 +568,56 @@ export function BouquetTeardown3D({ sku, title, compact = false }: BouquetTeardo
             <button
               type="button"
               className="td-mini-btn"
+              aria-pressed={cadWireframe}
+              onClick={() => {
+                handControlToUser();
+                setCadWireframe((v) => !v);
+              }}
+            >
+              CAD
+            </button>
+            <button
+              type="button"
+              className="td-mini-btn"
+              aria-pressed={crossSection}
+              onClick={() => {
+                handControlToUser();
+                setCrossSection((v) => !v);
+              }}
+            >
+              Mặt cắt
+            </button>
+            <button
+              type="button"
+              className="td-mini-btn"
               aria-pressed={autoTour}
               onClick={() => setAutoTour((v) => !v)}
             >
               Auto Tour
             </button>
           </div>
+        </div>
+
+        <div className="td-mood-strip" role="group" aria-label="Mô hình ánh sáng & hiệu ứng 3D">
+          {(Object.keys(LIGHTING_MOODS) as LightingMood[]).map((m) => (
+            <button
+              key={m}
+              type="button"
+              className="td-mood-chip"
+              aria-pressed={lightingMood === m}
+              onClick={() => setLightingMood(m)}
+            >
+              {LIGHTING_MOODS[m].label}
+            </button>
+          ))}
+          <button
+            type="button"
+            className="td-mood-chip"
+            aria-pressed={particlesOn}
+            onClick={() => setParticlesOn((v) => !v)}
+          >
+            {particlesOn ? "Hạt phấn: Bật" : "Hạt phấn: Tắt"}
+          </button>
         </div>
 
         {webglReady ? (
@@ -528,6 +658,8 @@ export function BouquetTeardown3D({ sku, title, compact = false }: BouquetTeardo
                 setExplode(0);
                 setActiveLayer("ALL");
                 setXray(false);
+                setCadWireframe(false);
+                setCrossSection(false);
               }}
             >
               Thu gọn
