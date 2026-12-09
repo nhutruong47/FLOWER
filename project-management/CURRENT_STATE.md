@@ -15,10 +15,10 @@
 
 ## Online payment and integrations (2026-12-09, on `main` since `a5e2246`; Backend and Frontend CI passed)
 
-- `TASK-043` DONE (register of the `3250645` adapters). `TASK-044` (UI wiring: online payment, Turnstile, Ahamove button, email/Zalo) and `TASK-045` (VNPay IPN and PayOS webhooks) are in `FIXING`. First security review: REQUEST CHANGES; re-review: **APPROVE WITH FINDINGS for merging**, go-live still blocked (`BLK-004`). All findings of both reviews that belong to this branch are fixed.
-- Local evidence: backend `sh ./mvnw -o -B test` 85 run, 0 failures; frontend typecheck and build exit 0, 72 unit tests passed. The PostgreSQL tests (`TEST-062`, `TEST-063`, `TEST-068`, `TEST-070`) need CI; nothing is pushed.
+- `TASK-043` DONE (register of the `3250645` adapters). `TASK-044` (UI wiring: online payment, Turnstile, Ahamove button, email/Zalo) and `TASK-045` (VNPay IPN and PayOS webhooks) are in `TESTING`. First security review: REQUEST CHANGES; re-review: **APPROVE WITH FINDINGS for merging**, go-live still blocked (`BLK-004`). All findings of both reviews that belong to this branch are fixed.
+- Evidence: Backend CI `48270402657` on `a5e2246`: 85 unit and 27 PostgreSQL integration tests, 0 failures, 0 skipped (`TEST-062`, `TEST-063`, `TEST-068`, `TEST-070` PASSING); Frontend CI `48270402636` passed.
 - **Go-live gate for online payment** (all needed before any live gateway key is set):
-  1. Merge `fix/BUG-011-cod-only-checkout`, `fix/BUG-012-013-026-review-follow-ups` (also fixes review finding #2: a staff cancel can overwrite PAID) and `fix/BUG-022-webhook-secret`. Expect conflicts with this branch in `PaymentService` (constructor, webhook validation, settled check, `createRefund`) and in `OrderController`. In the settled check keep this branch's rule: only `PENDING_PAYMENT` + `UNPAID` can be paid, any other capture is `NEEDS_REFUND`; update `TEST-049` accordingly.
+  1. Done 2026-12-09 at the owner's request ("MERGE BUG-011 012 022 VÀO MAIN"): `fix/BUG-022-webhook-secret` (`b581f54`), `fix/BUG-012-013-026-review-follow-ups` (`6196a34`, also fixes review finding #2: a staff cancel can overwrite PAID) and `fix/BUG-011-cod-only-checkout` (`d8ab4e2`) merged into `main`. Settled check: only `PENDING_PAYMENT` + `UNPAID` can be paid, any other capture is `NEEDS_REFUND` (`TEST-049` updated). `POST /storefront/orders` answers `ONLINE_CHECKOUT_REQUIRED` for `ONLINE_GATEWAY` and `COD_DELIVERY_REQUIRED` for anything else but DELIVERY + COD. Local `sh ./mvnw -o -B test`: 124 run, 0 failures. security-reviewer check of the conflict resolutions and CI on `main`: see `PROGRESS.md`.
   2. Owner answers `B13` (how long an unpaid online order holds stock, `BUG-038`) and `B25` (refund a late capture automatically or after staff review, `BUG-043`).
   3. security-reviewer re-review of this branch; CI green including `TEST-068`.
   4. One real sandbox payment each with VNPay and PayOS (owner's merchant accounts, public notification URL).
@@ -43,14 +43,14 @@
 2. Then finish `TASK-018` and `TASK-019`: their PostgreSQL tests (`TEST-022`, `TEST-023`, `TEST-025`) passed on the fix branch. Do not run the new sequence migration while older application instances are still writing documents.
 3. Fixes waiting for the owner to open and merge the pull requests. CI passed on each; the security review result is given where one was needed:
    - `fix/BUG-010-home-shop-reset` (LOW; storefront display only, no review needed).
-   - `fix/BUG-011-cod-only-checkout` (HIGH; APPROVE WITH FOLLOW-UPS, done in `d474dc4`).
+   - `fix/BUG-011-cod-only-checkout` (HIGH; APPROVE WITH FOLLOW-UPS, done in `d474dc4`). Merged into `main` 2026-12-09 (`d8ab4e2`).
    - `fix/BUG-014-015-order-input-guards` (MEDIUM; APPROVE).
    - `fix/BUG-016-021-input-validation` (LOW, plus `BUG-027` MEDIUM; APPROVE WITH FOLLOW-UPS, done).
    - `fix/BUG-028-spring-boot-upgrade` (MEDIUM, `DEC-031`; APPROVE WITH FOLLOW-UPS, done in `297f58c`).
    - `fix/BUG-031-bidi-control-characters` (LOW; stacked on the BUG-016 branch, so merge that one first; APPROVE WITH FOLLOW-UPS, done in `b73ebba`).
    - Merge conflicts (`git merge-tree`, 2026-12-04), to resolve on the second branch of each pair after the first is merged: BUG-016 (and BUG-031) with BUG-011 and BUG-014, in the errors table of `docs/api/errors-auth-and-examples.md` only; BUG-016 (and BUG-031) with BUG-028, in `CustomerService.register` (two neighbouring lines); TASK-035 with BUG-010, in three storefront files. Every other pair merges cleanly.
-   - `fix/BUG-022-webhook-secret` (MEDIUM; APPROVE WITH FOLLOW-UPS, done in `2297bf1`). After it, a backend started by hand needs `FLOWERCHAIN_PAYMENT_WEBHOOK_SECRET`; `run-local.bat` makes one.
-   - `fix/BUG-012-013-026-review-follow-ups` (HIGH; APPROVE WITH FOLLOW-UPS, done in `eec9ea7`). Made from `main` at `e26cec5`; merges cleanly with `main` at `3f4bf8f`.
+   - `fix/BUG-022-webhook-secret` (MEDIUM; APPROVE WITH FOLLOW-UPS, done in `2297bf1`). Merged into `main` 2026-12-09 (`b581f54`). A backend started by hand now needs `FLOWERCHAIN_PAYMENT_WEBHOOK_SECRET` (random, at least 32 bytes); `run-local.bat` makes one.
+   - `fix/BUG-012-013-026-review-follow-ups` (HIGH; APPROVE WITH FOLLOW-UPS, done in `eec9ea7`). Merged into `main` 2026-12-09 (`6196a34`).
    - `fix/BUG-023-025-number-bounds` (`e5b0314`): overlaps `20b30c6` on `main`; keep or drop is the owner's decision.
    - Open: `BUG-032` (MEDIUM: needs the owner's decision on the Spring Boot line), `BUG-030`, `BUG-033`, `BUG-034`, `BUG-035` (LOW). `BUG-023` to `BUG-025` and `BUG-029` are fixed on `main` (`20b30c6`) but have no tests yet.
    - Since 2026-12-04 another session pushes code straight to `main` without pull requests or reviews (`5110031`, `20b30c6`, `91985e6`, `519112a`). `5110031` conflicts with `TASK-035` in `storefront.css` and adds a homepage section; the owner decides which homepage to keep.

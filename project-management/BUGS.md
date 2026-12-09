@@ -52,6 +52,8 @@
 | BUG-043 | Staff have no screen for NEEDS_REFUND payments or their notifications | MEDIUM | security-reviewer, review of TASK-044/045 (2026-12-09) | `REQ-020`, `FR-027`, `B25`, TASK-045 | OPEN |
 | BUG-044 | Every branch sees the "payment verified" notification of every other branch | LOW | security-reviewer, re-review of TASK-044/045 (2026-12-09) | `REQ-011`, `REQ-020` | VERIFYING |
 | BUG-045 | Zalo ZNS messages stop once the fixed OA access token expires | MEDIUM | Claude, env setup review of TASK-044 (2026-12-09) | `REQ-020`, `DEC-033`, TASK-044 | OPEN |
+| BUG-046 | `markOrderPaidByVerifiedWebhook` does not check the order's state itself | LOW | security-reviewer, review of the BUG-011/012/022 merge (2026-12-09) | `REQ-010`, `REQ-020` | OPEN |
+| BUG-047 | A 403 on another branch's order or payment names the order and its branch | LOW | security-reviewer, review of the BUG-011/012/022 merge (2026-12-09) | `REQ-011`, `REQ-012` | OPEN |
 
 Entries BUG-001 to BUG-003 were logged on 2026-12-02 (TASK-020) from the TASK-018 records in TASKS.md and PROGRESS.md. Their steps are reconstructed from those records, and their severities were assigned by QA and have not been reviewed yet.
 
@@ -664,6 +666,26 @@ BUG-006 to BUG-008 are payment defects, so they are `CRITICAL` by the scale abov
 - Expected: Zalo messages keep going out, because the backend renews the access token with the refresh token (or a scheduled job does).
 - Actual: `ExternalNotificationGateway` sends the fixed token from `FLOWERCHAIN_ZALO_ZNS_TOKEN` in the `access_token` header and never renews it, so every message fails after expiry. Email still goes out.
 - Fix: not started. Store the refresh token as a secret and renew the access token before it expires, or confirm the OA uses a long-lived token.
+- Fix verified by: a new TEST (not written yet).
+
+### BUG-046: `markOrderPaidByVerifiedWebhook` does not check the order's state itself
+- Severity: LOW. CONFIRMED by reading the code; not exploitable today.
+- Found: 2026-12-09, security-reviewer, review of the merge of `fix/BUG-011`, `fix/BUG-012-013-026` and `fix/BUG-022` into `main` (`d8ab4e2`).
+- Related: `REQ-010`, `REQ-020`
+- Steps to reproduce: call `OrderApi#markOrderPaidByVerifiedWebhook` for a refunded or cancelled order from any new caller.
+- Expected: the order module refuses (409) unless the order is `ONLINE_GATEWAY`, `PENDING_PAYMENT` and `UNPAID`.
+- Actual: `OrderService#markOrderPaidByVerifiedWebhook` locks the order and calls `markPaidAndConfirmed` without checking; the settled rule lives only in `PaymentService` (its only caller today, which reads the order under the same lock).
+- Fix: not started. Check the state after the lock and add a unit test.
+- Fix verified by: a new TEST (not written yet).
+
+### BUG-047: A 403 on another branch's order or payment names the order and its branch
+- Severity: LOW. CONFIRMED by reading the code; on `main` before the merge.
+- Found: 2026-12-09, security-reviewer, same review.
+- Related: `REQ-011`, `REQ-012`, CLAUDE.md §7 (404 when confirming existence would leak)
+- Steps to reproduce: as staff of branch A, refund a payment or change the status of an order of branch B.
+- Expected: a generic answer that does not confirm the order or name its branch.
+- Actual: the 403 messages in `PaymentService#createRefund` and `OrderService#transitionOrderStatusByStaff` include the order id and the processing branch id; the row lock is also taken before the branch check.
+- Fix: not started. Generic 404 (or 403 without ids); optionally check the branch on an unlocked read before locking.
 - Fix verified by: a new TEST (not written yet).
 
 ## Template

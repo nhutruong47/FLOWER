@@ -2,6 +2,14 @@
 
 Newest entries first. Each entry gives the date, what was done (with task IDs), the evidence, and what's next.
 
+## 2026-12-09 (later): BUG-022, BUG-012/013/026/036 and BUG-011 merged into `main`
+
+- Owner: "MERGE BUG-011 012 022 VÀO MAIN". Merged on local `main`, in this order: `fix/BUG-022-webhook-secret` (`b581f54`), `fix/BUG-012-013-026-review-follow-ups` (`6196a34`), `fix/BUG-011-cod-only-checkout` (`d8ab4e2`).
+- Conflicts resolved: `PaymentService` takes the secret policy (BUG-022), the order-then-payment lock in refunds and the currency check (BUG-012/013) and keeps the `NEEDS_REFUND` settled rule (`TEST-049` now expects `NEEDS_REFUND`); `application.yml` has no default webhook secret; `POST /storefront/orders` answers `ONLINE_CHECKOUT_REQUIRED` for online payment and `COD_DELIVERY_REQUIRED` for anything else but DELIVERY + COD (`TEST-040` IT updated); tests stub the locked reads and make their secrets at run time; `OrderRowLockPostgreSqlIT` opens the sandbox webhook route it pays through.
+- Evidence: `sh ./mvnw -o -B test` after each merge: 96, 117, then 124 run, 0 failures. OpenAPI parsed: 45 paths, 63 schemas, no missing references. PostgreSQL ITs need CI.
+- security-reviewer on the conflict resolutions: **APPROVE WITH FINDINGS** (no lock-order inversion; a settled order cannot be paid; the generic and `/cod` routes cannot create an online or pickup order; no usable secret in the repository). Findings logged as `BUG-046` and `BUG-047` (LOW); INFO: PayOS skips its own currency check when `data.currency` is blank.
+- Next: push `main` when the owner says so, then CI (`OrderRowLockPostgreSqlIT`, `TEST-040` IT); move BUG-011, 012, 013, 022, 026 and 036 to FIXED when it passes. Go-live gate items 2 to 6 remain (`BLK-004`).
+
 ## 2026-12-09: Integrations wired, gateway notifications received, security review fixes (TASK-043 to TASK-045)
 
 - Owner: "LÀM HẾT a b c". Branch `feat/TASK-044-integrations-wiring`; pushed to `main` as `a5e2246` at the owner's request ("PUSSH MIAN"), without a pull request.
