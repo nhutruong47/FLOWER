@@ -303,7 +303,7 @@ export function simulateFreshnessCurve(params: FreshnessParams): FreshnessSimula
   let tip = "Môi trường lý tưởng cho hoa tươi. Hãy cắt vát gốc 1 cm mỗi lần thay nước.";
   if (optimalDays >= 7.0) {
     grade = "TỐI ƯU";
-    tip = "Điều kiện bảo quản chuẩn Atelier! Hoa giữ sắc và độ căng cánh tối đa suốt tuần.";
+    tip = "Điều kiện bảo quản chuẩn Atelier. Hoa giữ sắc và độ căng cánh tối đa suốt tuần.";
   } else if (optimalDays < 4.8) {
     grade = "CẦN ĐIỀU CHỈNH";
     tip = params.directSunlight

@@ -854,22 +854,22 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
               <div className="shop-wrap">
                 <ul className="atelier-pillars-grid">
                   <li className="atelier-pillar">
-                    <span className="atelier-pillar-kicker">01 · Tuyển chọn</span>
+                    <span className="atelier-pillar-kicker">Tuyển chọn</span>
                     <strong>Hoa tươi theo mùa</strong>
                     <span>Cắt mới và tuyển chọn kỹ lưỡng tại từng cửa hàng.</span>
                   </li>
                   <li className="atelier-pillar">
-                    <span className="atelier-pillar-kicker">02 · Thủ công</span>
+                    <span className="atelier-pillar-kicker">Thủ công</span>
                     <strong>Cắm hoa theo từng đơn</strong>
                     <span>Tặng kèm thiệp in lời nhắn riêng theo dịp tặng.</span>
                   </li>
                   <li className="atelier-pillar">
-                    <span className="atelier-pillar-kicker">03 · Minh bạch</span>
+                    <span className="atelier-pillar-kicker">Minh bạch</span>
                     <strong>Giá rõ theo chi nhánh</strong>
                     <span>Hiển thị chính xác giá và tồn kho thực tế trước khi đặt.</span>
                   </li>
                   <li className="atelier-pillar">
-                    <span className="atelier-pillar-kicker">04 · An tâm</span>
+                    <span className="atelier-pillar-kicker">An tâm</span>
                     <strong>Thanh toán khi nhận</strong>
                     <span>Đặt giao tận nơi và thanh toán tiền mặt khi hoa tới tay.</span>
                   </li>

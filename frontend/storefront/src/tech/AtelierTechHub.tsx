@@ -148,10 +148,6 @@ export function AtelierTechHub({ branches, onInspect3D, onOpenProduct, onOrderDe
       <div className="shop-wrap">
         <div className="tech-lab-header">
           <div>
-            <span className="tech-lab-kicker">
-              <i className="tech-lab-dot" aria-hidden="true" />
-              FLOWERCHAIN INTELLIGENCE LAB · 4 MÔ HÌNH CÔNG NGHỆ THỰC THỜI
-            </span>
             <h2 id="tech-lab-title">
               Trải nghiệm hoa tươi bằng <em>mô hình thông minh</em>
             </h2>
@@ -347,7 +343,7 @@ export function AtelierTechHub({ branches, onInspect3D, onOpenProduct, onOrderDe
                       <strong>{score}%</strong>
                     </div>
                     <div className="tech-axis-bar">
-                      <div className="tech-axis-fill" style={{ width: `${score}%` }} />
+                      <div className="tech-axis-fill" style={{ transform: `scaleX(${Number(score) / 100})` }} />
                     </div>
                   </div>
                 ))}

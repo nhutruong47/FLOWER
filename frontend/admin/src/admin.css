@@ -1092,3 +1092,28 @@
   .admin-step-pages:not([hidden]),
   .admin-step[data-state="current"] .admin-step-number { animation: none; }
 }
+
+
+/* Impeccable craft-floor browser surfaces & tabular precision for Operate workbench */
+.admin-workbench {
+  caret-color: var(--color-accent);
+  scrollbar-color: rgba(47, 99, 63, 0.32) var(--color-paper);
+}
+
+.admin-workbench ::selection {
+  background: rgba(47, 99, 63, 0.18);
+  color: var(--color-ink);
+}
+
+.admin-workbench a {
+  text-underline-offset: 3px;
+}
+
+.admin-workbench table,
+.admin-workbench .admin-metric strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-workbench tbody tr:hover {
+  background: rgba(47, 99, 63, 0.04);
+}

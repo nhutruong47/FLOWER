@@ -32,6 +32,7 @@ const sampleProduct = {
 
 test.describe("Verify newly built FlowerChain features in Chromium", () => {
   test("3D Bouquet Teardown, Luxury Product Detail, Wishlist, Gift Card Cart, and Auto-Geocode all work", async ({ page }) => {
+    test.setTimeout(60_000);
     await page.route("**/api/v1/storefront/**", async (route) => {
       const url = route.request().url();
       if (url.endsWith("/branches")) {

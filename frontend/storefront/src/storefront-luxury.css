@@ -1,14 +1,36 @@
 /* Editorial Luxury Boutique layer for FlowerChain Storefront */
 
-/* Slim atelier announcement ribbon */
+/* Browser surface theming (impeccable craft-floor: selection, caret, scrollbar, underline offset) */
+html {
+  scroll-padding-top: 6.5rem;
+}
+
+.flower-shop {
+  caret-color: var(--color-accent);
+  scrollbar-color: rgba(104, 39, 53, 0.35) var(--color-paper);
+}
+
+.flower-shop :is(button, a, input, select, textarea, [id]) {
+  scroll-margin-top: 6.5rem;
+}
+
+.flower-shop ::selection {
+  background: rgba(104, 39, 53, 0.16);
+  color: var(--color-ink);
+}
+
+.flower-shop a {
+  text-underline-offset: 3px;
+}
+
+/* Slim atelier announcement ribbon — sentence case, 4px grid */
 .atelier-announcement {
   background: var(--color-ink);
   color: var(--color-accent-ink);
-  font-size: 0.78rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 0.8125rem;
+  letter-spacing: 0.01em;
   text-align: center;
-  padding: 0.52rem var(--shop-gutter);
+  padding: 0.5rem var(--shop-gutter);
 }
 
 .atelier-announcement span {
@@ -55,30 +77,20 @@
   transform: scaleX(1);
 }
 
-/* Elevated Editorial Hero */
+/* Editorial Hero — quiet warm surface, zero radial color wash */
 .flower-shop .shop-hero {
-  background:
-    radial-gradient(ellipse 68% 58% at 80% 35%, rgba(238, 225, 219, 0.72), transparent 72%),
-    linear-gradient(180deg, #faf5ee 0%, var(--color-paper) 100%);
+  background: var(--color-paper);
   border-bottom: 1px solid var(--color-rule);
 }
 
 .flower-shop .shop-hero-location {
   display: inline-flex;
   align-items: center;
-  gap: 0.65rem;
-  font-size: 0.76rem;
-  font-weight: 600;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0;
   color: var(--color-accent);
-}
-
-.flower-shop .shop-hero-location::before {
-  content: "";
-  width: 28px;
-  height: 1px;
-  background: var(--color-accent);
 }
 
 /* Boutique Highlights Strip (4 curated pillars) */
@@ -90,8 +102,8 @@
 .atelier-pillars-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1.25rem;
-  padding-block: 1.4rem;
+  gap: 1.5rem;
+  padding-block: 1.5rem;
   list-style: none;
   margin: 0;
   padding-inline: 0;
@@ -100,7 +112,7 @@
 .atelier-pillar {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  gap: 0.25rem;
   padding-right: 1rem;
   border-right: 1px solid var(--color-rule);
 }
@@ -111,11 +123,10 @@
 }
 
 .atelier-pillar-kicker {
-  font-size: 0.72rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-size: 0.75rem;
+  letter-spacing: 0.01em;
   color: var(--color-accent);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .atelier-pillar strong {
@@ -164,19 +175,17 @@
 
 .atelier-card-badge {
   position: absolute;
-  top: 0.7rem;
-  left: 0.7rem;
+  top: 0.75rem;
+  left: 0.75rem;
   z-index: 2;
-  padding: 0.25rem 0.65rem;
-  border-radius: 999px;
-  background: rgba(255, 252, 247, 0.92);
-  backdrop-filter: blur(6px);
-  border: 1px solid rgba(222, 208, 197, 0.9);
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  background: rgba(255, 252, 247, 0.94);
+  border: 1px solid rgba(21, 21, 21, 0.12);
   color: var(--color-ink);
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0;
   pointer-events: none;
 }
 
@@ -279,15 +288,15 @@
   color: var(--color-accent-ink);
 }
 
-/* Gift Personalization Box */
+/* Gift Personalization Box — quiet neutral surface, 4px grid */
 .atelier-gift-box {
-  padding: 1.15rem 1.25rem;
-  border-radius: 6px;
+  padding: 1.25rem;
+  border-radius: 8px;
   border: 1px solid var(--color-rule);
-  background: linear-gradient(180deg, #fffcf7 0%, #faf3ea 100%);
+  background: var(--color-paper-2);
   display: flex;
   flex-direction: column;
-  gap: 0.85rem;
+  gap: 0.75rem;
 }
 
 .atelier-gift-box-title {
