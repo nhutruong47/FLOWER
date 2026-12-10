@@ -239,8 +239,9 @@
 
 .shop-product-price {
   color: var(--color-ink);
-  font-size: 0.95rem;
-  font-weight: 700;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .shop-product-purchase .fc-btn {
