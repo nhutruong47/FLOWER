@@ -598,6 +598,18 @@ export function BouquetTeardown3D({ sku, title, compact = false }: BouquetTeardo
           </div>
         </div>
 
+        {webglReady ? (
+          <div
+            ref={hostRef}
+            className="td-canvas-host"
+            aria-label={`Mô hình 3D tách lớp của ${title ?? palette.name}. Kéo chuột để xoay, cuộn để phóng to.`}
+          />
+        ) : (
+          <div className="td-fallback">
+            <p>Mô phỏng 3D tương tác (yêu cầu WebGL trên trình duyệt). Dùng thanh trượt bên dưới để xem thông số tách lớp.</p>
+          </div>
+        )}
+
         <div className="td-mood-strip" role="group" aria-label="Mô hình ánh sáng & hiệu ứng 3D">
           {(Object.keys(LIGHTING_MOODS) as LightingMood[]).map((m) => (
             <button
@@ -619,18 +631,6 @@ export function BouquetTeardown3D({ sku, title, compact = false }: BouquetTeardo
             {particlesOn ? "Hạt phấn: Bật" : "Hạt phấn: Tắt"}
           </button>
         </div>
-
-        {webglReady ? (
-          <div
-            ref={hostRef}
-            className="td-canvas-host"
-            aria-label={`Mô hình 3D tách lớp của ${title ?? palette.name}. Kéo chuột để xoay, cuộn để phóng to.`}
-          />
-        ) : (
-          <div className="td-fallback">
-            <p>Mô phỏng 3D tương tác (yêu cầu WebGL trên trình duyệt). Dùng thanh trượt bên dưới để xem thông số tách lớp.</p>
-          </div>
-        )}
 
         <div className="td-hud-bottom">
           <div className="td-slider-group">
