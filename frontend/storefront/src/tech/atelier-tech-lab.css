@@ -1,9 +1,9 @@
 /* FlowerChain Intelligence Lab — Strict 60-30-10 Atelier Color System */
 
 .tech-lab-section {
-  padding-block: clamp(3rem, 6vw, 5rem);
+  padding-block: clamp(4rem, 7vw, 6.25rem);
   background: var(--color-paper, #f7f2ea);
-  border-bottom: 1px solid var(--color-rule, #ded0c5);
+  border-bottom: 1px solid rgba(44, 34, 32, 0.1);
 }
 
 .tech-lab-header {
@@ -12,21 +12,22 @@
   justify-content: space-between;
   align-items: flex-end;
   gap: 1.5rem;
-  margin-bottom: 2rem;
+  margin-bottom: 2.5rem;
 }
 
 .tech-lab-header h2 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(2rem, 3.6vw, 2.75rem);
+  font-size: clamp(2.15rem, 3.8vw, 3.2rem);
   font-weight: 500;
-  line-height: 1.1;
-  color: #171514;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  color: var(--color-ink, #2c2220);
 }
 
 .tech-lab-header h2 em {
-  font-style: normal;
-  color: #682735;
+  font-style: italic;
+  color: var(--color-accent, #682735);
 }
 
 .tech-lab-subtitle {
@@ -41,9 +42,9 @@
   flex-wrap: wrap;
   gap: 0.25rem;
   padding: 0.25rem;
-  border-radius: 10px;
-  background: #ffffff;
-  border: 1px solid rgba(23, 21, 20, 0.1);
+  border-radius: 4px;
+  background: var(--color-surface-elevated, #fffcf7);
+  border: 1px solid rgba(44, 34, 32, 0.12);
 }
 
 .tech-lab-tab {
@@ -51,10 +52,10 @@
   align-items: center;
   gap: 0.5rem;
   padding: 0.5rem 1rem;
-  border-radius: 7px;
+  border-radius: 2px;
   border: 1px solid transparent;
   background: transparent;
-  color: #2b2725;
+  color: var(--color-ink-2, #473431);
   font-size: 0.875rem;
   font-weight: 500;
   cursor: pointer;
@@ -87,12 +88,12 @@
 .tech-card {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
-  padding: 1.5rem;
-  border-radius: 12px;
-  border: 1px solid rgba(23, 21, 20, 0.1);
-  background: #fffefb;
-  box-shadow: 0 2px 8px rgba(23, 21, 20, 0.04);
+  gap: 1.5rem;
+  padding: 1.75rem;
+  border-radius: 3px;
+  border: 1px solid rgba(44, 34, 32, 0.11);
+  background: var(--color-surface-elevated, #fffcf7);
+  box-shadow: none;
 }
 
 .tech-card-head {
@@ -157,11 +158,11 @@
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.5rem 0.75rem;
-  border-radius: 8px;
-  border: 1px solid rgba(23, 21, 20, 0.14);
-  background: #ffffff;
-  color: #201d1b;
+  padding: 0.45rem 0.75rem;
+  border-radius: 3px;
+  border: 1px solid rgba(44, 34, 32, 0.14);
+  background: var(--color-surface-elevated, #fffcf7);
+  color: var(--color-ink, #2c2220);
   font-size: 0.875rem;
   cursor: pointer;
   transition: background-color 160ms cubic-bezier(0.16, 1, 0.3, 1), border-color 160ms ease, color 160ms ease;
@@ -205,10 +206,11 @@
 
 .tech-wish-box {
   margin-top: auto;
-  padding: 1rem;
-  border-radius: 8px;
-  background: var(--color-paper-2, #eee3d8);
-  border: 1px solid var(--color-rule, #ded0c5);
+  padding: 1rem 0;
+  border-radius: 0;
+  background: transparent;
+  border-top: 1px solid rgba(44, 34, 32, 0.14);
+  border-bottom: 1px solid rgba(44, 34, 32, 0.14);
 }
 
 .tech-wish-head {
@@ -217,17 +219,18 @@
   align-items: center;
   gap: 0.5rem;
   font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--color-ink, #2c2220);
-  margin-bottom: 0.45rem;
+  font-weight: 500;
+  color: var(--color-muted, #6e5752);
+  margin-bottom: 0.5rem;
 }
 
 .tech-wish-box p {
   margin: 0;
-  font-size: 0.92rem;
-  line-height: 1.5;
-  color: var(--color-ink-2, #473431);
-  font-style: normal;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  line-height: 1.45;
+  color: var(--color-ink, #2c2220);
+  font-style: italic;
 }
 
 .tech-inline-btn {
