@@ -1,11 +1,11 @@
-/* Teardown Light Studio UI (#f3f2ee ground, #151515 ink, one active accent) */
+/* Teardown Light Studio UI — unified 60-30-10 Atelier palette */
 
 .td-section {
   padding-block: clamp(3rem, 6vw, 5.25rem);
-  background: #f3f2ee;
-  border-top: 1px solid rgba(21, 21, 21, 0.12);
-  border-bottom: 1px solid rgba(21, 21, 21, 0.12);
-  color: #151515;
+  background: var(--color-paper, #f7f2ea);
+  border-top: 1px solid var(--color-rule, #ded0c5);
+  border-bottom: 1px solid var(--color-rule, #ded0c5);
+  color: var(--color-ink, #2c2220);
 }
 
 .td-shell {
@@ -120,8 +120,8 @@
 }
 
 .td-mini-btn[aria-pressed="true"] {
-  background: var(--td-accent, #682735);
-  border-color: var(--td-accent, #682735);
+  background: var(--color-ink, #2c2220);
+  border-color: var(--color-ink, #2c2220);
   color: #fffcf7;
 }
 

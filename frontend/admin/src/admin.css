@@ -1,5 +1,13 @@
 .admin-workbench {
-  --color-paper: #f4f6f1;
+  /* 60-30-10 Brand Color Architecture (FlowerChain Admin Workbench)
+     60% Dominant : crisp sage-paper ground & elevated white cards
+     30% Secondary: deep botanical pine sidebar, headings & table headers
+     10% Accent   : forest emerald strictly for primary CTAs & active status */
+  --color-dominant-60: #f4f6f1;
+  --color-secondary-30: #172b22;
+  --color-accent-10: #2f633f;
+
+  --color-paper: var(--color-dominant-60);
   --color-paper-2: #edf1e9;
   --color-paper-3: #e7ede4;
   --color-surface-elevated: #fff;
@@ -8,7 +16,7 @@
   --color-muted: #526256;
   --color-rule: #dfe6db;
   --color-rule-2: #a8b7a9;
-  --color-accent: #2f633f;
+  --color-accent: var(--color-accent-10);
   --color-accent-hover: #244e31;
   --color-accent-ink: #fff;
   --color-focus: #337849;
@@ -26,7 +34,7 @@
   --tracking-display: -0.028em;
   --radius-card: 12px;
   --radius-control: 7px;
-  --admin-nav-bg: #172b22;
+  --admin-nav-bg: var(--color-secondary-30);
   --admin-nav-ink: #f2f6ed;
   --admin-nav-muted: #b1c4b5;
   --admin-nav-rule: #3c5144;

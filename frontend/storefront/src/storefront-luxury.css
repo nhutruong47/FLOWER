@@ -90,7 +90,7 @@ html {
   font-size: 0.875rem;
   font-weight: 500;
   letter-spacing: 0;
-  color: var(--color-accent);
+  color: var(--color-muted);
 }
 
 /* Boutique Highlights Strip (4 curated pillars) */
@@ -125,7 +125,7 @@ html {
 .atelier-pillar-kicker {
   font-size: 0.75rem;
   letter-spacing: 0.01em;
-  color: var(--color-accent);
+  color: var(--color-muted);
   font-weight: 500;
 }
 

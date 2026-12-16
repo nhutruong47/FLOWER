@@ -138,15 +138,23 @@
 }
 
 .flower-shop {
-  --color-paper: #f7f2ea;
+  /* 60-30-10 Brand Color Architecture (FlowerChain Atelier)
+     60% Dominant : warm linen ground & elevated cards
+     30% Secondary: deep espresso ink, structural surfaces & headers
+     10% Accent   : deep rose-burgundy strictly for primary CTAs & active focal data */
+  --color-dominant-60: #f7f2ea;
+  --color-secondary-30: #2c2220;
+  --color-accent-10: #682735;
+
+  --color-paper: var(--color-dominant-60);
   --color-paper-2: #eee3d8;
   --color-surface-elevated: #fffcf7;
-  --color-ink: #2c2220;
+  --color-ink: var(--color-secondary-30);
   --color-ink-2: #473431;
   --color-muted: #6e5752;
   --color-rule: #ded0c5;
   --color-rule-2: #aa918a;
-  --color-accent: #682735;
+  --color-accent: var(--color-accent-10);
   --color-accent-hover: #481a24;
   --color-accent-ink: #fffbf4;
   --color-focus: #9a3b52;
