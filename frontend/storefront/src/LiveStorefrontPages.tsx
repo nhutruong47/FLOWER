@@ -679,6 +679,25 @@ export function LiveProductDetailPage({
         </div>
       </div>
 
+      <section className="atelier-specimen-dossier" aria-label="Hồ sơ thực vật" data-testid="botanical-specimen-dossier">
+        <div className="atelier-specimen-item">
+          <span>Nguồn gốc thu hoạch</span>
+          <strong>Đà Lạt 1.500 m · Cắt mới trong ngày</strong>
+        </div>
+        <div className="atelier-specimen-item">
+          <span>Tầng hương thơm</span>
+          <strong>{displayProduct.sku.includes("LILY") ? "Hương thanh ngọt đậm" : displayProduct.sku.includes("ORCHID") ? "Hương tinh tế dịu nhẹ" : "Hương hoa tươi dịu ấm"}</strong>
+        </div>
+        <div className="atelier-specimen-item">
+          <span>Độ bền trưng bày</span>
+          <strong>{displayProduct.sku.includes("ORCHID") ? "14–21 ngày" : "6–8 ngày chuẩn Atelier"}</strong>
+        </div>
+        <div className="atelier-specimen-item">
+          <span>Kỹ thuật bảo quản</span>
+          <strong>Cắt vát 45° · Lõi bông giữ ẩm</strong>
+        </div>
+      </section>
+
       <div className="atelier-tabs">
         <div className="atelier-tab-list" role="tablist" aria-label="Thông tin chi tiết mẫu hoa">
           <button

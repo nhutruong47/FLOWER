@@ -1,8 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { formatVnd } from "@flowerchain/shared";
 import {
+  BESPOKE_STEM_TIERS,
   BOUQUET_LAYERS,
   computeBouquetPose,
+  estimateBespokePriceVnd,
   paletteForSku,
+  RIBBON_SWATCHES,
+  WRAP_SWATCHES,
+  type BespokeStemTier,
   type CameraPreset,
   type LayerId,
 } from "./bouquetModel";
@@ -12,6 +18,7 @@ interface BouquetTeardown3DProps {
   sku?: string;
   title?: string;
   compact?: boolean;
+  onOrderBespoke?: () => void;
 }
 
 const CAMERA_PRESETS: Record<CameraPreset, { label: string; theta: number; phi: number; radius: number; targetY: number }> = {
@@ -32,8 +39,12 @@ const LIGHTING_MOODS: Record<
   GALA: { label: "Dạ tiệc", hemiSky: 0xbec8e8, hemiGround: 0x262130, hemiInt: 0.9, keyColor: 0xffe4c4, keyInt: 1.45, rimColor: 0x8ea7ff, rimInt: 1.1, exposure: 1.12, bgClass: "td-stage--gala" },
 };
 
-export function BouquetTeardown3D({ sku, title, compact = false }: BouquetTeardown3DProps) {
+export function BouquetTeardown3D({ sku, title, compact = false, onOrderBespoke }: BouquetTeardown3DProps) {
   const palette = useMemo(() => paletteForSku(sku), [sku]);
+  const [consoleMode, setConsoleMode] = useState<"INSPECT" | "BESPOKE">("INSPECT");
+  const [stemTier, setStemTier] = useState<BespokeStemTier>(12);
+  const [wrapId, setWrapId] = useState(WRAP_SWATCHES[0].id);
+  const [ribbonId, setRibbonId] = useState(RIBBON_SWATCHES[0].id);
   const [explode, setExplode] = useState(0.35);
   const [activeLayer, setActiveLayer] = useState<LayerId>("ALL");
   const [xray, setXray] = useState(false);
@@ -45,6 +56,13 @@ export function BouquetTeardown3D({ sku, title, compact = false }: BouquetTeardo
   const [camPreset, setCamPreset] = useState<CameraPreset>("THREE_QUARTER");
   const [webglReady, setWebglReady] = useState(true);
 
+  const selectedWrap = useMemo(() => WRAP_SWATCHES.find((w) => w.id === wrapId) ?? WRAP_SWATCHES[0], [wrapId]);
+  const selectedRibbon = useMemo(() => RIBBON_SWATCHES.find((r) => r.id === ribbonId) ?? RIBBON_SWATCHES[0], [ribbonId]);
+  const bespokePriceVnd = useMemo(
+    () => estimateBespokePriceVnd(stemTier, selectedWrap, selectedRibbon),
+    [stemTier, selectedWrap, selectedRibbon],
+  );
+
   const hostRef = useRef<HTMLDivElement>(null);
   const stateRef = useRef({
     explode: 0.35,
@@ -54,6 +72,9 @@ export function BouquetTeardown3D({ sku, title, compact = false }: BouquetTeardo
     crossSection: false,
     particlesOn: true,
     lightingMood: "STUDIO" as LightingMood,
+    wrapHex: WRAP_SWATCHES[0].hex,
+    ribbonHex: RIBBON_SWATCHES[0].hex,
+    stemScale: 1.0,
     autoTour: true,
     camPreset: "THREE_QUARTER" as CameraPreset,
     theta: CAMERA_PRESETS.THREE_QUARTER.theta,
@@ -73,6 +94,9 @@ export function BouquetTeardown3D({ sku, title, compact = false }: BouquetTeardo
   stateRef.current.crossSection = crossSection;
   stateRef.current.particlesOn = particlesOn;
   stateRef.current.lightingMood = lightingMood;
+  stateRef.current.wrapHex = consoleMode === "BESPOKE" ? selectedWrap.hex : palette.wrapHex;
+  stateRef.current.ribbonHex = consoleMode === "BESPOKE" ? selectedRibbon.hex : palette.ribbonHex;
+  stateRef.current.stemScale = consoleMode === "BESPOKE" ? (stemTier === 24 ? 1.18 : stemTier === 18 ? 1.09 : 1.0) : 1.0;
   stateRef.current.autoTour = autoTour;
 
   const telemetry = useMemo(() => computeBouquetPose(explode, palette), [explode, palette]);
@@ -468,6 +492,14 @@ export function BouquetTeardown3D({ sku, title, compact = false }: BouquetTeardo
             groups.BLOOMS.rotation.y = Math.sin(elapsed * 0.7) * 0.04;
           }
 
+          // Real-time Bespoke wrap, ribbon & canopy scale update
+          wrapOuterMat.color.setHex(s.wrapHex);
+          ribbonMat.color.setHex(s.ribbonHex);
+          const curScale = groups.BLOOMS.scale.x;
+          const nextScale = curScale + (s.stemScale - curScale) * 0.14;
+          groups.BLOOMS.scale.setScalar(nextScale);
+          groups.FOLIAGE.scale.setScalar(nextScale);
+
           // Real-time lighting mood model
           const mood = LIGHTING_MOODS[s.lightingMood];
           hemi.color.setHex(mood.hemiSky);
@@ -680,53 +712,148 @@ export function BouquetTeardown3D({ sku, title, compact = false }: BouquetTeardo
 
       <aside className="td-console" aria-label="Bảng thông số và các lớp cấu tạo bó hoa">
         <div className="td-console-head">
-          <h3>Cấu tạo <em>5 lớp</em></h3>
-          <span className="td-kicker">{palette.stemCount} cành</span>
-        </div>
-
-        <div className="td-telemetry-grid">
-          <div className="td-stat">
-            <span>Chiều cao</span>
-            <strong>{telemetry.totalHeightMm} mm</strong>
-          </div>
-          <div className="td-stat">
-            <span>Đường kính tán</span>
-            <strong>{telemetry.crownDiameterMm} mm</strong>
-          </div>
-          <div className="td-stat">
-            <span>Khoảng tách lớp</span>
-            <strong>+{telemetry.layerGapMm} mm</strong>
-          </div>
-          <div className="td-stat">
-            <span>Khối lượng ước tính</span>
-            <strong>{telemetry.weightGrams} g</strong>
-          </div>
-        </div>
-
-        <div className="td-layer-list" role="group" aria-label="Chọn lớp để tách và soi riêng">
-          {BOUQUET_LAYERS.map((layer) => (
+          <h3>{consoleMode === "INSPECT" ? <>Cấu tạo <em>5 lớp</em></> : <>Tự phối <em>Bespoke 3D</em></>}</h3>
+          <div className="td-mode-tabs" role="tablist" aria-label="Chế độ bảng điều khiển 3D">
             <button
-              key={layer.id}
               type="button"
-              className="td-layer-btn"
-              aria-pressed={activeLayer === layer.id}
-              onClick={() => selectLayer(layer.id)}
+              role="tab"
+              aria-selected={consoleMode === "INSPECT"}
+              className="td-mode-tab"
+              onClick={() => setConsoleMode("INSPECT")}
             >
-              <span className="td-layer-code">{layer.code}</span>
-              <span className="td-layer-meta">
-                <strong>{layer.label}</strong>
-                <small>{layer.countLabel}</small>
-              </span>
-              <span className="td-layer-offset">+{telemetry.poses[layer.id].offsetMm}mm</span>
+              5 lớp
             </button>
-          ))}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={consoleMode === "BESPOKE"}
+              className="td-mode-tab"
+              onClick={() => {
+                handControlToUser();
+                setConsoleMode("BESPOKE");
+                setExplode(0.18);
+                setActiveLayer("ALL");
+              }}
+            >
+              Tự phối
+            </button>
+          </div>
         </div>
 
-        <p className="td-layer-note">
-          {activeSpec
-            ? <><strong>{activeSpec.label} ({activeSpec.material}):</strong> {activeSpec.description}</>
-            : "Nhấn vào từng lớp L-01 → L-05 để soi riêng từng phần, bật X-Ray để nhìn xuyên lớp giấy gói linen, hoặc kéo chuột xoay 360°."}
-        </p>
+        {consoleMode === "INSPECT" ? (
+          <>
+            <div className="td-telemetry-grid">
+              <div className="td-stat">
+                <span>Chiều cao</span>
+                <strong>{telemetry.totalHeightMm} mm</strong>
+              </div>
+              <div className="td-stat">
+                <span>Đường kính tán</span>
+                <strong>{telemetry.crownDiameterMm} mm</strong>
+              </div>
+              <div className="td-stat">
+                <span>Khoảng tách lớp</span>
+                <strong>+{telemetry.layerGapMm} mm</strong>
+              </div>
+              <div className="td-stat">
+                <span>Khối lượng ước tính</span>
+                <strong>{telemetry.weightGrams} g</strong>
+              </div>
+            </div>
+
+            <div className="td-layer-list" role="group" aria-label="Chọn lớp để tách và soi riêng">
+              {BOUQUET_LAYERS.map((layer) => (
+                <button
+                  key={layer.id}
+                  type="button"
+                  className="td-layer-btn"
+                  aria-pressed={activeLayer === layer.id}
+                  onClick={() => selectLayer(layer.id)}
+                >
+                  <span className="td-layer-code">{layer.code}</span>
+                  <span className="td-layer-meta">
+                    <strong>{layer.label}</strong>
+                    <small>{layer.countLabel}</small>
+                  </span>
+                  <span className="td-layer-offset">+{telemetry.poses[layer.id].offsetMm}mm</span>
+                </button>
+              ))}
+            </div>
+
+            <p className="td-layer-note">
+              {activeSpec
+                ? <><strong>{activeSpec.label} ({activeSpec.material}):</strong> {activeSpec.description}</>
+                : "Nhấn vào từng lớp L-01 → L-05 để soi riêng từng phần, bật X-Ray để nhìn xuyên lớp giấy gói linen, hoặc kéo chuột xoay 360°."}
+            </p>
+          </>
+        ) : (
+          <div className="td-bespoke-panel" data-testid="bespoke-3d-composer">
+            <div className="td-bespoke-group">
+              <span className="td-bespoke-label">Số lượng cành hoa</span>
+              <div className="td-bespoke-row">
+                {BESPOKE_STEM_TIERS.map((tier) => (
+                  <button
+                    key={tier}
+                    type="button"
+                    className="td-mini-btn"
+                    aria-pressed={stemTier === tier}
+                    onClick={() => setStemTier(tier)}
+                  >
+                    {tier} cành
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="td-bespoke-group">
+              <span className="td-bespoke-label">Giấy gói linen 140gsm</span>
+              <div className="td-bespoke-row">
+                {WRAP_SWATCHES.map((sw) => (
+                  <button
+                    key={sw.id}
+                    type="button"
+                    className="td-swatch-btn"
+                    aria-pressed={wrapId === sw.id}
+                    onClick={() => setWrapId(sw.id)}
+                  >
+                    <i className="td-swatch-dot" style={{ backgroundColor: sw.cssHex }} aria-hidden="true" />
+                    {sw.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="td-bespoke-group">
+              <span className="td-bespoke-label">Ruy băng lụa satin</span>
+              <div className="td-bespoke-row">
+                {RIBBON_SWATCHES.map((sw) => (
+                  <button
+                    key={sw.id}
+                    type="button"
+                    className="td-swatch-btn"
+                    aria-pressed={ribbonId === sw.id}
+                    onClick={() => setRibbonId(sw.id)}
+                  >
+                    <i className="td-swatch-dot" style={{ backgroundColor: sw.cssHex }} aria-hidden="true" />
+                    {sw.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="td-bespoke-summary">
+              <div>
+                <span>Giá thiết kế ước tính</span>
+                <strong data-testid="bespoke-3d-price">{formatVnd(bespokePriceVnd)}</strong>
+              </div>
+              {onOrderBespoke && (
+                <button type="button" className="fc-btn fc-btn-primary" onClick={onOrderBespoke}>
+                  Đặt thiết kế này →
+                </button>
+              )}
+            </div>
+          </div>
+        )}
       </aside>
     </div>
   );

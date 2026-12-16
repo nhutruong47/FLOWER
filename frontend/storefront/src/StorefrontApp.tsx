@@ -26,6 +26,7 @@ import {
 import { FloralHeroArtwork } from "./FloralHeroArtwork";
 import { BouquetTeardown3D } from "./teardown/BouquetTeardown3D";
 import { AtelierTechHub } from "./tech/AtelierTechHub";
+import { SpotlightPalette } from "./SpotlightPalette";
 import { LiveCollectionSection, type OrderLinkRenderer } from "./HomeCollection";
 import { ClosingSection, DeliveryStepsSection, FlowerShopsSection, OrderQuestionsSection } from "./HomeLandingSections";
 import { useLiveBranches } from "./liveStorefront";
@@ -411,7 +412,19 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
   const { session: customerSession, setSession: setCustomerSession } = useCustomerSession();
   const [liveBranchId, setLiveBranchId] = useState<string | null>(null);
   const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
+  const [spotlightOpen, setSpotlightOpen] = useState(false);
   const [studioSku, setStudioSku] = useState<string>("FC-ROSE-RED-12");
+
+  useEffect(() => {
+    const onGlobalKey = (ev: KeyboardEvent) => {
+      if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "k") {
+        ev.preventDefault();
+        setSpotlightOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onGlobalKey);
+    return () => window.removeEventListener("keydown", onGlobalKey);
+  }, []);
   const [selectedBranchId, setSelectedBranchId] = useState<string>(DEMO_BRANCHES[0].id);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -762,6 +775,15 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
             </details>
             <button
               type="button"
+              className="spotlight-trigger"
+              data-testid="open-spotlight-btn"
+              onClick={() => setSpotlightOpen(true)}
+            >
+              <span>Tìm kiếm</span>
+              <kbd className="spotlight-kbd">Ctrl K</kbd>
+            </button>
+            <button
+              type="button"
               className="shop-saved-button"
               aria-label={`Mẫu hoa đã lưu (${wishlistIds.length})`}
               onClick={() => setRoute("wishlist")}
@@ -904,7 +926,7 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
                     ))}
                   </div>
                 </div>
-                <BouquetTeardown3D sku={studioSku} />
+                <BouquetTeardown3D sku={studioSku} onOrderBespoke={() => setRoute("order-delivery")} />
               </div>
             </section>
 
@@ -1922,6 +1944,16 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
           onCheckout={() => setRoute("order-delivery")}
         />
       )}
+      <SpotlightPalette
+        open={spotlightOpen}
+        onClose={() => setSpotlightOpen(false)}
+        onOpenProduct={(targetSku) => setRoute("product-detail", targetSku)}
+        onNavigate={(path) => {
+          const loc = getStorefrontLocation(path);
+          setRoute(loc.route, loc.sku);
+        }}
+        onInspect3D={(targetSku) => setStudioSku(targetSku)}
+      />
     </div>
   );
 }

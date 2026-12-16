@@ -389,3 +389,106 @@
   border-color: #151515;
   color: #fbfaf7;
 }
+
+/* Bespoke 3D Composer controls */
+.td-mode-tabs {
+  display: inline-flex;
+  gap: 0.25rem;
+  padding: 0.2rem;
+  border-radius: 4px;
+  border: 1px solid rgba(44, 34, 32, 0.12);
+  background: var(--color-paper, #f7f2ea);
+}
+
+.td-mode-tab {
+  padding: 0.25rem 0.6rem;
+  border: none;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--color-ink-2, #473431);
+  font-size: 0.78rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.td-mode-tab[aria-selected="true"] {
+  background: var(--color-ink, #2c2220);
+  color: var(--color-accent-ink, #fffbf4);
+}
+
+.td-bespoke-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  flex: 1;
+}
+
+.td-bespoke-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.td-bespoke-label {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-muted, #6e5752);
+}
+
+.td-bespoke-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.td-swatch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.38rem 0.65rem;
+  border-radius: 3px;
+  border: 1px solid rgba(44, 34, 32, 0.14);
+  background: #ffffff;
+  color: var(--color-ink, #2c2220);
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease;
+}
+
+.td-swatch-btn[aria-pressed="true"] {
+  background: var(--color-ink, #2c2220);
+  border-color: var(--color-ink, #2c2220);
+  color: var(--color-accent-ink, #fffbf4);
+}
+
+.td-swatch-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1px solid rgba(44, 34, 32, 0.25);
+  flex-shrink: 0;
+}
+
+.td-bespoke-summary {
+  margin-top: auto;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(44, 34, 32, 0.12);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.td-bespoke-summary span {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--color-muted, #6e5752);
+}
+
+.td-bespoke-summary strong {
+  font-size: 1.25rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-accent, #682735);
+}

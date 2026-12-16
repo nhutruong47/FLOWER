@@ -211,3 +211,44 @@ export function computeBouquetPose(explodeRaw: number, palette: BouquetPalette):
     poses,
   };
 }
+
+
+/* ---------- Bespoke 3D Composer Options ---------- */
+
+export interface MaterialSwatch {
+  id: string;
+  label: string;
+  hex: number;
+  cssHex: string;
+  surchargeVnd: number;
+}
+
+export const WRAP_SWATCHES: readonly MaterialSwatch[] = [
+  { id: "linen-cream", label: "Linen kem", hex: 0xe8dfd2, cssHex: "#e8dfd2", surchargeVnd: 0 },
+  { id: "linen-stone", label: "Linen khói", hex: 0xd6d2cc, cssHex: "#d6d2cc", surchargeVnd: 20_000 },
+  { id: "linen-obsidian", label: "Linen đen", hex: 0x2a2728, cssHex: "#2a2728", surchargeVnd: 35_000 },
+  { id: "linen-blush", label: "Linen phấn", hex: 0xebd8dc, cssHex: "#ebd8dc", surchargeVnd: 25_000 },
+];
+
+export const RIBBON_SWATCHES: readonly MaterialSwatch[] = [
+  { id: "ribbon-burgundy", label: "Đỏ rượu", hex: 0x682735, cssHex: "#682735", surchargeVnd: 0 },
+  { id: "ribbon-pine", label: "Xanh thông", hex: 0x2f4f3c, cssHex: "#2f4f3c", surchargeVnd: 0 },
+  { id: "ribbon-obsidian", label: "Đen nhung", hex: 0x1e1c1c, cssHex: "#1e1c1c", surchargeVnd: 15_000 },
+  { id: "ribbon-champagne", label: "Champagne", hex: 0xc7a35b, cssHex: "#c7a35b", surchargeVnd: 25_000 },
+];
+
+export const BESPOKE_STEM_TIERS = [12, 18, 24] as const;
+export type BespokeStemTier = (typeof BESPOKE_STEM_TIERS)[number];
+
+export function estimateBespokePriceVnd(
+  stemTier: BespokeStemTier,
+  wrap: MaterialSwatch,
+  ribbon: MaterialSwatch,
+): number {
+  const baseByTier: Record<BespokeStemTier, number> = {
+    12: 490_000,
+    18: 720_000,
+    24: 960_000,
+  };
+  return baseByTier[stemTier] + wrap.surchargeVnd + ribbon.surchargeVnd;
+}

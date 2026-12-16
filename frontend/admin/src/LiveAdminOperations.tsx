@@ -62,6 +62,9 @@ export function LiveAdminOperations() {
   const [adjustProductId, setAdjustProductId] = useState("");
   const [adjustDelta, setAdjustDelta] = useState("-1");
   const [adjustNote, setAdjustNote] = useState("Hoa héo cuối ngày");
+  // Ahamove courier dispatch form
+  const [dispatchOrderId, setDispatchOrderId] = useState("");
+  const [dispatchNote, setDispatchNote] = useState("Giao hoa nhẹ tay, giữ thẳng bó hoa");
 
   const authedApi = session
     ? createApiClient({ sameOriginOnly: true, getAccessToken: () => session.accessToken })
@@ -481,6 +484,57 @@ export function LiveAdminOperations() {
       )}
 
       {tab === "transfers" && (
+        <div style={{ display: "grid", gap: "1.25rem" }}>
+        <div className="admin-card" data-testid="admin-courier-dispatch-card">
+          <h2>Điều phối tài xế giao hoa (Ahamove / Nội bộ)</h2>
+          <form
+            style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "0.75rem", alignItems: "end" }}
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!authedApi || !dispatchOrderId.trim()) return;
+              setBusy(true);
+              setError("");
+              setNotice("");
+              try {
+                const res = await authedApi.post<{ provider: string; trackingCode: string; status: string }>(
+                  `/admin/orders/${encodeURIComponent(dispatchOrderId.trim())}/delivery/dispatch-courier`,
+                  { note: dispatchNote.trim() || undefined },
+                );
+                setNotice(`Đã điều phối qua ${res.provider} · Mã vận đơn: ${res.trackingCode} (${res.status})`);
+                setDispatchOrderId("");
+              } catch (err) {
+                setError(err instanceof ApiProblemError ? problemMessage(err.problem, "Chưa điều phối được tài xế.") : "Chưa điều phối được tài xế.");
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            <FormField id="dispatch-order-id" label="Mã đơn hàng (Order UUID)">
+              <input
+                id="dispatch-order-id"
+                className="fc-input"
+                type="text"
+                required
+                placeholder="Nhập UUID đơn hàng cần gọi tài xế"
+                value={dispatchOrderId}
+                onChange={(e) => setDispatchOrderId(e.target.value)}
+              />
+            </FormField>
+            <FormField id="dispatch-note" label="Ghi chú cho tài xế">
+              <input
+                id="dispatch-note"
+                className="fc-input"
+                type="text"
+                value={dispatchNote}
+                onChange={(e) => setDispatchNote(e.target.value)}
+              />
+            </FormField>
+            <Button type="submit" variant="primary" loading={busy}>
+              Gọi tài xế giao hoa
+            </Button>
+          </form>
+        </div>
+
         <div className="admin-card">
           <h2>Phiếu chuyển kho ({transfers.length})</h2>
           {transfers.length === 0 ? (
@@ -509,6 +563,7 @@ export function LiveAdminOperations() {
               </tbody>
             </table>
           )}
+        </div>
         </div>
       )}
 

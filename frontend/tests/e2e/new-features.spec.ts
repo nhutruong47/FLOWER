@@ -81,6 +81,19 @@ test.describe("Verify newly built FlowerChain features in Chromium", () => {
     await teardown.getByRole("button", { name: /L-01/ }).click();
     await expect(teardown.getByRole("button", { name: /L-01/ })).toHaveAttribute("aria-pressed", "true");
 
+    // 1a. Bespoke 3D Composer tab & live price update
+    await teardown.getByRole("tab", { name: "Tự phối" }).click();
+    await expect(teardown.getByTestId("bespoke-3d-composer")).toBeVisible();
+    await teardown.getByRole("button", { name: "24 cành" }).click();
+    await teardown.getByRole("button", { name: "Linen đen" }).click();
+    await expect(teardown.getByTestId("bespoke-3d-price")).toContainText("995.000");
+
+    // 1a2. Editorial Spotlight Palette (Ctrl+K trigger)
+    await page.getByTestId("open-spotlight-btn").click();
+    await expect(page.getByTestId("spotlight-palette")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("spotlight-palette")).toBeHidden();
+
     // 1b. Intelligence Lab: AI Sommelier + Haversine Routing Radar + Botanical Freshness Simulator
     const techHub = page.getByTestId("atelier-tech-hub");
     await expect(techHub).toBeVisible();
@@ -106,6 +119,7 @@ test.describe("Verify newly built FlowerChain features in Chromium", () => {
     await page.getByRole("button", { name: "Chi tiết" }).click();
     const detail = page.getByTestId("live-product-detail");
     await expect(detail).toBeVisible();
+    await expect(detail.getByTestId("botanical-specimen-dossier")).toBeVisible();
     await detail.getByRole("button", { name: "Sinh nhật" }).click();
     await detail.getByLabel("Lời nhắn in thiệp (tùy chọn)").fill("Chúc mừng sinh nhật rực rỡ!");
     await detail.getByRole("tab", { name: "Hướng dẫn chăm sóc" }).click();
