@@ -17,7 +17,6 @@ interface SpotlightPaletteProps {
   onClose: () => void;
   onOpenProduct: (sku: string) => void;
   onNavigate: (path: string) => void;
-  onInspect3D: (sku: string) => void;
 }
 
 export function SpotlightPalette({
@@ -25,7 +24,6 @@ export function SpotlightPalette({
   onClose,
   onOpenProduct,
   onNavigate,
-  onInspect3D,
 }: SpotlightPaletteProps) {
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
@@ -45,19 +43,6 @@ export function SpotlightPalette({
     }));
 
     const experiences: SpotlightEntry[] = [
-      {
-        id: "exp-3d-bespoke",
-        group: "Trải nghiệm & Công nghệ",
-        title: "Tự phối bó hoa 3D (Bespoke Studio)",
-        subtitle: "Chọn số cành, giấy linen 140gsm và ruy băng trực tiếp trên mô hình 3D",
-        keywords: "3d bespoke tu phoi tach lop cad xray",
-        onSelect: () => {
-          onInspect3D("FC-ROSE-RED-12");
-          onNavigate("/");
-          onClose();
-          window.setTimeout(() => document.getElementById("shop-teardown-title")?.scrollIntoView({ behavior: "smooth" }), 120);
-        },
-      },
       {
         id: "exp-sommelier",
         group: "Trải nghiệm & Công nghệ",
@@ -109,7 +94,7 @@ export function SpotlightPalette({
     ];
 
     return [...products, ...experiences, ...nav];
-  }, [onClose, onInspect3D, onNavigate, onOpenProduct]);
+  }, [onClose, onNavigate, onOpenProduct]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -167,7 +152,7 @@ export function SpotlightPalette({
               setQuery(e.target.value);
               setActiveIndex(0);
             }}
-            placeholder="Tìm mẫu hoa, mã SKU, 3D Bespoke hoặc đặt giao hoa"
+            placeholder="Tìm mẫu hoa, mã SKU, AI Sommelier hoặc đặt giao hoa"
             aria-label="Tìm kiếm nhanh"
             className="spotlight-input"
           />

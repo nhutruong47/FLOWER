@@ -24,7 +24,6 @@ import {
   StorefrontProductResponse,
 } from "@flowerchain/shared";
 import { FloralHeroArtwork } from "./FloralHeroArtwork";
-import { BouquetTeardown3D } from "./teardown/BouquetTeardown3D";
 import { AtelierTechHub } from "./tech/AtelierTechHub";
 import { SpotlightPalette } from "./SpotlightPalette";
 import { LiveCollectionSection, type OrderLinkRenderer } from "./HomeCollection";
@@ -413,7 +412,6 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
   const [liveBranchId, setLiveBranchId] = useState<string | null>(null);
   const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
   const [spotlightOpen, setSpotlightOpen] = useState(false);
-  const [studioSku, setStudioSku] = useState<string>("FC-ROSE-RED-12");
 
   useEffect(() => {
     const onGlobalKey = (ev: KeyboardEvent) => {
@@ -899,40 +897,8 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
               </div>
             </section>
 
-            <section className="td-section" aria-labelledby="shop-teardown-title" data-testid="landing-teardown-3d">
-              <div className="shop-wrap">
-                <div className="shop-section-head">
-                  <div>
-                    <h2 id="shop-teardown-title">Khám phá cấu tạo <em>bó hoa 3D</em></h2>
-                    <p>Xoay 360°, kéo thanh tách lớp hoặc bật X-Ray để xem từng lớp hoa, lá phụ, giấy gói linen và lõi giữ ẩm.</p>
-                  </div>
-                  <div className="atelier-occasion-pills" role="group" aria-label="Chọn bảng màu hoa 3D">
-                    {[
-                      ["FC-ROSE-RED-12", "Hồng đỏ"],
-                      ["FC-HYD-BLUE", "Cẩm tú cầu"],
-                      ["FC-BOX-PEONY", "Mẫu đơn pastel"],
-                      ["FC-BASKET-SUN", "Hướng dương"],
-                      ["FC-ORCHID-5", "Lan hồ điệp"],
-                    ].map(([code, label]) => (
-                      <button
-                        key={code}
-                        type="button"
-                        className="atelier-occasion-pill"
-                        aria-pressed={studioSku === code}
-                        onClick={() => setStudioSku(code)}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <BouquetTeardown3D sku={studioSku} onOrderBespoke={() => setRoute("order-delivery")} />
-              </div>
-            </section>
-
             <AtelierTechHub
               branches={demoMode ? DEMO_BRANCHES : (homeShops.state.status === "ready" ? homeShops.state.data : undefined)}
-              onInspect3D={(code) => setStudioSku(code)}
               onOpenProduct={(code) => setRoute("product-detail", code)}
               onOrderDelivery={() => setRoute("order-delivery")}
             />
@@ -1952,7 +1918,6 @@ export function StorefrontApp({ initialPath, demo = false }: { initialPath?: str
           const loc = getStorefrontLocation(path);
           setRoute(loc.route, loc.sku);
         }}
-        onInspect3D={(targetSku) => setStudioSku(targetSku)}
       />
     </div>
   );

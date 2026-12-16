@@ -63,32 +63,11 @@ test.describe("Verify newly built FlowerChain features in Chromium", () => {
       return route.fulfill({ status: 404, json: { title: "Not found" } });
     });
 
-    // 1. Homepage: Luxury pillars + 3D Bouquet Teardown
+    // 1. Homepage: Luxury pillars + Ctrl+K Spotlight + Intelligence Lab
     await page.goto("/");
     await expect(page.getByText("FlowerChain Atelier")).toBeVisible();
-    const teardown = page.getByTestId("bouquet-teardown-3d");
-    await expect(teardown).toBeVisible();
-    await teardown.getByRole("button", { name: "Tách toàn bộ" }).click();
-    await expect(teardown.getByText("85%")).toBeVisible();
-    await teardown.getByRole("button", { name: "X-Ray" }).click();
-    await expect(teardown.getByRole("button", { name: "X-Ray" })).toHaveAttribute("aria-pressed", "true");
-    await teardown.getByRole("button", { name: "CAD" }).click();
-    await expect(teardown.getByRole("button", { name: "CAD" })).toHaveAttribute("aria-pressed", "true");
-    await teardown.getByRole("button", { name: "Mặt cắt" }).click();
-    await expect(teardown.getByRole("button", { name: "Mặt cắt" })).toHaveAttribute("aria-pressed", "true");
-    await teardown.getByRole("button", { name: "Dạ tiệc" }).click();
-    await expect(teardown.getByRole("button", { name: "Dạ tiệc" })).toHaveAttribute("aria-pressed", "true");
-    await teardown.getByRole("button", { name: /L-01/ }).click();
-    await expect(teardown.getByRole("button", { name: /L-01/ })).toHaveAttribute("aria-pressed", "true");
 
-    // 1a. Bespoke 3D Composer tab & live price update
-    await teardown.getByRole("tab", { name: "Tự phối" }).click();
-    await expect(teardown.getByTestId("bespoke-3d-composer")).toBeVisible();
-    await teardown.getByRole("button", { name: "24 cành" }).click();
-    await teardown.getByRole("button", { name: "Linen đen" }).click();
-    await expect(teardown.getByTestId("bespoke-3d-price")).toContainText("995.000");
-
-    // 1a2. Editorial Spotlight Palette (Ctrl+K trigger)
+    // 1a. Editorial Spotlight Palette (Ctrl+K trigger)
     await page.getByTestId("open-spotlight-btn").click();
     await expect(page.getByTestId("spotlight-palette")).toBeVisible();
     await page.keyboard.press("Escape");
@@ -124,10 +103,6 @@ test.describe("Verify newly built FlowerChain features in Chromium", () => {
     await detail.getByLabel("Lời nhắn in thiệp (tùy chọn)").fill("Chúc mừng sinh nhật rực rỡ!");
     await detail.getByRole("tab", { name: "Hướng dẫn chăm sóc" }).click();
     await expect(detail.getByText(/Cắt vát gốc cành hoa/)).toBeVisible();
-
-    // Switch to 3D Teardown mode on Product Detail
-    await detail.getByRole("button", { name: "Xem 3D tách lớp" }).click();
-    await expect(detail.getByTestId("bouquet-teardown-3d")).toBeVisible();
 
     // Add to cart & verify Cart Drawer displays gift note
     await detail.getByRole("button", { name: "Thêm vào giỏ" }).click();

@@ -38,7 +38,6 @@ import {
   type LiveBranches,
 } from "./liveStorefront";
 import type { LiveCartController } from "./liveCartAndAuth";
-import { BouquetTeardown3D } from "./teardown/BouquetTeardown3D";
 import "./live-storefront-pages.css";
 
 // Units from docs/ui-ux/vietnamese-glossary.md §3.5; BASKET, BOX and STAND are storefront additions.
@@ -419,7 +418,6 @@ export function LiveProductDetailPage({
   const [giftNote, setGiftNote] = useState<string>("");
   const [activeTab, setActiveTab] = useState<"details" | "care" | "delivery">("details");
   const [lightboxOpen, setLightboxOpen] = useState(false);
-  const [viewMode, setViewMode] = useState<"photo" | "3d">("photo");
   const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
@@ -518,47 +516,23 @@ export function LiveProductDetailPage({
       </div>
 
       <div className="live-detail-layout">
-        <div>
-          <div className="td-detail-mode-bar" role="group" aria-label="Chế độ xem sản phẩm">
-            <button
-              type="button"
-              className="td-mini-btn"
-              aria-pressed={viewMode === "photo"}
-              onClick={() => setViewMode("photo")}
-            >
-              Ảnh sản phẩm
-            </button>
-            <button
-              type="button"
-              className="td-mini-btn"
-              aria-pressed={viewMode === "3d"}
-              onClick={() => setViewMode("3d")}
-            >
-              Xem 3D tách lớp
-            </button>
-          </div>
-          {viewMode === "3d" ? (
-            <BouquetTeardown3D sku={displayProduct.sku} title={displayProduct.name} compact />
-          ) : (
-            <div
-              className="live-detail-photo atelier-detail-photo-wrap"
-              role="button"
-              tabIndex={0}
-              aria-label={`Phóng to ảnh ${displayProduct.name}`}
-              onClick={() => setLightboxOpen(true)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  setLightboxOpen(true);
-                }
-              }}
-            >
-              {displayProduct.imageUrl && (
-                <img src={displayProduct.imageUrl} alt={displayProduct.name} />
-              )}
-              <span className="atelier-zoom-hint">Nhấn để xem ảnh lớn</span>
-            </div>
+        <div
+          className="live-detail-photo atelier-detail-photo-wrap"
+          role="button"
+          tabIndex={0}
+          aria-label={`Phóng to ảnh ${displayProduct.name}`}
+          onClick={() => setLightboxOpen(true)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              setLightboxOpen(true);
+            }
+          }}
+        >
+          {displayProduct.imageUrl && (
+            <img src={displayProduct.imageUrl} alt={displayProduct.name} />
           )}
+          <span className="atelier-zoom-hint">Nhấn để xem ảnh lớn</span>
         </div>
 
         <div className="live-detail-panel">

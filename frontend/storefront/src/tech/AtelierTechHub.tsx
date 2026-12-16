@@ -18,7 +18,6 @@ export type TechHubTab = "sommelier" | "routing" | "freshness";
 
 interface AtelierTechHubProps {
   branches?: readonly PublicBranchResponse[];
-  onInspect3D?: (sku: string) => void;
   onOpenProduct?: (sku: string) => void;
   onOrderDelivery?: () => void;
 }
@@ -50,7 +49,7 @@ function projectToRadar(lat: number, lng: number, bounds: { minLat: number; maxL
   return { x: Math.max(24, Math.min(476, x)), y: Math.max(24, Math.min(276, y)) };
 }
 
-export function AtelierTechHub({ branches, onInspect3D, onOpenProduct, onOrderDelivery }: AtelierTechHubProps) {
+export function AtelierTechHub({ branches, onOpenProduct, onOrderDelivery }: AtelierTechHubProps) {
   const [activeTab, setActiveTab] = useState<TechHubTab>("sommelier");
 
   // 1. AI Sommelier state
@@ -305,18 +304,6 @@ export function AtelierTechHub({ branches, onInspect3D, onOpenProduct, onOrderDe
                   <div className="tech-price">{formatVnd(topRec.item.priceVnd)}</div>
                   <p>{topRec.reason}</p>
                   <div className="tech-action-row">
-                    {onInspect3D && (
-                      <button
-                        type="button"
-                        className="fc-btn fc-btn-secondary"
-                        onClick={() => {
-                          onInspect3D(topRec.item.sku);
-                          document.getElementById("shop-teardown-title")?.scrollIntoView({ behavior: "smooth" });
-                        }}
-                      >
-                        Soi 3D tách lớp
-                      </button>
-                    )}
                     {onOpenProduct && (
                       <button
                         type="button"
